@@ -1,0 +1,48 @@
+export type GameId = "wordle" | "uno" | "poker";
+
+export interface Player {
+  id: string;
+  name: string;
+  avatar: string;
+  color: string;
+  isHost: boolean;
+  isBot: boolean;
+  isSpectator: boolean;
+  connected: boolean;
+  botTakeover: boolean;
+  score: number;
+  wins: number;
+  gamesPlayed: number;
+}
+
+export type TurnTimerOption = 0 | 10 | 15 | 30 | 60;
+
+export interface RoomSettings {
+  maxPlayers: number;
+  turnTimerSeconds: TurnTimerOption;
+  allowSpectators: boolean;
+  autoBotOnDisconnect: boolean;
+}
+
+export interface GameModule<
+  TState = unknown,
+  TAction = unknown,
+  TConfig = unknown,
+  TPublicState = unknown
+> {
+  id: GameId;
+  minPlayers: number;
+  maxPlayers: number;
+  defaultConfig: TConfig;
+
+  init(players: Player[], config: TConfig): TState;
+  validateAction(state: TState, playerId: string, action: TAction): string | null;
+  applyAction(state: TState, playerId: string, action: TAction): TState;
+  onTimeout(state: TState): TState;
+  sanitizeForPlayer(state: TState, viewerId: string): TPublicState;
+
+  getBotAction?(state: TState, botId: string): TAction | null;
+  getActiveTurnPlayerIds?(state: TState): string[];
+  isMatchOver?(state: TState): boolean;
+  getMatchWinners?(state: TState): string[];
+}

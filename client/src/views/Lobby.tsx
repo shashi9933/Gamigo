@@ -1,0 +1,737 @@
+import { useState } from "react";
+import {
+  Bot,
+  Crown,
+  Eye,
+  Play,
+  SlidersHorizontal,
+  Trophy,
+  UserMinus,
+  UserPlus,
+  Users,
+  X
+} from "lucide-react";
+import type { GameId, TurnTimerOption } from "@shared/engine";
+import type { ClientMessage, RoomSnapshot } from "@shared/protocol";
+import type { WordleConfig } from "@shared/games/wordle/types";
+import type { UnoConfig } from "@shared/games/uno/types";
+import type { PokerConfig } from "@shared/games/poker/types";
+
+interface LobbyProps {
+  snapshot: RoomSnapshot;
+  send: (msg: ClientMessage) => void;
+  onOpenInvite: () => void;
+}
+
+const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[] = [
+  { id: "uno", title: "UNO", icon: "🃏", subtitle: "House rules, +4 bluffs, 7-0 & Jump-In" },
+  { id: "poker", title: "Poker", icon: "♠️", subtitle: "Hold'em, PLO, Short Deck & Side Pots" },
+  { id: "wordle", title: "Wordle", icon: "🟩", subtitle: "Race, Battle Royale, Co-op & Setter" }
+];
+
+const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
+
+export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
+  const [showCustomizer, setShowCustomizer] = useState(false);
+
+  const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
+  const isHost = Boolean(me?.isHost);
+  const seated = snapshot.players.filter((p) => !p.isSpectator);
+  const spectators = snapshot.players.filter((p) => p.isSpectator);
+  const leaderboard = [...seated].sort((a, b) => b.score - a.score);
+
+  const wordleCfg = snapshot.gameConfigs.wordle;
+  const unoCfg = snapshot.gameConfigs.uno;
+  const pokerCfg = snapshot.gameConfigs.poker;
+
+  const updateWordle = (patch: Partial<WordleConfig>) =>
+    send({ type: "update_game_config", game: "wordle", config: patch });
+  const updateUno = (patch: Partial<UnoConfig>) =>
+    send({ type: "update_game_config", game: "uno", config: patch });
+  const updatePoker = (patch: Partial<PokerConfig>) =>
+    send({ type: "update_game_config", game: "poker", config: patch });
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 pb-24">
+        {/* Game Picker */}
+        <section className="glass-panel rounded-3xl p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Choose Game
+            </h2>
+            <button
+              onClick={() => setShowCustomizer(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-strong)]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Rules & Settings
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {GAME_CARDS.map((g) => {
+              const active = snapshot.selectedGame === g.id;
+              return (
+                <button
+                  key={g.id}
+                  disabled={!isHost}
+                  onClick={() => send({ type: "select_game", game: g.id })}
+                  className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition ${
+                    active
+                      ? "border-[var(--accent)] bg-[var(--accent)]/20 shadow-lg"
+                      : "border-[var(--border-subtle)] bg-black/20 opacity-75 hover:opacity-100"
+                  } ${!isHost ? "cursor-default" : "active:scale-95"}`}
+                >
+                  <span className="text-2xl">{g.icon}</span>
+                  <span className="mt-1 text-sm font-bold">{g.title}</span>
+                  <span className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-[var(--text-muted)]">
+                    {g.subtitle}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Quick Room Controls */}
+        <section className="glass-panel rounded-3xl p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <Users className="h-4 w-4 text-[var(--accent-strong)]" />
+              <span>
+                Seats {seated.length}/{snapshot.settings.maxPlayers}
+              </span>
+              <span className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px]">
+                Timer:{" "}
+                {snapshot.settings.turnTimerSeconds === 0
+                  ? "∞"
+                  : `${snapshot.settings.turnTimerSeconds}s`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {me && (
+                <button
+                  onClick={() =>
+                    send({ type: "toggle_spectator", spectator: !me.isSpectator })
+                  }
+                  className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  {me.isSpectator ? "Take Seat" : "Spectate"}
+                </button>
+              )}
+              {isHost && (
+                <button
+                  onClick={() => send({ type: "add_bot" })}
+                  disabled={seated.length >= snapshot.settings.maxPlayers}
+                  className="flex items-center gap-1 rounded-xl bg-[var(--accent)]/20 px-2.5 py-1 text-xs font-bold text-[var(--accent-strong)] disabled:opacity-40"
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                  + Bot
+                </button>
+              )}
+              <button
+                onClick={onOpenInvite}
+                className="flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1 text-xs font-semibold"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Invite
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-1.5">
+            {seated.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between rounded-2xl bg-black/25 px-3 py-2"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-lg"
+                    style={{ backgroundColor: `${p.color}33` }}
+                  >
+                    {p.avatar}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-1.5 text-sm font-bold">
+                      <span>{p.name}</span>
+                      {p.isHost && <Crown className="h-3.5 w-3.5 text-amber-400" />}
+                      {p.isBot && (
+                        <span className="rounded bg-indigo-500/25 px-1.5 py-0.5 text-[10px] text-indigo-300">
+                          AI
+                        </span>
+                      )}
+                      {p.id === snapshot.viewerId && (
+                        <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {p.connected ? "Ready" : "Reconnecting..."} · {p.score} pts
+                    </p>
+                  </div>
+                </div>
+
+                {isHost && p.id !== snapshot.viewerId && (
+                  <div className="flex items-center gap-1">
+                    {!p.isBot && (
+                      <button
+                        onClick={() => send({ type: "transfer_host", targetId: p.id })}
+                        className="rounded-lg p-1.5 text-xs text-amber-300 hover:bg-white/10"
+                        title="Make Host"
+                      >
+                        <Crown className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      onClick={() =>
+                        p.isBot
+                          ? send({ type: "remove_bot", botId: p.id })
+                          : send({ type: "kick_player", targetId: p.id })
+                      }
+                      className="rounded-lg p-1.5 text-xs text-rose-400 hover:bg-white/10"
+                      title={p.isBot ? "Remove Bot" : "Kick Player"}
+                    >
+                      <UserMinus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {spectators.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <Eye className="h-3.5 w-3.5" />
+              <span>Spectators:</span>
+              {spectators.map((s) => (
+                <span key={s.id} className="rounded-full bg-white/10 px-2 py-0.5">
+                  {s.avatar} {s.name}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Session Party Leaderboard */}
+        {leaderboard.some((p) => p.gamesPlayed > 0) && (
+          <section className="glass-panel rounded-3xl p-3">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <Trophy className="h-3.5 w-3.5 text-amber-400" />
+              <span>Session Party Leaderboard</span>
+            </div>
+            <div className="space-y-1">
+              {leaderboard.map((p, idx) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between rounded-xl bg-black/20 px-3 py-1.5 text-xs"
+                >
+                  <span className="font-semibold">
+                    #{idx + 1} {p.avatar} {p.name}
+                  </span>
+                  <span className="font-mono font-bold text-amber-300">
+                    {p.score} pts ({p.wins}W)
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Bottom Start Action (Thumb Zone) */}
+      <div className="glass-panel fixed inset-x-0 bottom-0 z-20 px-4 py-3">
+        <div className="mx-auto max-w-md">
+          {isHost ? (
+            <button
+              onClick={() => send({ type: "start_game" })}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-base font-extrabold text-[var(--accent-fg)] shadow-xl active:scale-[0.98]"
+            >
+              <Play className="h-5 w-5 fill-current" />
+              Start {snapshot.selectedGame.toUpperCase()}
+            </button>
+          ) : (
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-black/25 py-3 text-center text-sm font-semibold text-[var(--text-muted)]">
+              Waiting for host to start {snapshot.selectedGame.toUpperCase()}...
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Game Rules & Room Settings Drawer */}
+      {showCustomizer && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="glass-panel max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-4 shadow-2xl sm:rounded-3xl">
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="text-base font-bold">
+                Room & {snapshot.selectedGame.toUpperCase()} Rules
+              </h3>
+              <button
+                onClick={() => setShowCustomizer(false)}
+                className="rounded-full p-1 hover:bg-white/10"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!isHost && (
+              <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
+                View-only: Only the room host can modify rules.
+              </p>
+            )}
+
+            <div className="space-y-4 text-xs">
+              {/* Shared Room Settings */}
+              <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Shared Room Settings
+                </p>
+
+                <div className="flex items-center justify-between">
+                  <span>Max Seats ({snapshot.settings.maxPlayers})</span>
+                  <input
+                    type="range"
+                    min={2}
+                    max={10}
+                    disabled={!isHost}
+                    value={snapshot.settings.maxPlayers}
+                    onChange={(e) =>
+                      send({
+                        type: "update_room_settings",
+                        settings: { maxPlayers: Number(e.target.value) }
+                      })
+                    }
+                  />
+                </div>
+
+                <div>
+                  <span className="block pb-1">Turn Timer</span>
+                  <div className="flex gap-1">
+                    {TIMER_OPTIONS.map((t) => (
+                      <button
+                        key={t}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_room_settings",
+                            settings: { turnTimerSeconds: t }
+                          })
+                        }
+                        className={`flex-1 rounded-lg py-1.5 font-bold ${
+                          snapshot.settings.turnTimerSeconds === t
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {t === 0 ? "∞" : `${t}s`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center justify-between">
+                  <span>Allow Spectators</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={snapshot.settings.allowSpectators}
+                    onChange={(e) =>
+                      send({
+                        type: "update_room_settings",
+                        settings: { allowSpectators: e.target.checked }
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="flex items-center justify-between">
+                  <span>Auto-Bot Takeover on Disconnect</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={snapshot.settings.autoBotOnDisconnect}
+                    onChange={(e) =>
+                      send({
+                        type: "update_room_settings",
+                        settings: { autoBotOnDisconnect: e.target.checked }
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              {/* UNO Customizations */}
+              {snapshot.selectedGame === "uno" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    UNO House Rules
+                  </p>
+                  <div className="flex items-center justify-between">
+                    <span>Starting Hand ({unoCfg.startingHandSize})</span>
+                    <input
+                      type="range"
+                      min={5}
+                      max={10}
+                      disabled={!isHost}
+                      value={unoCfg.startingHandSize}
+                      onChange={(e) =>
+                        updateUno({ startingHandSize: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <span className="block pb-1">Draw Stacking</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["off", "standard", "chaos"] as const).map((m) => (
+                        <button
+                          key={m}
+                          disabled={!isHost}
+                          onClick={() => updateUno({ stacking: m })}
+                          className={`rounded-lg py-1.5 font-bold capitalize ${
+                            unoCfg.stacking === m
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Draw Rule</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateUno({ drawRule: "draw_one" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          unoCfg.drawRule === "draw_one"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Draw 1
+                      </button>
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateUno({ drawRule: "draw_until_playable" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          unoCfg.drawRule === "draw_until_playable"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Draw Until Playable
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Match Format</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: "single_round", label: "Single" },
+                        { id: "points_200", label: "200 Pts" },
+                        { id: "points_500", label: "500 Pts" }
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateUno({ matchFormat: f.id as UnoConfig["matchFormat"] })
+                          }
+                          className={`rounded-lg py-1.5 font-bold ${
+                            unoCfg.matchFormat === f.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>7-0 Rule (7 Swaps, 0 Rotates)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={unoCfg.sevenZeroRule}
+                      onChange={(e) => updateUno({ sevenZeroRule: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Jump-In (Play Exact Duplicate)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={unoCfg.jumpInRule}
+                      onChange={(e) => updateUno({ jumpInRule: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Chaos Cards (Discard All, Targeted +2)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={unoCfg.chaosCards}
+                      onChange={(e) => updateUno({ chaosCards: e.target.checked })}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Wordle Customizations */}
+              {snapshot.selectedGame === "wordle" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Wordle Settings
+                  </p>
+                  <div>
+                    <span className="block pb-1">Game Mode</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { id: "race", label: "Group Race" },
+                        { id: "royale", label: "Battle Royale" },
+                        { id: "coop", label: "Turn Co-op" },
+                        { id: "custom_setter", label: "Custom Setter" }
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateWordle({ mode: m.id as WordleConfig["mode"] })
+                          }
+                          className={`rounded-lg py-1.5 font-bold ${
+                            wordleCfg.mode === m.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Word Length</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {([4, 5, 6, 7] as const).map((len) => (
+                        <button
+                          key={len}
+                          disabled={!isHost}
+                          onClick={() => updateWordle({ wordLength: len })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            wordleCfg.wordLength === len
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {len}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Max Rows ({wordleCfg.maxGuesses})</span>
+                    <input
+                      type="range"
+                      min={4}
+                      max={8}
+                      disabled={!isHost}
+                      value={wordleCfg.maxGuesses}
+                      onChange={(e) =>
+                        updateWordle({ maxGuesses: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <span className="block pb-1">Series</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[1, 3, 5].map((n) => (
+                        <button
+                          key={n}
+                          disabled={!isHost}
+                          onClick={() => updateWordle({ bestOf: n })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            wordleCfg.bestOf === n
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          Best of {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Hard Mode (Must Reuse Hints)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={wordleCfg.hardMode}
+                      onChange={(e) => updateWordle({ hardMode: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Blind Mode (Hide Keyboard Colors)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={wordleCfg.blindMode}
+                      onChange={(e) => updateWordle({ blindMode: e.target.checked })}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Poker Customizations */}
+              {snapshot.selectedGame === "poker" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Poker Table Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Variant</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { id: "nlhe", label: "NL Hold'em" },
+                        { id: "plhe", label: "PL Hold'em" },
+                        { id: "flhe", label: "Fixed Hold'em" },
+                        { id: "plo", label: "Omaha (PLO)" },
+                        { id: "short_deck", label: "Short Deck 6+" }
+                      ].map((vOpt) => (
+                        <button
+                          key={vOpt.id}
+                          disabled={!isHost}
+                          onClick={() =>
+                            updatePoker({ variant: vOpt.id as PokerConfig["variant"] })
+                          }
+                          className={`rounded-lg py-1.5 font-bold ${
+                            pokerCfg.variant === vOpt.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {vOpt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Format</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(["cash", "tournament"] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          disabled={!isHost}
+                          onClick={() => updatePoker({ format: fmt })}
+                          className={`rounded-lg py-1.5 font-bold capitalize ${
+                            pokerCfg.format === fmt
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <label>
+                      <span className="block text-[10px] text-[var(--text-muted)]">Stack</span>
+                      <input
+                        type="number"
+                        min={100}
+                        step={100}
+                        disabled={!isHost}
+                        value={pokerCfg.startingStack}
+                        onChange={(e) =>
+                          updatePoker({ startingStack: Math.max(100, Number(e.target.value)) })
+                        }
+                        className="mt-0.5 w-full rounded-lg bg-black/30 px-2 py-1"
+                      />
+                    </label>
+                    <label>
+                      <span className="block text-[10px] text-[var(--text-muted)]">SB / BB</span>
+                      <select
+                        disabled={!isHost}
+                        value={pokerCfg.bigBlind}
+                        onChange={(e) => {
+                          const bb = Number(e.target.value);
+                          updatePoker({ smallBlind: Math.floor(bb / 2), bigBlind: bb });
+                        }}
+                        className="mt-0.5 w-full rounded-lg bg-black/30 px-2 py-1"
+                      >
+                        {[10, 20, 50, 100].map((bb) => (
+                          <option key={bb} value={bb}>
+                            {bb / 2}/{bb}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span className="block text-[10px] text-[var(--text-muted)]">Ante</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={5}
+                        disabled={!isHost}
+                        value={pokerCfg.ante}
+                        onChange={(e) =>
+                          updatePoker({ ante: Math.max(0, Number(e.target.value)) })
+                        }
+                        className="mt-0.5 w-full rounded-lg bg-black/30 px-2 py-1"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>UTG Straddle</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={pokerCfg.straddle}
+                      onChange={(e) => updatePoker({ straddle: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Run It Twice (All-In)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={pokerCfg.runItTwice}
+                      onChange={(e) => updatePoker({ runItTwice: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Rabbit Hunting</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={pokerCfg.rabbitHunting}
+                      onChange={(e) => updatePoker({ rabbitHunting: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Beginner Hand Strength Aid</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={pokerCfg.showHandStrengthAid}
+                      onChange={(e) =>
+                        updatePoker({ showHandStrengthAid: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
