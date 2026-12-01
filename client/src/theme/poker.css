@@ -1,0 +1,28 @@
+.poker-oval-table {
+  background: radial-gradient(ellipse at 50% 46%, #561d9c 0%, #3a126e 56%, #230948 100%);
+  border: 7px solid #592b18;
+  box-shadow:
+    0 0 0 3px #FFD43B,
+    0 0 32px rgba(255, 158, 36, 0.4),
+    0 20px 44px rgba(0, 0, 0, 0.7),
+    inset 0 0 26px rgba(189, 131, 255, 0.35),
+    inset 0 -10px 26px rgba(10, 0, 26, 0.75);
+}
+
+[data-theme="emerald"] .poker-oval-table {
+  background: radial-gradient(ellipse at 50% 46%, #0f684c 0%, #074532 58%, #04281d 100%);
+}
+
+.poker-card-face {
+  background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.poker-chip-disc {
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.45),
+    0 6px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}

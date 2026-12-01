@@ -1,0 +1,52 @@
+.uno-wooden-table {
+  background: radial-gradient(circle at 50% 42%, #d17c3a 0%, #9b4f1f 55%, #5c2a0c 100%);
+  border: 6px solid #753914;
+  box-shadow:
+    0 0 0 3px rgba(189, 131, 255, 0.65),
+    0 0 36px rgba(148, 46, 255, 0.45),
+    0 18px 40px rgba(0, 0, 0, 0.65),
+    inset 0 6px 18px rgba(255, 200, 140, 0.32),
+    inset 0 -10px 24px rgba(45, 14, 0, 0.65);
+}
+
+.uno-card-3d {
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.48),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.uno-card-3d-playable {
+  box-shadow:
+    0 0 18px rgba(255, 212, 59, 0.55),
+    0 10px 20px rgba(0, 0, 0, 0.52),
+    inset 0 2px 3px rgba(255, 255, 255, 0.55);
+}
+
+.uno-action-primary {
+  background: linear-gradient(135deg, #FF9E24 0%, #FF5722 100%);
+  box-shadow: 0 6px 20px rgba(255, 158, 36, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+.uno-action-pill {
+  background: linear-gradient(180deg, rgba(66, 27, 112, 0.92) 0%, rgba(35, 13, 64, 0.95) 100%);
+  border: 1.5px solid rgba(189, 131, 255, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+}
+
+@keyframes unoSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-uno-ring-cw {
+  animation: unoSpinSlow 16s linear infinite;
+}
+
+.animate-uno-ring-ccw {
+  animation: unoSpinSlow 16s linear infinite reverse;
+}

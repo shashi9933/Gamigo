@@ -1,0 +1,73 @@
+import { MessageCircle, QrCode } from "lucide-react";
+import { ConnectionIndicator } from "./ConnectionIndicator";
+import { TurnTimer } from "./TurnTimer";
+
+interface RoomInfoBarProps {
+  roomCode: string;
+  seatedCount: number;
+  maxPlayers: number;
+  modeLabel: string;
+  connected: boolean;
+  turnDeadline: number | null;
+  pausedRemainingMs: number | null;
+  isPlaying: boolean;
+  unreadChat?: boolean;
+  onOpenInvite: () => void;
+  onOpenChat: () => void;
+}
+
+export function RoomInfoBar({
+  roomCode,
+  seatedCount,
+  maxPlayers,
+  modeLabel,
+  connected,
+  turnDeadline,
+  pausedRemainingMs,
+  isPlaying,
+  unreadChat = false,
+  onOpenInvite,
+  onOpenChat
+}: RoomInfoBarProps) {
+  return (
+    <div className="relative z-20 flex items-center justify-between gap-2 bg-[#170B2B]/75 px-3 py-1.5 text-[11px] backdrop-blur-sm">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenInvite}
+          className="inline-flex items-center gap-1 rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2.5 py-0.5 font-mono font-extrabold text-white active:scale-95"
+        >
+          <span>ROOM: {roomCode}</span>
+          <QrCode className="h-3 w-3 text-[#BD83FF]" />
+        </button>
+
+        <span className="font-bold text-[#D8C9EA]">
+          {seatedCount}/{maxPlayers} PLAYERS
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <span className="hidden rounded-full bg-[#942EFF]/35 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#BD83FF] sm:inline">
+          {modeLabel}
+        </span>
+        <TurnTimer
+          turnDeadline={turnDeadline}
+          pausedRemainingMs={pausedRemainingMs}
+          isPlaying={isPlaying}
+        />
+        <button
+          type="button"
+          onClick={onOpenChat}
+          className="relative flex h-6 w-6 items-center justify-center rounded-full bg-[#34145B] text-[#BD83FF] active:scale-90"
+          aria-label="Open room chat"
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
+          {unreadChat && (
+            <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#FF304D]" />
+          )}
+        </button>
+        <ConnectionIndicator connected={connected} />
+      </div>
+    </div>
+  );
+}

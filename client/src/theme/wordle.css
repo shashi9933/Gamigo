@@ -1,0 +1,34 @@
+.wordle-board-frame {
+  background: linear-gradient(175deg, rgba(44, 18, 82, 0.88) 0%, rgba(22, 9, 44, 0.94) 100%);
+  border: 2px solid rgba(189, 131, 255, 0.45);
+  box-shadow:
+    0 0 30px rgba(148, 46, 255, 0.32),
+    0 16px 36px rgba(0, 0, 0, 0.55),
+    inset 0 1px 2px rgba(255, 255, 255, 0.18);
+}
+
+.wordle-tile-3d {
+  box-shadow:
+    0 4px 0 rgba(0, 0, 0, 0.35),
+    0 6px 12px rgba(0, 0, 0, 0.25),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.3);
+}
+
+.wordle-key-3d {
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+@keyframes wordleMascotBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+}
+
+.animate-wordle-mascot {
+  animation: wordleMascotBob 3.2s ease-in-out infinite;
+}

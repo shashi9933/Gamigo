@@ -4,10 +4,14 @@ import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { setSoundEnabled } from "./utils/sound";
 import { useRoom } from "./hooks/useRoom";
+import { useDashboard } from "./hooks/useDashboard";
 import { Home } from "./views/Home";
 import { Lobby } from "./views/Lobby";
 import { InviteModal } from "./components/InviteModal";
 import { ChatDrawer, FloatingReactions, TopBar } from "./components/SocialLayer";
+import { GameHeader } from "./components/gameplay/shared/GameHeader";
+import { RoomInfoBar } from "./components/gameplay/shared/RoomInfoBar";
+import { GameSettingsDrawer } from "./components/gameplay/shared/GameSettingsDrawer";
 import { WordleBoard } from "./boards/WordleBoard";
 import { UnoTable } from "./boards/UnoTable";
 import { PokerTable } from "./boards/PokerTable";
@@ -29,7 +33,10 @@ export function App() {
   const [preferredGame, setPreferredGame] = useState<GameId | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [showChat, setShowChat] = useState(false);
+  const [showGameSettings, setShowGameSettings] = useState(false);
   const [lastSeenChatCount, setLastSeenChatCount] = useState(0);
+
+  const { coins } = useDashboard();
 
   const {
     snapshot,
@@ -63,12 +70,12 @@ export function App() {
     setPreferredGame(null);
     setShowInvite(false);
     setShowChat(false);
+    setShowGameSettings(false);
     const url = new URL(window.location.href);
     url.searchParams.delete("room");
     window.history.replaceState({}, "", url.toString());
   };
 
-  // Automatically select preferred game when host creates a room from a game card
   useEffect(() => {
     if (!snapshot || !preferredGame) return;
     const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
@@ -98,13 +105,13 @@ export function App() {
 
   if (kickedReason) {
     return (
-      <div className="app-shell felt-surface flex items-center justify-center p-4">
-        <div className="glass-panel max-w-xs space-y-3 rounded-3xl p-5 text-center">
-          <p className="text-lg font-bold">Disconnected</p>
-          <p className="text-sm text-[var(--text-muted)]">{kickedReason}</p>
+      <div className="game-screen flex items-center justify-center p-4">
+        <div className="gm-glass-card max-w-xs space-y-3 rounded-3xl p-5 text-center">
+          <p className="font-display text-lg font-bold">Disconnected</p>
+          <p className="text-sm text-[#D8C9EA]">{kickedReason}</p>
           <button
             onClick={leaveRoom}
-            className="w-full rounded-xl bg-[var(--accent)] py-2.5 text-sm font-bold text-[var(--accent-fg)]"
+            className="gm-create-btn w-full rounded-2xl py-2.5 text-sm font-extrabold"
           >
             Back Home
           </button>
@@ -115,10 +122,10 @@ export function App() {
 
   if (!snapshot) {
     return (
-      <div className="app-shell felt-surface flex flex-col items-center justify-center gap-3 p-4">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[var(--accent)] border-t-transparent" />
-        <p className="text-sm font-semibold text-[var(--text-muted)]">
-          Connecting to room <span className="font-mono font-bold">{roomCode}</span>...
+      <div className="game-screen flex flex-col items-center justify-center gap-3 p-4">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#FFD43B] border-t-transparent" />
+        <p className="text-sm font-semibold text-[#D8C9EA]">
+          Connecting to room <span className="font-mono font-bold text-white">{roomCode}</span>...
         </p>
         <button
           onClick={leaveRoom}
@@ -131,29 +138,59 @@ export function App() {
   }
 
   const unreadChat = !showChat && chatMessages.length > lastSeenChatCount;
+  const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
+  const isHost = Boolean(me?.isHost);
+  const seatedCount = snapshot.players.filter((p) => !p.isSpectator).length;
+  const inGameView = snapshot.phase !== "lobby" && Boolean(snapshot.gameState);
 
   return (
-    <div className="app-shell flex flex-col overflow-hidden bg-[var(--bg-app)]">
-      <TopBar
-        snapshot={snapshot}
-        connected={connected}
-        theme={profile.theme}
-        soundEnabled={profile.soundEnabled}
-        onChangeTheme={(theme: ThemeId) => updateProfile({ ...profile, theme })}
-        onToggleSound={() =>
-          updateProfile({ ...profile, soundEnabled: !profile.soundEnabled })
-        }
-        onOpenInvite={() => setShowInvite(true)}
-        onToggleChat={() => setShowChat((v) => !v)}
-        unreadChat={unreadChat}
-        send={send}
-        onLeaveRoom={leaveRoom}
-      />
+    <div className="game-screen flex flex-col overflow-hidden">
+      {inGameView ? (
+        <>
+          <GameHeader
+            coins={coins}
+            inProgress={snapshot.phase === "playing"}
+            isHost={isHost}
+            onBackToLobby={() => send({ type: "return_to_lobby" })}
+            onLeaveRoom={leaveRoom}
+            onOpenSettings={() => setShowGameSettings(true)}
+          />
+          <RoomInfoBar
+            roomCode={snapshot.roomCode}
+            seatedCount={seatedCount}
+            maxPlayers={snapshot.settings.maxPlayers}
+            modeLabel={snapshot.selectedGame}
+            connected={connected}
+            turnDeadline={snapshot.turnDeadline}
+            pausedRemainingMs={snapshot.pausedRemainingMs}
+            isPlaying={snapshot.phase === "playing"}
+            unreadChat={unreadChat}
+            onOpenInvite={() => setShowInvite(true)}
+            onOpenChat={() => setShowChat(true)}
+          />
+        </>
+      ) : (
+        <TopBar
+          snapshot={snapshot}
+          connected={connected}
+          theme={profile.theme}
+          soundEnabled={profile.soundEnabled}
+          onChangeTheme={(theme: ThemeId) => updateProfile({ ...profile, theme })}
+          onToggleSound={() =>
+            updateProfile({ ...profile, soundEnabled: !profile.soundEnabled })
+          }
+          onOpenInvite={() => setShowInvite(true)}
+          onToggleChat={() => setShowChat((v) => !v)}
+          unreadChat={unreadChat}
+          send={send}
+          onLeaveRoom={leaveRoom}
+        />
+      )}
 
       {error && (
         <div
           onClick={clearError}
-          className="fixed left-1/2 top-14 z-50 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-xl"
+          className="fixed left-1/2 top-16 z-50 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-[#FF304D] px-3.5 py-2 text-xs font-bold text-white shadow-xl"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
@@ -161,12 +198,12 @@ export function App() {
       )}
 
       {snapshot.phase === "paused" && (
-        <div className="fixed inset-x-0 top-12 z-40 bg-amber-500/90 py-1 text-center text-xs font-black text-black">
+        <div className="fixed inset-x-0 top-14 z-40 bg-[#FFD43B] py-1 text-center text-xs font-black text-[#170B2B]">
           GAME PAUSED BY HOST
         </div>
       )}
 
-      {snapshot.phase === "lobby" || !snapshot.gameState ? (
+      {!inGameView || !snapshot.gameState ? (
         <Lobby
           snapshot={snapshot}
           send={send}
@@ -177,6 +214,7 @@ export function App() {
           state={snapshot.gameState.state}
           players={snapshot.players}
           viewerId={snapshot.viewerId}
+          viewerAvatarUrl={profile.avatarUrl}
           theme={profile.theme}
           sendGameAction={sendGameAction}
           send={send}
@@ -186,7 +224,10 @@ export function App() {
           state={snapshot.gameState.state}
           players={snapshot.players}
           viewerId={snapshot.viewerId}
+          viewerAvatarUrl={profile.avatarUrl}
           theme={profile.theme}
+          unreadChat={unreadChat}
+          onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -195,6 +236,9 @@ export function App() {
           state={snapshot.gameState.state}
           players={snapshot.players}
           viewerId={snapshot.viewerId}
+          viewerAvatarUrl={profile.avatarUrl}
+          unreadChat={unreadChat}
+          onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -213,6 +257,16 @@ export function App() {
           send={send}
         />
       )}
+
+      <GameSettingsDrawer
+        open={showGameSettings}
+        onClose={() => setShowGameSettings(false)}
+        profile={profile}
+        onUpdateProfile={updateProfile}
+        isHost={isHost}
+        phase={snapshot.phase}
+        send={send}
+      />
     </div>
   );
 }

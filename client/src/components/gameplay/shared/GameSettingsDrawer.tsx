@@ -1,0 +1,122 @@
+import { Pause, Play, RotateCcw } from "lucide-react";
+import type { ClientMessage } from "@shared/protocol";
+import { THEME_OPTIONS, type GuestProfile, type ThemeId } from "../../../utils/profile";
+import { BottomSheet } from "../../common/BottomSheet";
+
+interface GameSettingsDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  profile: GuestProfile;
+  onUpdateProfile: (next: GuestProfile) => void;
+  isHost: boolean;
+  phase: "lobby" | "playing" | "paused" | "finished";
+  send: (msg: ClientMessage) => void;
+}
+
+export function GameSettingsDrawer({
+  open,
+  onClose,
+  profile,
+  onUpdateProfile,
+  isHost,
+  phase,
+  send
+}: GameSettingsDrawerProps) {
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Match & Lounge Settings">
+      <div className="space-y-4">
+        <div className="space-y-2.5 rounded-2xl bg-[#170B2B] p-3.5 text-sm font-bold">
+          <label className="flex items-center justify-between">
+            <span>Sound Effects</span>
+            <input
+              type="checkbox"
+              checked={profile.soundEnabled}
+              onChange={(e) =>
+                onUpdateProfile({ ...profile, soundEnabled: e.target.checked })
+              }
+              className="h-4 w-4 accent-[#FF9E24]"
+            />
+          </label>
+          <label className="flex items-center justify-between">
+            <span>Haptic Feedback</span>
+            <input
+              type="checkbox"
+              checked={profile.hapticsEnabled}
+              onChange={(e) =>
+                onUpdateProfile({ ...profile, hapticsEnabled: e.target.checked })
+              }
+              className="h-4 w-4 accent-[#FF9E24]"
+            />
+          </label>
+        </div>
+
+        <div>
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#BD83FF]">
+            Theme
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {THEME_OPTIONS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() =>
+                  onUpdateProfile({ ...profile, theme: t.id as ThemeId })
+                }
+                className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-bold ${
+                  profile.theme === t.id
+                    ? "bg-[#942EFF] text-white ring-2 ring-[#FFD43B]"
+                    : "bg-[#170B2B] text-[#D8C9EA]"
+                }`}
+              >
+                <span>{t.badge}</span>
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isHost && (
+          <div className="flex gap-2 pt-1">
+            {phase === "playing" && (
+              <button
+                type="button"
+                onClick={() => {
+                  send({ type: "pause_game" });
+                  onClose();
+                }}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#34145B] py-2.5 text-xs font-extrabold text-white"
+              >
+                <Pause className="h-4 w-4" />
+                Pause
+              </button>
+            )}
+            {phase === "paused" && (
+              <button
+                type="button"
+                onClick={() => {
+                  send({ type: "resume_game" });
+                  onClose();
+                }}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#00D9A0] py-2.5 text-xs font-extrabold text-[#05291C]"
+              >
+                <Play className="h-4 w-4" />
+                Resume
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                send({ type: "return_to_lobby" });
+                onClose();
+              }}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#FF9E24] py-2.5 text-xs font-extrabold text-[#170B2B]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Back to Lobby
+            </button>
+          </div>
+        )}
+      </div>
+    </BottomSheet>
+  );
+}
