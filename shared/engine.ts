@@ -42,6 +42,7 @@ export interface GameModule<
   sanitizeForPlayer(state: TState, viewerId: string): TPublicState;
 
   getBotAction?(state: TState, botId: string): TAction | null;
+  getBotDelayMs?(state: TState): number;
   getActiveTurnPlayerIds?(state: TState): string[];
   isMatchOver?(state: TState): boolean;
   getMatchWinners?(state: TState): string[];

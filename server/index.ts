@@ -234,7 +234,8 @@ export class ArcadeRoom extends Server<Env> {
     }
 
     if (hasBotTurn) {
-      await this.ctx.storage.setAlarm(now + 650);
+      const botDelayMs = mod.getBotDelayMs?.(room.gameMasterState) ?? 650;
+      await this.ctx.storage.setAlarm(now + botDelayMs);
     } else if (room.turnDeadline !== null) {
       await this.ctx.storage.setAlarm(room.turnDeadline);
     } else {

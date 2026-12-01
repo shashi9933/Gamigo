@@ -274,6 +274,11 @@ describe("Ludo Engine (2-5 Players)", () => {
     expect(state.players["p2"]!.tokens[0]).toBe(-1);
     expect(state.currentTurnIndex).toBe(0);
     expect(state.turnStep).toBe("awaiting_roll");
+    expect(state.lastMove?.pathProgresses).toEqual([28, 29]);
+    expect(state.lastMove?.captures).toEqual([
+      { playerId: "p2", tokenIndex: 0, fromProgress: 3 }
+    ]);
+    expect(ludoModule.getBotDelayMs?.(state)).toBeGreaterThanOrEqual(1200);
   });
 });
 
@@ -305,6 +310,8 @@ describe("Snakes & Ladders Engine (2-5 Players)", () => {
     expect(after.diceValue).toBeLessThanOrEqual(6);
     // Whether rolled 1 (shield blocked snake at 98!), 3 (won!), or 4-6 (bounced), p1 never fell to 12!
     expect(after.players["p1"]!.position).toBeGreaterThanOrEqual(94);
+    expect(after.lastMove?.steps.length).toBeGreaterThanOrEqual(1);
+    expect(snakesModule.getBotDelayMs?.(after)).toBeGreaterThanOrEqual(1000);
   });
 });
 

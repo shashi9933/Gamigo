@@ -32,6 +32,18 @@ export type SnakesAction =
   | { type: "roll_dice" }
   | { type: "next_round" };
 
+export interface SnakesMoveTrace {
+  seq: number;
+  playerId: string;
+  dice: number;
+  from: number;
+  to: number;
+  steps: number[];
+  boost?: { from: number; to: number };
+  jump?: { kind: "ladder" | "snake"; from: number; to: number };
+  bumpedPlayers: Array<{ playerId: string; from: number; to: number }>;
+}
+
 export interface SnakesPublicPlayer {
   playerId: string;
   slotIndex: number;
@@ -49,10 +61,12 @@ export interface SnakesPublicState {
   playerOrder: string[];
   currentTurnIndex: number;
   diceValue: number | null;
+  rollSeq: number;
   consecutiveSixes: number;
   jumps: BoardJump[];
   powerTiles: PowerTile[];
   players: Record<string, SnakesPublicPlayer>;
+  lastMove: SnakesMoveTrace | null;
   roundWinnerId: string | null;
   matchWinnerId: string | null;
   lastEvent: string | null;

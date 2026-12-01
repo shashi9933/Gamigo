@@ -240,6 +240,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          unreadChat={unreadChat}
+          onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -249,6 +251,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          unreadChat={unreadChat}
+          onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
           send={send}
         />

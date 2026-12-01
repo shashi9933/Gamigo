@@ -42,20 +42,28 @@ export function GameResultModal({
           ))}
         </div>
 
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFD43B]/20 px-3 py-1 text-xs font-black uppercase tracking-wider text-[#FFD43B]">
-          <Crown className="h-4 w-4" />
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#FFE885]/60 bg-gradient-to-b from-[#FFE055] to-[#F57C00] shadow-[0_0_24px_rgba(255,212,59,0.65)]">
+          <Crown className="h-6 w-6 fill-[#4B2300] text-[#FFF8CC]" />
+        </div>
+
+        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#FFD43B]/15 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#FFD43B]">
           <span>{title}</span>
         </div>
 
         {winnerAvatarUrl && (
           <div className="mt-3 flex flex-col items-center">
-            <img
-              src={winnerAvatarUrl}
-              alt={winnerName ?? "Winner"}
-              className="h-20 w-20 rounded-full object-cover ring-4 ring-[#FFD43B] shadow-[0_0_24px_rgba(255,212,59,0.55)]"
-            />
+            <div className="relative">
+              <img
+                src={winnerAvatarUrl}
+                alt={winnerName ?? "Winner"}
+                className="h-20 w-20 rounded-full object-cover ring-4 ring-[#FFD43B] shadow-[0_0_28px_rgba(255,212,59,0.65)]"
+              />
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-[#FFE885] bg-gradient-to-r from-[#FF9E24] to-[#FFD43B] px-2.5 py-0.5 text-[10px] font-black text-[#170B2B] shadow">
+                Winner
+              </span>
+            </div>
             {winnerName && (
-              <p className="mt-2 font-display text-xl font-bold text-white">
+              <p className="mt-3 font-display text-xl font-bold text-white">
                 {winnerName}
               </p>
             )}

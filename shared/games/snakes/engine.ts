@@ -6,6 +6,7 @@ import type {
   SnakesAction,
   SnakesBoardSize,
   SnakesConfig,
+  SnakesMoveTrace,
   SnakesPublicPlayer,
   SnakesPublicState
 } from "./types";
@@ -27,10 +28,13 @@ export interface SnakesMasterState {
   playerOrder: string[];
   currentTurnIndex: number;
   diceValue: number | null;
+  rollSeq: number;
+  moveSeq: number;
   consecutiveSixes: number;
   jumps: BoardJump[];
   powerTiles: PowerTile[];
   players: Record<string, SnakesPlayerState>;
+  lastMove: SnakesMoveTrace | null;
   roundWinnerId: string | null;
   matchWinnerId: string | null;
   lastEvent: string | null;
@@ -193,10 +197,13 @@ function initRound(
     playerOrder,
     currentTurnIndex: 0,
     diceValue: null,
+    rollSeq: 0,
+    moveSeq: 0,
     consecutiveSixes: 0,
     jumps,
     powerTiles,
     players,
+    lastMove: null,
     roundWinnerId: null,
     matchWinnerId: null,
     lastEvent: `Snakes & Ladders Round ${roundNumber} started!`
@@ -245,11 +252,13 @@ export const snakesModule: GameModule<
     if (action.type === "roll_dice") {
       const dice = cryptoRandomInt(6) + 1;
       const nextSixes = dice === 6 ? state.consecutiveSixes + 1 : 0;
+      const nextRollSeq = state.rollSeq + 1;
 
       if (state.config.threeSixesPenalty && nextSixes >= 3) {
         return {
           ...state,
           diceValue: dice,
+          rollSeq: nextRollSeq,
           consecutiveSixes: 0,
           currentTurnIndex: (state.currentTurnIndex + 1) % state.playerOrder.length,
           lastEvent: "Rolled three 6s — turn forfeited!"
@@ -258,12 +267,14 @@ export const snakesModule: GameModule<
 
       const p = state.players[playerId]!;
       const boardSize = state.config.boardSize;
+      const fromPos = p.position;
       let nextPos = p.position;
       let hasShield = p.hasShield;
       let snakesHit = p.snakesHit;
       let laddersClimbed = p.laddersClimbed;
       let climbedLadder = false;
       let eventMsg = `Rolled ${dice}.`;
+      const steps: number[] = [];
 
       // Start rule check when at position 0
       if (p.position === 0) {
@@ -276,6 +287,7 @@ export const snakesModule: GameModule<
           return {
             ...state,
             diceValue: dice,
+            rollSeq: nextRollSeq,
             consecutiveSixes: nextSixes,
             currentTurnIndex: (state.currentTurnIndex + 1) % state.playerOrder.length,
             lastEvent: `Rolled ${dice} — need ${
@@ -284,6 +296,9 @@ export const snakesModule: GameModule<
           };
         }
         nextPos = state.config.startRule === "any" ? dice : 1;
+        for (let sq = 1; sq <= nextPos; sq++) {
+          steps.push(sq);
+        }
         eventMsg =
           state.config.startRule === "any"
             ? `Rolled ${dice} → moved to ${nextPos}!`
@@ -296,16 +311,29 @@ export const snakesModule: GameModule<
             eventMsg = `Rolled ${dice} — need exact ${boardSize - p.position} to win.`;
           } else if (state.config.exactFinish === "bounce_back") {
             nextPos = boardSize - (rawTarget - boardSize);
+            for (let sq = p.position + 1; sq <= boardSize; sq++) {
+              steps.push(sq);
+            }
+            for (let sq = boardSize - 1; sq >= nextPos; sq--) {
+              steps.push(sq);
+            }
             eventMsg = `Rolled ${dice} — bounced back to ${nextPos}!`;
           } else {
             nextPos = boardSize;
+            for (let sq = p.position + 1; sq <= boardSize; sq++) {
+              steps.push(sq);
+            }
           }
         } else {
           nextPos = rawTarget;
+          for (let sq = p.position + 1; sq <= nextPos; sq++) {
+            steps.push(sq);
+          }
           eventMsg = `Rolled ${dice} → square ${nextPos}.`;
         }
       }
 
+      let boostTrace: SnakesMoveTrace["boost"] | undefined;
       // Check Power Tiles
       const power = state.powerTiles.find((pt) => pt.square === nextPos);
       if (power) {
@@ -313,15 +341,21 @@ export const snakesModule: GameModule<
           hasShield = true;
           eventMsg = `Rolled ${dice} → Shield acquired at ${nextPos}!`;
         } else if (power.kind === "boost") {
+          const boostFrom = nextPos;
           nextPos = Math.min(boardSize, nextPos + 3);
+          if (nextPos > boostFrom) {
+            boostTrace = { from: boostFrom, to: nextPos };
+          }
           eventMsg = `Rolled ${dice} → Boost +3 to ${nextPos}!`;
         }
       }
 
+      let jumpTrace: SnakesMoveTrace["jump"] | undefined;
       // Check Snakes & Ladders jump
       const jump = state.jumps.find((j) => j.from === nextPos);
       if (jump) {
         if (jump.kind === "ladder") {
+          jumpTrace = { kind: "ladder", from: nextPos, to: jump.to };
           nextPos = jump.to;
           laddersClimbed++;
           climbedLadder = true;
@@ -331,6 +365,7 @@ export const snakesModule: GameModule<
             hasShield = false;
             eventMsg = `Rolled ${dice} → Shield blocked snake at ${jump.from}!`;
           } else {
+            jumpTrace = { kind: "snake", from: nextPos, to: jump.to };
             nextPos = jump.to;
             snakesHit++;
             eventMsg = `Rolled ${dice} → Snake bite ${jump.from} → ${jump.to}!`;
@@ -349,6 +384,7 @@ export const snakesModule: GameModule<
         }
       };
 
+      const bumpedPlayers: SnakesMoveTrace["bumpedPlayers"] = [];
       // Optional bump-back collision rule
       if (
         state.config.collisionRule === "bump_back" &&
@@ -359,14 +395,32 @@ export const snakesModule: GameModule<
           if (oppId === playerId) continue;
           const opp = nextPlayers[oppId]!;
           if (opp.position === nextPos) {
+            const bumpedTo = Math.max(1, opp.position - 5);
+            bumpedPlayers.push({ playerId: oppId, from: opp.position, to: bumpedTo });
             nextPlayers[oppId] = {
               ...opp,
-              position: Math.max(1, opp.position - 5)
+              position: bumpedTo
             };
             eventMsg += ` Bumped opponent back!`;
           }
         }
       }
+
+      const nextMoveSeq = steps.length > 0 ? state.moveSeq + 1 : state.moveSeq;
+      const moveTrace: SnakesMoveTrace | null =
+        steps.length > 0
+          ? {
+              seq: nextMoveSeq,
+              playerId,
+              dice,
+              from: fromPos,
+              to: nextPos,
+              steps,
+              ...(boostTrace ? { boost: boostTrace } : {}),
+              ...(jumpTrace ? { jump: jumpTrace } : {}),
+              bumpedPlayers
+            }
+          : state.lastMove;
 
       // Win check
       if (nextPos >= boardSize) {
@@ -378,8 +432,11 @@ export const snakesModule: GameModule<
           ...state,
           phase: isMatchOver ? "match_over" : "round_over",
           diceValue: dice,
+          rollSeq: nextRollSeq,
+          moveSeq: nextMoveSeq,
           consecutiveSixes: 0,
           players: nextPlayers,
+          lastMove: moveTrace,
           roundWinnerId: playerId,
           matchWinnerId: isMatchOver ? playerId : null,
           lastEvent: isMatchOver
@@ -395,8 +452,11 @@ export const snakesModule: GameModule<
       return {
         ...state,
         diceValue: dice,
+        rollSeq: nextRollSeq,
+        moveSeq: nextMoveSeq,
         consecutiveSixes: nextSixes,
         players: nextPlayers,
+        lastMove: moveTrace,
         currentTurnIndex: bonusRoll
           ? state.currentTurnIndex
           : (state.currentTurnIndex + 1) % state.playerOrder.length,
@@ -428,14 +488,25 @@ export const snakesModule: GameModule<
       playerOrder: state.playerOrder,
       currentTurnIndex: state.currentTurnIndex,
       diceValue: state.diceValue,
+      rollSeq: state.rollSeq,
       consecutiveSixes: state.consecutiveSixes,
       jumps: state.jumps,
       powerTiles: state.powerTiles,
       players: publicPlayers,
+      lastMove: state.lastMove,
       roundWinnerId: state.roundWinnerId,
       matchWinnerId: state.matchWinnerId,
       lastEvent: state.lastEvent
     };
+  },
+
+  getBotDelayMs(state): number {
+    if (!state.lastMove) return 950;
+    const stepTime = state.lastMove.steps.length * 220;
+    const boostTime = state.lastMove.boost ? 650 : 0;
+    const jumpTime = state.lastMove.jump ? 1100 : 0;
+    const bumpTime = state.lastMove.bumpedPlayers.length > 0 ? 400 : 0;
+    return Math.min(3400, 1000 + stepTime + boostTime + jumpTime + bumpTime);
   },
 
   getActiveTurnPlayerIds(state): string[] {

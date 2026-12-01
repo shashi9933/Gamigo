@@ -28,6 +28,22 @@ export interface LudoToken {
   outerIndex: number | null;
 }
 
+export interface LudoCaptureTrace {
+  playerId: string;
+  tokenIndex: number;
+  fromProgress: number;
+}
+
+export interface LudoMoveTrace {
+  seq: number;
+  playerId: string;
+  tokenIndex: number;
+  fromProgress: number;
+  toProgress: number;
+  pathProgresses: number[];
+  captures: LudoCaptureTrace[];
+}
+
 export interface LudoPublicPlayer {
   playerId: string;
   slotIndex: number;
@@ -49,9 +65,11 @@ export interface LudoPublicState {
   currentTurnIndex: number;
   turnStep: "awaiting_roll" | "awaiting_move";
   diceValue: number | null;
+  rollSeq: number;
   consecutiveSixes: number;
   legalTokenIndices: number[];
   players: Record<string, LudoPublicPlayer>;
+  lastMove: LudoMoveTrace | null;
   roundWinnerId: string | null;
   matchWinnerId: string | null;
   lastEvent: string | null;

@@ -2,7 +2,9 @@ import type { GameModule, Player } from "../../engine";
 import { cryptoRandomInt } from "../../random";
 import type {
   LudoAction,
+  LudoCaptureTrace,
   LudoConfig,
+  LudoMoveTrace,
   LudoPublicPlayer,
   LudoPublicState,
   LudoToken
@@ -29,9 +31,12 @@ export interface LudoMasterState {
   currentTurnIndex: number;
   turnStep: "awaiting_roll" | "awaiting_move";
   diceValue: number | null;
+  rollSeq: number;
+  moveSeq: number;
   consecutiveSixes: number;
   legalTokenIndices: number[];
   players: Record<string, LudoPlayerState>;
+  lastMove: LudoMoveTrace | null;
   roundWinnerId: string | null;
   matchWinnerId: string | null;
   lastEvent: string | null;
@@ -144,9 +149,12 @@ function initRound(
     currentTurnIndex: 0,
     turnStep: "awaiting_roll",
     diceValue: null,
+    rollSeq: 0,
+    moveSeq: 0,
     consecutiveSixes: 0,
     legalTokenIndices: [],
     players,
+    lastMove: null,
     roundWinnerId: null,
     matchWinnerId: null,
     lastEvent: `Ludo Round ${roundNumber} started!`
@@ -223,20 +231,28 @@ export const ludoModule: GameModule<
     if (action.type === "roll_dice") {
       const dice = cryptoRandomInt(6) + 1;
       const nextSixes = dice === 6 ? state.consecutiveSixes + 1 : 0;
+      const nextRollSeq = state.rollSeq + 1;
 
       if (state.config.threeSixesPenalty && nextSixes >= 3) {
-        return advanceTurn(state, "Rolled three 6s in a row — turn forfeited!");
+        return advanceTurn(
+          { ...state, rollSeq: nextRollSeq },
+          "Rolled three 6s in a row — turn forfeited!"
+        );
       }
 
       const legal = getLegalTokens(state, playerId, dice);
       if (legal.length === 0) {
-        return advanceTurn(state, `Rolled ${dice} — no legal moves.`);
+        return advanceTurn(
+          { ...state, rollSeq: nextRollSeq },
+          `Rolled ${dice} — no legal moves.`
+        );
       }
 
       return {
         ...state,
         turnStep: "awaiting_move",
         diceValue: dice,
+        rollSeq: nextRollSeq,
         consecutiveSixes: nextSixes,
         legalTokenIndices: legal,
         lastEvent: `Rolled ${dice}! Pick a goti to move.`
@@ -252,6 +268,15 @@ export const ludoModule: GameModule<
           ? 0
           : Math.min(state.homeFinishProgress, oldProg + dice);
 
+      const pathProgresses: number[] = [];
+      if (oldProg === -1) {
+        pathProgresses.push(0);
+      } else {
+        for (let step = oldProg + 1; step <= nextProg; step++) {
+          pathProgresses.push(step);
+        }
+      }
+
       const nextTokens = [...p.tokens];
       nextTokens[action.tokenIndex] = nextProg;
 
@@ -261,6 +286,7 @@ export const ludoModule: GameModule<
       };
 
       let captured = false;
+      const captures: LudoCaptureTrace[] = [];
       const landedOuter = toOuterIndex(p.armIndex, nextProg, state.outerLength);
       const isSafeSquare =
         landedOuter !== null && state.safeOuterIndices.includes(landedOuter);
@@ -281,12 +307,28 @@ export const ludoModule: GameModule<
           }
           const updatedOppTokens = [...opp.tokens];
           for (const idx of matchingIndices) {
+            captures.push({
+              playerId: oppId,
+              tokenIndex: idx,
+              fromProgress: opp.tokens[idx]!
+            });
             updatedOppTokens[idx] = -1;
             captured = true;
           }
           nextPlayers[oppId] = { ...opp, tokens: updatedOppTokens };
         }
       }
+
+      const nextMoveSeq = state.moveSeq + 1;
+      const moveTrace: LudoMoveTrace = {
+        seq: nextMoveSeq,
+        playerId,
+        tokenIndex: action.tokenIndex,
+        fromProgress: oldProg,
+        toProgress: nextProg,
+        pathProgresses,
+        captures
+      };
 
       const reachedHome =
         oldProg < state.homeFinishProgress && nextProg === state.homeFinishProgress;
@@ -308,6 +350,8 @@ export const ludoModule: GameModule<
           ...state,
           phase: isMatchOver ? "match_over" : "round_over",
           players: nextPlayers,
+          moveSeq: nextMoveSeq,
+          lastMove: moveTrace,
           turnStep: "awaiting_roll",
           diceValue: null,
           legalTokenIndices: [],
@@ -333,6 +377,8 @@ export const ludoModule: GameModule<
         return {
           ...state,
           players: nextPlayers,
+          moveSeq: nextMoveSeq,
+          lastMove: moveTrace,
           turnStep: "awaiting_roll",
           diceValue: null,
           legalTokenIndices: [],
@@ -341,7 +387,12 @@ export const ludoModule: GameModule<
       }
 
       return advanceTurn(
-        { ...state, players: nextPlayers },
+        {
+          ...state,
+          players: nextPlayers,
+          moveSeq: nextMoveSeq,
+          lastMove: moveTrace
+        },
         oldProg === -1 ? "Goti entered the board!" : `Moved ${dice} steps.`
       );
     }
@@ -406,13 +457,27 @@ export const ludoModule: GameModule<
       currentTurnIndex: state.currentTurnIndex,
       turnStep: state.turnStep,
       diceValue: state.diceValue,
+      rollSeq: state.rollSeq,
       consecutiveSixes: state.consecutiveSixes,
       legalTokenIndices: state.legalTokenIndices,
       players: publicPlayers,
+      lastMove: state.lastMove,
       roundWinnerId: state.roundWinnerId,
       matchWinnerId: state.matchWinnerId,
       lastEvent: state.lastEvent
     };
+  },
+
+  getBotDelayMs(state): number {
+    if (state.turnStep === "awaiting_move") {
+      return 950;
+    }
+    if (state.lastMove && state.turnStep === "awaiting_roll") {
+      const stepTime = state.lastMove.pathProgresses.length * 230;
+      const captureTime = state.lastMove.captures.length > 0 ? 550 : 0;
+      return Math.min(2800, 950 + stepTime + captureTime);
+    }
+    return 950;
   },
 
   getActiveTurnPlayerIds(state): string[] {
