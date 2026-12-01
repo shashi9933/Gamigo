@@ -26,6 +26,30 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/wordle-card-art.jpg",
     theme: "gm-wordle-card",
     buttonStyle: "bg-[#BD83FF] text-[#170B2B]"
+  },
+  {
+    id: "ludo",
+    title: "Ludo",
+    subtitle: "Roll & Conquer",
+    image: "/assets/games/ludo-card-art.svg",
+    theme: "gm-ludo-card",
+    buttonStyle: "bg-[#56B4E9] text-[#062336]"
+  },
+  {
+    id: "snakes",
+    title: "Snakes & Ladders",
+    subtitle: "Climb to Win",
+    image: "/assets/games/snakes-card-art.svg",
+    theme: "gm-snakes-card",
+    buttonStyle: "bg-[#F0E442] text-[#1B1600]"
+  },
+  {
+    id: "scribble",
+    title: "Scribble",
+    subtitle: "Draw & Guess",
+    image: "/assets/games/scribble-card-art.svg",
+    theme: "gm-scribble-card",
+    buttonStyle: "bg-[#FBCFE8] text-[#1F0918]"
   }
 ];
 
@@ -43,7 +67,7 @@ export function GameCarousel({ onSelectGame, onSeeAll }: GameCarouselProps) {
         onAction={onSeeAll}
       />
 
-      <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible">
+      <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
         {DASHBOARD_GAMES.map((game) => (
           <GameCard
             key={game.id}

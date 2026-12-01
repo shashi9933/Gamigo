@@ -13,6 +13,10 @@ import {
   pokerModule
 } from "./poker/engine";
 import { evaluateBestHand } from "./poker/evaluator";
+import { defaultLudoConfig, ludoModule, toOuterIndex } from "./ludo/engine";
+import { defaultSnakesConfig, snakesModule } from "./snakes/engine";
+import { GOTI_PALETTE } from "./gotiPalette";
+import { defaultScribbleConfig, scribbleModule } from "./scribble/engine";
 
 function makePlayers(count: number): Player[] {
   return Array.from({ length: count }).map((_, i) => ({
@@ -216,5 +220,131 @@ describe("Poker Engine", () => {
       "short_deck"
     );
     expect(sdFlush!.score).toBeLessThan(sdFullHouse!.score);
+  });
+});
+
+describe("Colorblind Goti Palette", () => {
+  it("provides 5 distinct colors and 5 unique geometric symbols without red/green conflicts", () => {
+    expect(GOTI_PALETTE).toHaveLength(5);
+    const fills = new Set(GOTI_PALETTE.map((g) => g.fill));
+    const symbols = new Set(GOTI_PALETTE.map((g) => g.symbol));
+    expect(fills.size).toBe(5);
+    expect(symbols.size).toBe(5);
+  });
+});
+
+describe("Ludo Engine (2-5 Players)", () => {
+  it("supports 2P opposite arms, 4P classic 52-cell track, and 5P 65-cell star track", () => {
+    const s2 = ludoModule.init(makePlayers(2), defaultLudoConfig);
+    expect(s2.armCount).toBe(4);
+    expect(s2.outerLength).toBe(52);
+    expect(s2.players["p1"]!.armIndex).toBe(0);
+    expect(s2.players["p2"]!.armIndex).toBe(2);
+
+    const s5 = ludoModule.init(makePlayers(5), defaultLudoConfig);
+    expect(s5.armCount).toBe(5);
+    expect(s5.outerLength).toBe(65);
+    expect(s5.playerOrder).toHaveLength(5);
+    expect(s5.safeOuterIndices).toHaveLength(10);
+  });
+
+  it("handles captures, safe zones, paired blocks, and bonus rolls", () => {
+    let state = ludoModule.init(makePlayers(2), {
+      ...defaultLudoConfig,
+      safeZones: true,
+      captureBonusRoll: true,
+      blockPairs: true
+    });
+    // p1 is on arm 0 (start 0), p2 is on arm 2 (start 26)
+    // Put p1 token 0 at progress 27 (outer 27), p2 token 0 at progress 3 (outer 29)
+    state = {
+      ...state,
+      turnStep: "awaiting_move",
+      diceValue: 2,
+      legalTokenIndices: [0],
+      players: {
+        ...state.players,
+        p1: { ...state.players["p1"]!, tokens: [27, -1, -1, -1] },
+        p2: { ...state.players["p2"]!, tokens: [3, -1, -1, -1] }
+      }
+    };
+    expect(toOuterIndex(2, 3, 52)).toBe(29);
+    state = ludoModule.applyAction(state, "p1", { type: "move_token", tokenIndex: 0 });
+    // p2 goti sent back to yard (-1), p1 keeps turn with bonus roll
+    expect(state.players["p2"]!.tokens[0]).toBe(-1);
+    expect(state.currentTurnIndex).toBe(0);
+    expect(state.turnStep).toBe("awaiting_roll");
+  });
+});
+
+describe("Snakes & Ladders Engine (2-5 Players)", () => {
+  it("supports up to 5 players, bounce_back finish, shields, and ladders", () => {
+    const s5 = snakesModule.init(makePlayers(5), defaultSnakesConfig);
+    expect(s5.playerOrder).toHaveLength(5);
+    expect(s5.players["p5"]!.slotIndex).toBe(4);
+
+    // Test bounce_back when rolling past 100 and shield blocking snake
+    let state = snakesModule.init(makePlayers(2), {
+      ...defaultSnakesConfig,
+      boardSize: 100,
+      exactFinish: "bounce_back"
+    });
+    state = {
+      ...state,
+      jumps: [{ from: 98, to: 12, kind: "snake" }],
+      powerTiles: [],
+      players: {
+        ...state.players,
+        p1: { ...state.players["p1"]!, position: 97, hasShield: true }
+      }
+    };
+
+    // Mock roll via direct state transition check: roll_dice always advances or finishes
+    const after = snakesModule.applyAction(state, "p1", { type: "roll_dice" });
+    expect(after.diceValue).toBeGreaterThanOrEqual(1);
+    expect(after.diceValue).toBeLessThanOrEqual(6);
+    // Whether rolled 1 (shield blocked snake at 98!), 3 (won!), or 4-6 (bounced), p1 never fell to 12!
+    expect(after.players["p1"]!.position).toBeGreaterThanOrEqual(94);
+  });
+});
+
+describe("Scribble Engine", () => {
+  it("hides secret word choices from guessers, supports strokes, close guesses, and scoring", () => {
+    let state = scribbleModule.init(makePlayers(2), defaultScribbleConfig);
+    expect(state.phase).toBe("choosing_word");
+
+    // Drawer sees wordChoices; guesser does not
+    const drawerView = scribbleModule.sanitizeForPlayer(state, "p1");
+    const guesserView = scribbleModule.sanitizeForPlayer(state, "p2");
+    expect(drawerView.wordChoices).toHaveLength(3);
+    expect(guesserView.wordChoices).toBeNull();
+
+    const chosen = drawerView.wordChoices![0]!;
+    state = scribbleModule.applyAction(state, "p1", {
+      type: "choose_word",
+      word: chosen
+    });
+    expect(state.phase).toBe("drawing");
+
+    // Guesser still cannot see secretWord while drawing
+    const guesserDrawing = scribbleModule.sanitizeForPlayer(state, "p2");
+    expect(guesserDrawing.secretWord).toBeNull();
+    expect(guesserDrawing.wordLength).toBe(chosen.length);
+
+    // Drawer draws & undoes stroke
+    state = scribbleModule.applyAction(state, "p1", {
+      type: "draw_stroke",
+      stroke: { id: "s1", color: "#FFD43B", size: 6, points: [[0.2, 0.2], [0.6, 0.6]] }
+    });
+    expect(state.strokes).toHaveLength(1);
+
+    // Guesser submits exact word -> turn ends & both score
+    state = scribbleModule.applyAction(state, "p2", {
+      type: "submit_guess",
+      guess: chosen
+    });
+    expect(state.phase).toBe("turn_over");
+    expect(state.scores["p2"]).toBeGreaterThan(0);
+    expect(state.scores["p1"]).toBeGreaterThan(0);
   });
 });

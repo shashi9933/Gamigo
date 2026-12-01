@@ -1,11 +1,17 @@
 import { ArrowRight } from "lucide-react";
 
 export interface GameCardConfig {
-  id: "uno" | "poker" | "wordle";
+  id: "uno" | "poker" | "wordle" | "ludo" | "snakes" | "scribble";
   title: string;
   subtitle: string;
   image: string;
-  theme: "gm-uno-card" | "gm-poker-card" | "gm-wordle-card";
+  theme:
+    | "gm-uno-card"
+    | "gm-poker-card"
+    | "gm-wordle-card"
+    | "gm-ludo-card"
+    | "gm-snakes-card"
+    | "gm-scribble-card";
   buttonStyle: string;
 }
 

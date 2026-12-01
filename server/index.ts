@@ -70,6 +70,12 @@ export class ArcadeRoom extends Server<Env> {
     if (rows.length > 0 && rows[0]?.json) {
       try {
         this.state = JSON.parse(rows[0].json) as PersistedRoomState;
+        if (this.state) {
+          this.state.gameConfigs = {
+            ...createDefaultGameConfigs(),
+            ...this.state.gameConfigs
+          };
+        }
       } catch {
         this.state = null;
       }

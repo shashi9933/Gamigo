@@ -13,12 +13,12 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-[26px] border border-[#BD83FF]/25 bg-[#230D40] p-4 pb-[calc(18px+env(safe-area-inset-bottom))] text-white shadow-2xl sm:rounded-[26px]"
+        className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[26px] border border-[#BD83FF]/25 bg-[#230D40] p-4 pb-[calc(100px+env(safe-area-inset-bottom))] text-white shadow-2xl sm:rounded-[26px] sm:pb-6"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25 sm:hidden" />
         {title && (

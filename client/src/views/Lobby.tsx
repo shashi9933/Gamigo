@@ -16,6 +16,10 @@ import type { ClientMessage, RoomSnapshot } from "@shared/protocol";
 import type { WordleConfig } from "@shared/games/wordle/types";
 import type { UnoConfig } from "@shared/games/uno/types";
 import type { PokerConfig } from "@shared/games/poker/types";
+import type { LudoConfig } from "@shared/games/ludo/types";
+import type { SnakesConfig } from "@shared/games/snakes/types";
+import type { ScribbleConfig } from "@shared/games/scribble/types";
+import { GOTI_PALETTE } from "@shared/games/gotiPalette";
 
 interface LobbyProps {
   snapshot: RoomSnapshot;
@@ -26,7 +30,10 @@ interface LobbyProps {
 const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[] = [
   { id: "uno", title: "UNO", icon: "🃏", subtitle: "House rules, +4 bluffs, 7-0 & Jump-In" },
   { id: "poker", title: "Poker", icon: "♠️", subtitle: "Hold'em, PLO, Short Deck & Side Pots" },
-  { id: "wordle", title: "Wordle", icon: "🟩", subtitle: "Race, Battle Royale, Co-op & Setter" }
+  { id: "wordle", title: "Wordle", icon: "🟩", subtitle: "Race, Battle Royale, Co-op & Setter" },
+  { id: "ludo", title: "Ludo", icon: "🎲", subtitle: "2–5P Cross/Star, Safe Stars & Gotis" },
+  { id: "snakes", title: "Snakes", icon: "🐍", subtitle: "2–5P Ladders, Power Tiles & Bounce" },
+  { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Draw, Hint & Guess Party Canvas" }
 ];
 
 const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
@@ -43,6 +50,9 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const wordleCfg = snapshot.gameConfigs.wordle;
   const unoCfg = snapshot.gameConfigs.uno;
   const pokerCfg = snapshot.gameConfigs.poker;
+  const ludoCfg = snapshot.gameConfigs.ludo;
+  const snakesCfg = snapshot.gameConfigs.snakes;
+  const scribbleCfg = snapshot.gameConfigs.scribble;
 
   const updateWordle = (patch: Partial<WordleConfig>) =>
     send({ type: "update_game_config", game: "wordle", config: patch });
@@ -50,6 +60,12 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
     send({ type: "update_game_config", game: "uno", config: patch });
   const updatePoker = (patch: Partial<PokerConfig>) =>
     send({ type: "update_game_config", game: "poker", config: patch });
+  const updateLudo = (patch: Partial<LudoConfig>) =>
+    send({ type: "update_game_config", game: "ludo", config: patch });
+  const updateSnakes = (patch: Partial<SnakesConfig>) =>
+    send({ type: "update_game_config", game: "snakes", config: patch });
+  const updateScribble = (patch: Partial<ScribbleConfig>) =>
+    send({ type: "update_game_config", game: "scribble", config: patch });
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -69,7 +85,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {GAME_CARDS.map((g) => {
               const active = snapshot.selectedGame === g.id;
               return (
@@ -291,21 +307,44 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   Shared Room Settings
                 </p>
 
-                <div className="flex items-center justify-between">
-                  <span>Max Seats ({snapshot.settings.maxPlayers})</span>
-                  <input
-                    type="range"
-                    min={2}
-                    max={10}
-                    disabled={!isHost}
-                    value={snapshot.settings.maxPlayers}
-                    onChange={(e) =>
-                      send({
-                        type: "update_room_settings",
-                        settings: { maxPlayers: Number(e.target.value) }
-                      })
-                    }
-                  />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span>Max Seats ({snapshot.settings.maxPlayers})</span>
+                    <input
+                      type="range"
+                      min={2}
+                      max={10}
+                      disabled={!isHost}
+                      value={snapshot.settings.maxPlayers}
+                      onChange={(e) =>
+                        send({
+                          type: "update_room_settings",
+                          settings: { maxPlayers: Number(e.target.value) }
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[2, 3, 4, 5].map((count) => (
+                      <button
+                        key={count}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_room_settings",
+                            settings: { maxPlayers: count }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.settings.maxPlayers === count
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {count} Players
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
@@ -640,7 +679,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       ))}
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     <label>
                       <span className="block text-[10px] text-[var(--text-muted)]">Stack</span>
                       <input
@@ -723,6 +762,472 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       checked={pokerCfg.showHandStrengthAid}
                       onChange={(e) =>
                         updatePoker({ showHandStrengthAid: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Ludo Customizations */}
+              {snapshot.selectedGame === "ludo" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Ludo Rules (2–5 Players)
+                  </p>
+                  <div>
+                    <span className="block pb-1">Gotis Per Player</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([2, 3, 4] as const).map((n) => (
+                        <button
+                          key={n}
+                          disabled={!isHost}
+                          onClick={() => updateLudo({ tokensPerPlayer: n })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            ludoCfg.tokensPerPlayer === n
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {n} Gotis
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Spawn From Yard</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateLudo({ spawnRolls: "six_only" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          ludoCfg.spawnRolls === "six_only"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Roll 6 Only
+                      </button>
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateLudo({ spawnRolls: "one_or_six" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          ludoCfg.spawnRolls === "one_or_six"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Roll 1 or 6
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Win Condition</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateLudo({ winCondition: "all_home" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          ludoCfg.winCondition === "all_home"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        All Gotis Home
+                      </button>
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateLudo({ winCondition: "first_one_home" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          ludoCfg.winCondition === "first_one_home"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Quick (1st Home)
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Match Format</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateLudo({ matchFormat: "single" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          ludoCfg.matchFormat === "single"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Single Match
+                      </button>
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateLudo({ matchFormat: "best_of_3" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          ludoCfg.matchFormat === "best_of_3"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Best of 3
+                      </button>
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Star Safe Zones</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={ludoCfg.safeZones}
+                      onChange={(e) => updateLudo({ safeZones: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Bonus Roll on Capture</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={ludoCfg.captureBonusRoll}
+                      onChange={(e) => updateLudo({ captureBonusRoll: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Bonus Roll on Home Finish</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={ludoCfg.homeBonusRoll}
+                      onChange={(e) => updateLudo({ homeBonusRoll: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Three 6s Penalty (Forfeit Turn)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={ludoCfg.threeSixesPenalty}
+                      onChange={(e) => updateLudo({ threeSixesPenalty: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Exact Roll Required to Finish</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={ludoCfg.exactRollFinish}
+                      onChange={(e) => updateLudo({ exactRollFinish: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Paired Gotis Safe (2+ Together)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={ludoCfg.blockPairs}
+                      onChange={(e) => updateLudo({ blockPairs: e.target.checked })}
+                    />
+                  </label>
+                  <div className="pt-1">
+                    <span className="block pb-1 text-[10px] text-[var(--text-muted)]">
+                      Colorblind-Safe Goti Colors & Symbols (2–5P):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {GOTI_PALETTE.map((g) => (
+                        <span
+                          key={g.index}
+                          style={{ backgroundColor: g.fill, color: g.textOnFill }}
+                          className="rounded-full px-2 py-0.5 text-[10px] font-black"
+                        >
+                          {g.symbol} P{g.index + 1} {g.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Snakes & Ladders Customizations */}
+              {snapshot.selectedGame === "snakes" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Snakes & Ladders Rules (2–5 Players)
+                  </p>
+                  <div>
+                    <span className="block pb-1">Board Size</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([64, 100, 121] as const).map((sz) => (
+                        <button
+                          key={sz}
+                          disabled={!isHost}
+                          onClick={() => updateSnakes({ boardSize: sz })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            snakesCfg.boardSize === sz
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {sz} ({Math.round(Math.sqrt(sz))}×{Math.round(Math.sqrt(sz))})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Finish Rule</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: "bounce_back", label: "Bounce" },
+                        { id: "exact", label: "Exact" },
+                        { id: "overshoot_wins", label: "Any ≥ End" }
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateSnakes({
+                              exactFinish: f.id as SnakesConfig["exactFinish"]
+                            })
+                          }
+                          className={`rounded-lg py-1.5 font-bold ${
+                            snakesCfg.exactFinish === f.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Start Rule</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: "any", label: "Any Roll" },
+                        { id: "six_to_start", label: "6 to Start" },
+                        { id: "one_or_six", label: "1 or 6" }
+                      ].map((s) => (
+                        <button
+                          key={s.id}
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateSnakes({
+                              startRule: s.id as SnakesConfig["startRule"]
+                            })
+                          }
+                          className={`rounded-lg py-1.5 font-bold ${
+                            snakesCfg.startRule === s.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Player Collision</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateSnakes({ collisionRule: "none" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          snakesCfg.collisionRule === "none"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Share Square
+                      </button>
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateSnakes({ collisionRule: "bump_back" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          snakesCfg.collisionRule === "bump_back"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Bump Opponent (-5)
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Match Format</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateSnakes({ matchFormat: "single" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          snakesCfg.matchFormat === "single"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Single Match
+                      </button>
+                      <button
+                        disabled={!isHost}
+                        onClick={() => updateSnakes({ matchFormat: "best_of_3" })}
+                        className={`rounded-lg py-1.5 font-bold ${
+                          snakesCfg.matchFormat === "best_of_3"
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Best of 3
+                      </button>
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Bonus Roll on 6</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snakesCfg.sixBonusRoll}
+                      onChange={(e) => updateSnakes({ sixBonusRoll: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Bonus Roll on Ladder</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snakesCfg.ladderBonusRoll}
+                      onChange={(e) => updateSnakes({ ladderBonusRoll: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Three 6s Penalty</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snakesCfg.threeSixesPenalty}
+                      onChange={(e) => updateSnakes({ threeSixesPenalty: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Power Tiles (⚡ +3 & 🛡 Shield)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snakesCfg.powerTiles}
+                      onChange={(e) => updateSnakes({ powerTiles: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Randomize Snakes & Ladders</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snakesCfg.randomizeBoard}
+                      onChange={(e) => updateSnakes({ randomizeBoard: e.target.checked })}
+                    />
+                  </label>
+                  <div className="pt-1">
+                    <span className="block pb-1 text-[10px] text-[var(--text-muted)]">
+                      Colorblind-Safe Goti Colors & Symbols (2–5P):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {GOTI_PALETTE.map((g) => (
+                        <span
+                          key={g.index}
+                          style={{ backgroundColor: g.fill, color: g.textOnFill }}
+                          className="rounded-full px-2 py-0.5 text-[10px] font-black"
+                        >
+                          {g.symbol} P{g.index + 1} {g.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Scribble Customizations */}
+              {snapshot.selectedGame === "scribble" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Scribble Party Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Rounds</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([1, 2, 3] as const).map((r) => (
+                        <button
+                          key={r}
+                          disabled={!isHost}
+                          onClick={() => updateScribble({ rounds: r })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            scribbleCfg.rounds === r
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {r} Round{r > 1 ? "s" : ""}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Word Category</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["all", "animals", "food", "objects", "nature", "fun"] as const).map(
+                        (cat) => (
+                          <button
+                            key={cat}
+                            disabled={!isHost}
+                            onClick={() => updateScribble({ wordCategory: cat })}
+                            className={`rounded-lg py-1.5 font-bold capitalize ${
+                              scribbleCfg.wordCategory === cat
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Difficulty</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["easy", "medium", "hard"] as const).map((diff) => (
+                        <button
+                          key={diff}
+                          disabled={!isHost}
+                          onClick={() => updateScribble({ wordDifficulty: diff })}
+                          className={`rounded-lg py-1.5 font-bold capitalize ${
+                            scribbleCfg.wordDifficulty === diff
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {diff}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Progressive Letter Hints</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={scribbleCfg.hintsEnabled}
+                      onChange={(e) =>
+                        updateScribble({ hintsEnabled: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Allow Custom Words</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={scribbleCfg.customWordAllowed}
+                      onChange={(e) =>
+                        updateScribble({ customWordAllowed: e.target.checked })
                       }
                     />
                   </label>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <defs>
+    <linearGradient id="scrBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#CC79A7" />
+      <stop offset="55%" stop-color="#942EFF" />
+      <stop offset="100%" stop-color="#170B2B" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" rx="24" fill="url(#scrBg)" />
+  <circle cx="160" cy="120" r="90" fill="#F0E442" opacity="0.16" />
+
+  <!-- Sketchpad -->
+  <g transform="translate(64, 34) rotate(-5 96 86)">
+    <rect x="0" y="0" width="192" height="162" rx="20" fill="#FFFFFF" stroke="#FFD43B" stroke-width="5" />
+    <!-- Doodle Sun & Mountain -->
+    <circle cx="48" cy="46" r="18" fill="#FFD43B" />
+    <path d="M22 132 L78 72 L120 116 L146 88 L174 132 Z" fill="#56B4E9" opacity="0.85" />
+    <path d="M26 132 Q92 98 168 128" stroke="#E69F00" stroke-width="6" stroke-linecap="round" fill="none" />
+  </g>
+
+  <!-- Paintbrush -->
+  <g transform="translate(204, 108) rotate(32)">
+    <rect x="0" y="0" width="18" height="72" rx="9" fill="#FF9E24" stroke="#170B2B" stroke-width="3" />
+    <rect x="1" y="-12" width="16" height="16" rx="4" fill="#CBD5E1" stroke="#170B2B" stroke-width="2.5" />
+    <path d="M1 -12 Q9 -36 17 -12 Z" fill="#00D9A0" stroke="#170B2B" stroke-width="2.5" />
+  </g>
+
+  <circle cx="44" cy="52" r="4.5" fill="#FFD43B" />
+  <circle cx="272" cy="64" r="5" fill="#56B4E9" />
+</svg>

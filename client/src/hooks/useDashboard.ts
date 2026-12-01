@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import type { GameId } from "@shared/engine";
 import type { ActivityType, FriendActivity } from "../services/friendService";
 
 export interface DashboardNotification {
@@ -130,7 +131,7 @@ export function useDashboard() {
       username: string;
       avatar: string;
       type: ActivityType;
-      game?: "uno" | "poker" | "wordle";
+      game?: GameId;
       description: string;
     }) => {
       setActivities((prev) => {

@@ -1,3 +1,5 @@
+import type { GameId } from "@shared/engine";
+
 export type FriendStatus = "online" | "offline" | "in-game";
 export type FriendRequestStatus = "pending" | "accepted" | "rejected" | "cancelled";
 export type ActivityType =
@@ -14,7 +16,7 @@ export interface Friend {
   avatar: string;
   friendCode: string;
   status: FriendStatus;
-  currentGame?: "uno" | "poker" | "wordle";
+  currentGame?: GameId;
 }
 
 export interface FriendRequest {
@@ -31,7 +33,7 @@ export interface FriendActivity {
   username: string;
   avatar: string;
   type: ActivityType;
-  game?: "uno" | "poker" | "wordle";
+  game?: GameId;
   description: string;
   createdAt: number;
 }

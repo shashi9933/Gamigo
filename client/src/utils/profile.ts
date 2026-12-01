@@ -14,14 +14,25 @@ export interface GuestProfile {
 }
 
 export const AVATAR_CHOICES = [
-  "😎", "🦊", "🐼", "🦁", "🐸", "🐙", "🦉", "🐲", "🦄", "⚡", "🔥", "🃏"
+  "😎", "🦊", "🐼", "🦁", "🐸", "🐙", "🦉", "🐲", "🦄", "⚡", "🔥", "🃏",
+  "👑", "🚀", "🥷", "👾", "🧙", "🤖"
 ];
 
 export const PORTRAIT_AVATARS = [
   { id: "default", label: "Gamer", url: "/assets/avatars/avatar-default.jpg" },
   { id: "boy1", label: "Shades", url: "/assets/avatars/avatar-boy-01.jpg" },
   { id: "girl1", label: "Priya", url: "/assets/avatars/avatar-girl-01.jpg" },
-  { id: "boy2", label: "Specs", url: "/assets/avatars/avatar-boy-02.jpg" }
+  { id: "boy2", label: "Specs", url: "/assets/avatars/avatar-boy-02.jpg" },
+  { id: "fox", label: "Fox", url: "/assets/avatars/avatar-fox.svg" },
+  { id: "panda", label: "Panda", url: "/assets/avatars/avatar-panda.svg" },
+  { id: "cat", label: "Cat", url: "/assets/avatars/avatar-cat.svg" },
+  { id: "ninja", label: "Ninja", url: "/assets/avatars/avatar-ninja.svg" },
+  { id: "astro", label: "Astro", url: "/assets/avatars/avatar-astronaut.svg" },
+  { id: "wizard", label: "Wizard", url: "/assets/avatars/avatar-wizard.svg" },
+  { id: "robot", label: "Robot", url: "/assets/avatars/avatar-robot.svg" },
+  { id: "queen", label: "Queen", url: "/assets/avatars/avatar-queen.svg" },
+  { id: "cap", label: "Cap", url: "/assets/avatars/avatar-cap.svg" },
+  { id: "alien", label: "Alien", url: "/assets/avatars/avatar-alien.svg" }
 ];
 
 export const COLOR_CHOICES = [
@@ -34,6 +45,20 @@ export const THEME_OPTIONS: { id: ThemeId; label: string; badge: string }[] = [
   { id: "paper", label: "Clean Paper", badge: "☀️" },
   { id: "high-contrast", label: "Colorblind Pro", badge: "👁️" }
 ];
+
+/**
+ * Generates an SVG data-URI avatar from any emoji + gradient colors so custom
+ * avatars work seamlessly in every <img> tag across the app.
+ */
+export function buildCustomEmojiAvatarUrl(
+  emoji: string,
+  fromColor: string,
+  toColor: string
+): string {
+  const safeEmoji = emoji.slice(0, 4) || "😎";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${fromColor}"/><stop offset="100%" stop-color="${toColor}"/></linearGradient></defs><rect width="160" height="160" fill="url(#g)"/><circle cx="80" cy="80" r="62" fill="rgba(255,255,255,0.14)"/><text x="80" y="102" text-anchor="middle" font-size="76" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif">${safeEmoji}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 const STORAGE_KEY = "gamito_guest_profile_v1";
 

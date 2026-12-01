@@ -94,6 +94,27 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
+.gm-ludo-card {
+  background: linear-gradient(180deg, #0072b2 0%, #1d4ed8 58%, #1e1b4b 100%);
+  box-shadow:
+    0 12px 26px rgba(0, 114, 178, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-snakes-card {
+  background: linear-gradient(180deg, #e69f00 0%, #b45309 58%, #451a03 100%);
+  box-shadow:
+    0 12px 26px rgba(230, 159, 0, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-scribble-card {
+  background: linear-gradient(180deg, #cc79a7 0%, #7d2ae8 58%, #230d40 100%);
+  box-shadow:
+    0 12px 26px rgba(204, 121, 167, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
 .gm-requests-card {
   background: linear-gradient(160deg, rgba(111, 44, 189, 0.68) 0%, rgba(52, 20, 91, 0.9) 100%);
   border: 1px solid rgba(189, 131, 255, 0.28);

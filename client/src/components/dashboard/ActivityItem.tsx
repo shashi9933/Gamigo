@@ -1,3 +1,4 @@
+import type { GameId } from "@shared/engine";
 import type { FriendActivity } from "../../services/friendService";
 import { formatRelativeTime } from "../../hooks/useDashboard";
 import { Avatar } from "../common/Avatar";
@@ -6,10 +7,13 @@ interface ActivityItemProps {
   activity: FriendActivity;
 }
 
-const GAME_BADGE: Record<"uno" | "poker" | "wordle", { img: string; label: string }> = {
+const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   uno: { img: "/assets/games/uno-card-art.jpg", label: "UNO" },
   poker: { img: "/assets/games/poker-card-art.jpg", label: "Poker" },
-  wordle: { img: "/assets/games/wordle-card-art.jpg", label: "Wordle" }
+  wordle: { img: "/assets/games/wordle-card-art.jpg", label: "Wordle" },
+  ludo: { img: "/assets/games/ludo-card-art.svg", label: "Ludo" },
+  snakes: { img: "/assets/games/snakes-card-art.svg", label: "Snakes" },
+  scribble: { img: "/assets/games/scribble-card-art.svg", label: "Scribble" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

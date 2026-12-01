@@ -32,6 +32,7 @@ import { RecentActivity } from "../components/dashboard/RecentActivity";
 import { MobileBottomNav, type NavTab } from "../components/dashboard/MobileBottomNav";
 import { AddFriendSheet } from "../components/dashboard/AddFriendSheet";
 import { ActivityItem } from "../components/dashboard/ActivityItem";
+import { CustomAvatarModal } from "../components/dashboard/CustomAvatarModal";
 import { BottomSheet } from "../components/common/BottomSheet";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
@@ -56,6 +57,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showCustomAvatar, setShowCustomAvatar] = useState(false);
   const [showAllActivity, setShowAllActivity] = useState(false);
   const [heroCelebrating, setHeroCelebrating] = useState(false);
 
@@ -303,10 +305,19 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                 />
 
                 <div>
-                  <p className="mb-1.5 text-xs font-bold text-[#D8C9EA]">
-                    3D Portrait Avatar
-                  </p>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <p className="text-xs font-bold text-[#D8C9EA]">
+                      Portrait Avatars ({PORTRAIT_AVATARS.length} + Custom)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomAvatar(true)}
+                      className="rounded-full bg-[#FF9E24] px-2.5 py-0.5 text-[11px] font-black text-[#170B2B] active:scale-95"
+                    >
+                      + Custom Avatar
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
                     {PORTRAIT_AVATARS.map((av) => (
                       <button
                         key={av.id}
@@ -315,8 +326,9 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                         className={`overflow-hidden rounded-2xl border-2 p-0.5 transition ${
                           profile.avatarUrl === av.url
                             ? "border-[#FFD43B] scale-105"
-                            : "border-transparent opacity-75"
+                            : "border-transparent opacity-75 hover:opacity-100"
                         }`}
+                        title={av.label}
                       >
                         <img
                           src={av.url}
@@ -325,6 +337,14 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                         />
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomAvatar(true)}
+                      className="flex aspect-square flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#BD83FF]/70 bg-white/5 text-[10px] font-bold text-[#FFD43B] hover:bg-white/10"
+                    >
+                      <span className="text-base leading-none">+</span>
+                      <span>Custom</span>
+                    </button>
                   </div>
                 </div>
 
@@ -665,6 +685,16 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
           ))}
         </div>
       </BottomSheet>
+
+      <CustomAvatarModal
+        open={showCustomAvatar}
+        onClose={() => setShowCustomAvatar(false)}
+        initialEmoji={profile.avatar}
+        initialColor={profile.color}
+        onSave={(avatarUrl, emoji) =>
+          onUpdateProfile({ ...profile, avatarUrl, avatar: emoji })
+        }
+      />
     </div>
   );
 }

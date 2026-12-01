@@ -15,6 +15,9 @@ import { GameSettingsDrawer } from "./components/gameplay/shared/GameSettingsDra
 import { WordleBoard } from "./boards/WordleBoard";
 import { UnoTable } from "./boards/UnoTable";
 import { PokerTable } from "./boards/PokerTable";
+import { LudoBoard } from "./boards/LudoBoard";
+import { SnakesBoard } from "./boards/SnakesBoard";
+import { ScribbleBoard } from "./boards/ScribbleBoard";
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -228,6 +231,33 @@ export function App() {
           theme={profile.theme}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          sendGameAction={sendGameAction}
+          send={send}
+        />
+      ) : snapshot.gameState.game === "ludo" ? (
+        <LudoBoard
+          state={snapshot.gameState.state}
+          players={snapshot.players}
+          viewerId={snapshot.viewerId}
+          viewerAvatarUrl={profile.avatarUrl}
+          sendGameAction={sendGameAction}
+          send={send}
+        />
+      ) : snapshot.gameState.game === "snakes" ? (
+        <SnakesBoard
+          state={snapshot.gameState.state}
+          players={snapshot.players}
+          viewerId={snapshot.viewerId}
+          viewerAvatarUrl={profile.avatarUrl}
+          sendGameAction={sendGameAction}
+          send={send}
+        />
+      ) : snapshot.gameState.game === "scribble" ? (
+        <ScribbleBoard
+          state={snapshot.gameState.state}
+          players={snapshot.players}
+          viewerId={snapshot.viewerId}
+          viewerAvatarUrl={profile.avatarUrl}
           sendGameAction={sendGameAction}
           send={send}
         />
