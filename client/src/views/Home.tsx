@@ -1,177 +1,670 @@
 import { useState } from "react";
-import { ArrowRight, Gamepad2, Palette, Plus, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  CheckCheck,
+  Coins,
+  Gamepad2,
+  Home as HomeIcon,
+  QrCode,
+  Settings as SettingsIcon,
+  Sparkles,
+  Users
+} from "lucide-react";
+import type { GameId } from "@shared/engine";
 import { cryptoRandomId } from "@shared/random";
 import {
   AVATAR_CHOICES,
-  COLOR_CHOICES,
+  PORTRAIT_AVATARS,
   THEME_OPTIONS,
   type GuestProfile,
   type ThemeId
 } from "../utils/profile";
+import { useFriends } from "../hooks/useFriends";
+import { formatRelativeTime, useDashboard } from "../hooks/useDashboard";
+import type { Friend } from "../services/friendService";
+import { DashboardHeader } from "../components/dashboard/DashboardHeader";
+import { DashboardHero } from "../components/dashboard/DashboardHero";
+import { DASHBOARD_GAMES, GameCarousel } from "../components/dashboard/GameCarousel";
+import { GameCard } from "../components/dashboard/GameCard";
+import { SocialDashboardSection } from "../components/dashboard/SocialDashboardSection";
+import { RecentActivity } from "../components/dashboard/RecentActivity";
+import { MobileBottomNav, type NavTab } from "../components/dashboard/MobileBottomNav";
+import { AddFriendSheet } from "../components/dashboard/AddFriendSheet";
+import { ActivityItem } from "../components/dashboard/ActivityItem";
+import { BottomSheet } from "../components/common/BottomSheet";
+import { Modal } from "../components/common/Modal";
+import { Badge } from "../components/common/Badge";
+import { Friends } from "./Friends";
 
 interface HomeProps {
   profile: GuestProfile;
   onUpdateProfile: (next: GuestProfile) => void;
-  onJoinRoom: (roomCode: string) => void;
+  onJoinRoom: (roomCode: string, preferredGame?: GameId) => void;
 }
 
 export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
-  const [joinCode, setJoinCode] = useState("");
-  const [showTheme, setShowTheme] = useState(false);
+  const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [friendsInitialSection, setFriendsInitialSection] = useState<"friends" | "requests">("friends");
 
-  const handleCreate = () => {
+  const [showCreateSheet, setShowCreateSheet] = useState(false);
+  const [createGameChoice, setCreateGameChoice] = useState<GameId>("uno");
+  const [showJoinSheet, setShowJoinSheet] = useState(false);
+  const [joinInput, setJoinInput] = useState("");
+  const [showPlayActionSheet, setShowPlayActionSheet] = useState(false);
+  const [showAddFriendSheet, setShowAddFriendSheet] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showWallet, setShowWallet] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showAllActivity, setShowAllActivity] = useState(false);
+  const [heroCelebrating, setHeroCelebrating] = useState(false);
+
+  const {
+    friends,
+    requests,
+    suggested,
+    outgoingIds,
+    busyId,
+    sendRequest,
+    cancelRequest,
+    acceptRequest,
+    rejectRequest,
+    removeFriend,
+    searchPlayers
+  } = useFriends();
+
+  const {
+    coins,
+    addCoins,
+    activities,
+    logActivity,
+    notifications,
+    unreadCount,
+    markAllRead
+  } = useDashboard();
+
+  const myFriendCode = `GAMIGO-${profile.playerId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`;
+
+  const launchNewRoom = (game: GameId) => {
+    setHeroCelebrating(true);
     const code = cryptoRandomId(6);
-    onJoinRoom(code);
+    logActivity({
+      userId: profile.playerId,
+      username: profile.name,
+      avatar: profile.avatarUrl,
+      type: "room_join",
+      game,
+      description: `created a ${game.toUpperCase()} room`
+    });
+    setTimeout(() => {
+      setHeroCelebrating(false);
+      onJoinRoom(code, game);
+    }, 180);
   };
 
-  const handleJoin = (e: React.FormEvent) => {
+  const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    let code = joinInput.trim();
+    const match = code.match(/[?&]room=([A-Za-z0-9]+)/i);
+    if (match?.[1]) {
+      code = match[1];
+    }
+    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (clean.length < 3) return;
+    logActivity({
+      userId: profile.playerId,
+      username: profile.name,
+      avatar: profile.avatarUrl,
+      type: "room_join",
+      description: `joined room ${clean.slice(0, 8)}`
+    });
+    setShowJoinSheet(false);
     onJoinRoom(clean.slice(0, 8));
   };
 
-  return (
-    <div className="app-shell felt-surface flex flex-col justify-between overflow-y-auto px-4 py-5">
-      <div className="mx-auto flex w-full max-w-md items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] shadow-lg">
-            <Gamepad2 className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black tracking-tight">GAMITO</h1>
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">
-              UNO · Poker · Wordle
-            </p>
-          </div>
-        </div>
+  const handleQuickGameClick = (game: GameId) => {
+    setCreateGameChoice(game);
+    setShowCreateSheet(true);
+  };
 
-        <div className="relative">
-          <button
-            onClick={() => setShowTheme((s) => !s)}
-            className="glass-panel flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-          >
-            <Palette className="h-3.5 w-3.5" />
-            <span>Theme</span>
-          </button>
-          {showTheme && (
-            <div className="glass-panel absolute right-0 top-11 z-40 w-44 rounded-2xl p-1.5 shadow-2xl">
-              {THEME_OPTIONS.map((t) => (
+  const handleInviteFriend = (friend: Friend) => {
+    setCreateGameChoice(friend.currentGame ?? "uno");
+    setShowCreateSheet(true);
+  };
+
+  return (
+    <div className="mobile-dashboard-root flex">
+      {/* Desktop / Tablet Sidebar (Part 8.5) */}
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-[#BD83FF]/20 bg-[#1B0C33] p-4 lg:flex">
+        <div>
+          <img
+            src="/assets/brand/gamigo-logo.svg"
+            alt="Gamigo"
+            className="mb-6 h-11 w-auto"
+          />
+
+          <nav className="space-y-1.5">
+            {(
+              [
+                { id: "home", label: "Home", icon: HomeIcon },
+                { id: "games", label: "Our Games", icon: Gamepad2 },
+                { id: "friends", label: "Friends", icon: Users, badge: requests.length },
+                { id: "settings", label: "Settings", icon: SettingsIcon }
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
                 <button
-                  key={t.id}
+                  key={item.id}
+                  type="button"
                   onClick={() => {
-                    onUpdateProfile({ ...profile, theme: t.id as ThemeId });
-                    setShowTheme(false);
+                    if (item.id === "friends") setFriendsInitialSection("friends");
+                    setActiveTab(item.id);
                   }}
-                  className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold ${
-                    profile.theme === t.id
-                      ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                      : "hover:bg-white/10"
+                  className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-bold transition ${
+                    active
+                      ? "bg-gradient-to-r from-[#FF9E24] to-[#E65C1C] text-white shadow-lg"
+                      : "text-[#D8C9EA] hover:bg-white/10"
                   }`}
                 >
-                  <span>{t.badge}</span>
-                  <span>{t.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </span>
+                  {"badge" in item && item.badge > 0 && <Badge count={item.badge} />}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </nav>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowPlayActionSheet(true)}
+          className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-extrabold"
+        >
+          <Sparkles className="h-4 w-4" />
+          Quick Play
+        </button>
+      </aside>
+
+      {/* Main Scrollable Viewport */}
+      <div className="gm-scroll-container flex-1">
+        <div className="mx-auto w-full max-w-md lg:max-w-4xl">
+          <DashboardHeader
+            coins={coins}
+            unreadNotifications={unreadCount}
+            profileName={profile.name}
+            profileAvatarUrl={profile.avatarUrl}
+            onOpenWallet={() => setShowWallet(true)}
+            onAddCoins={() => {
+              addCoins(250);
+              setShowWallet(true);
+            }}
+            onOpenNotifications={() => setShowNotifications(true)}
+            onOpenProfile={() => setShowProfileMenu(true)}
+          />
+
+          {activeTab === "home" && (
+            <main>
+              <DashboardHero
+                onCreateRoom={() => setShowCreateSheet(true)}
+                onJoinRoom={() => setShowJoinSheet(true)}
+                celebrating={heroCelebrating}
+              />
+
+              <GameCarousel
+                onSelectGame={handleQuickGameClick}
+                onSeeAll={() => setActiveTab("games")}
+              />
+
+              <SocialDashboardSection
+                friends={friends}
+                pendingRequestCount={requests.length}
+                onSeeAllFriends={() => {
+                  setFriendsInitialSection("friends");
+                  setActiveTab("friends");
+                }}
+                onAddFriend={() => setShowAddFriendSheet(true)}
+                onViewRequests={() => {
+                  setFriendsInitialSection("requests");
+                  setActiveTab("friends");
+                }}
+                onSelectFriend={handleInviteFriend}
+              />
+
+              <RecentActivity
+                activities={activities}
+                onSeeAll={() => setShowAllActivity(true)}
+              />
+            </main>
+          )}
+
+          {activeTab === "games" && (
+            <main className="space-y-4 px-3 py-3">
+              <div className="flex items-center justify-between">
+                <h1 className="font-display text-2xl font-bold text-white">
+                  All Games
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("home")}
+                  className="rounded-full bg-[#34145B] px-3 py-1 text-xs font-bold text-[#D8C9EA]"
+                >
+                  Back
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {DASHBOARD_GAMES.map((game) => (
+                  <GameCard
+                    key={game.id}
+                    {...game}
+                    fullWidth
+                    onPlay={handleQuickGameClick}
+                  />
+                ))}
+              </div>
+            </main>
+          )}
+
+          {activeTab === "friends" && (
+            <Friends
+              friends={friends}
+              requests={requests}
+              busyId={busyId}
+              initialView={friendsInitialSection}
+              onBack={() => setActiveTab("home")}
+              onOpenAddFriend={() => setShowAddFriendSheet(true)}
+              onAcceptRequest={acceptRequest}
+              onRejectRequest={rejectRequest}
+              onRemoveFriend={removeFriend}
+              onInviteFriendToPlay={handleInviteFriend}
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <main className="space-y-3 px-3 py-3">
+              <h1 className="font-display text-2xl font-bold text-white">
+                Settings & Profile
+              </h1>
+
+              {/* Profile Section */}
+              <section className="gm-panel space-y-3 p-4">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#BD83FF]">
+                  Player Profile
+                </p>
+                <input
+                  value={profile.name}
+                  maxLength={20}
+                  onChange={(e) => onUpdateProfile({ ...profile, name: e.target.value })}
+                  placeholder="Your nickname"
+                  className="w-full rounded-2xl border border-[#BD83FF]/30 bg-[#170B2B] px-3.5 py-2.5 text-sm font-bold text-white outline-none focus:border-[#FFD43B]"
+                />
+
+                <div>
+                  <p className="mb-1.5 text-xs font-bold text-[#D8C9EA]">
+                    3D Portrait Avatar
+                  </p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {PORTRAIT_AVATARS.map((av) => (
+                      <button
+                        key={av.id}
+                        type="button"
+                        onClick={() => onUpdateProfile({ ...profile, avatarUrl: av.url })}
+                        className={`overflow-hidden rounded-2xl border-2 p-0.5 transition ${
+                          profile.avatarUrl === av.url
+                            ? "border-[#FFD43B] scale-105"
+                            : "border-transparent opacity-75"
+                        }`}
+                      >
+                        <img
+                          src={av.url}
+                          alt={av.label}
+                          className="aspect-square w-full rounded-xl object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-bold text-[#D8C9EA]">
+                    In-Room Badge Emoji
+                  </p>
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    {AVATAR_CHOICES.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => onUpdateProfile({ ...profile, avatar: em })}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg ${
+                          profile.avatar === em
+                            ? "bg-[#942EFF] ring-2 ring-[#FFD43B]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              {/* Theme Selection */}
+              <section className="gm-panel space-y-2.5 p-4">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#BD83FF]">
+                  Board & App Theme
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {THEME_OPTIONS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateProfile({ ...profile, theme: t.id as ThemeId })
+                      }
+                      className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-bold ${
+                        profile.theme === t.id
+                          ? "bg-[#942EFF] text-white ring-2 ring-[#FFD43B]"
+                          : "bg-[#170B2B] text-[#D8C9EA]"
+                      }`}
+                    >
+                      <span>{t.badge}</span>
+                      <span>{t.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Sound & Haptics */}
+              <section className="gm-panel space-y-3 p-4 text-sm font-bold">
+                <label className="flex items-center justify-between">
+                  <span>Sound Effects (Web Audio)</span>
+                  <input
+                    type="checkbox"
+                    checked={profile.soundEnabled}
+                    onChange={(e) =>
+                      onUpdateProfile({ ...profile, soundEnabled: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#FF9E24]"
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>Haptic Vibration</span>
+                  <input
+                    type="checkbox"
+                    checked={profile.hapticsEnabled}
+                    onChange={(e) =>
+                      onUpdateProfile({ ...profile, hapticsEnabled: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#FF9E24]"
+                  />
+                </label>
+              </section>
+            </main>
           )}
         </div>
       </div>
 
-      <main className="mx-auto my-4 w-full max-w-md space-y-4">
-        {/* Guest Profile Card */}
-        <section className="glass-panel rounded-3xl p-4 shadow-xl">
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl shadow-inner"
-              style={{ backgroundColor: `${profile.color}33`, border: `2px solid ${profile.color}` }}
-            >
-              {profile.avatar}
-            </div>
-            <div className="flex-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Your Nickname
-              </label>
-              <input
-                value={profile.name}
-                maxLength={20}
-                onChange={(e) => onUpdateProfile({ ...profile, name: e.target.value })}
-                placeholder="Enter nickname"
-                className="mt-1 w-full rounded-xl border border-[var(--border-subtle)] bg-black/25 px-3 py-2 text-sm font-semibold outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-          </div>
+      {/* Fixed Bottom Navigation (hidden on lg desktop where sidebar is shown) */}
+      <div className="lg:hidden">
+        <MobileBottomNav
+          activeTab={activeTab}
+          pendingFriendCount={requests.length}
+          onSelectTab={(tab) => {
+            if (tab === "friends") setFriendsInitialSection("friends");
+            setActiveTab(tab);
+          }}
+          onCentralPlay={() => setShowPlayActionSheet(true)}
+        />
+      </div>
 
-          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
-            {AVATAR_CHOICES.map((av) => (
-              <button
-                key={av}
-                onClick={() => onUpdateProfile({ ...profile, avatar: av })}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg transition ${
-                  profile.avatar === av
-                    ? "bg-[var(--accent)]/30 ring-2 ring-[var(--accent)]"
-                    : "bg-white/5 hover:bg-white/10"
-                }`}
-              >
-                {av}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-2 flex items-center gap-2">
-            {COLOR_CHOICES.map((c) => (
-              <button
-                key={c}
-                onClick={() => onUpdateProfile({ ...profile, color: c })}
-                className={`h-6 w-6 rounded-full transition ${
-                  profile.color === c ? "scale-110 ring-2 ring-white" : "opacity-70"
-                }`}
-                style={{ backgroundColor: c }}
-                aria-label={`Color ${c}`}
-              />
-            ))}
-          </div>
-        </section>
-
-        {/* Create / Join Actions */}
-        <section className="glass-panel space-y-3 rounded-3xl p-4 shadow-xl">
+      {/* Central Crown Play Sheet (does not auto-create room) */}
+      <BottomSheet
+        open={showPlayActionSheet}
+        onClose={() => setShowPlayActionSheet(false)}
+        title="Ready to Play?"
+      >
+        <div className="space-y-3">
           <button
-            onClick={handleCreate}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-base font-bold text-[var(--accent-fg)] shadow-lg transition active:scale-[0.98]"
+            type="button"
+            onClick={() => {
+              setShowPlayActionSheet(false);
+              setShowCreateSheet(true);
+            }}
+            className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold"
           >
-            <Plus className="h-5 w-5" />
-            Create Party Room
+            <span>Create Room</span>
+            <ArrowRight className="h-4 w-4" />
           </button>
 
-          <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-            <span>OR JOIN WITH CODE</span>
-            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+          <button
+            type="button"
+            onClick={() => {
+              setShowPlayActionSheet(false);
+              setShowJoinSheet(true);
+            }}
+            className="gm-join-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold"
+          >
+            <QrCode className="h-4 w-4 text-[#BD83FF]" />
+            <span>Join with Room Code</span>
+          </button>
+        </div>
+      </BottomSheet>
+
+      {/* Create Room Sheet */}
+      <BottomSheet
+        open={showCreateSheet}
+        onClose={() => setShowCreateSheet(false)}
+        title="Create Multiplayer Room"
+      >
+        <p className="-mt-1 mb-3 text-xs text-[#D8C9EA]">
+          Pick your starting game—you can switch games anytime inside the lobby.
+        </p>
+
+        <div className="grid grid-cols-3 gap-2">
+          {DASHBOARD_GAMES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setCreateGameChoice(g.id)}
+              className={`flex flex-col items-center rounded-2xl border p-2 text-center transition ${
+                createGameChoice === g.id
+                  ? "border-[#FFD43B] bg-[#942EFF]/35"
+                  : "border-white/10 bg-[#170B2B] opacity-75"
+              }`}
+            >
+              <img
+                src={g.image}
+                alt={g.title}
+                className="h-12 w-12 rounded-xl object-cover"
+              />
+              <span className="mt-1.5 text-xs font-extrabold text-white">
+                {g.title}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowCreateSheet(false);
+            launchNewRoom(createGameChoice);
+          }}
+          className="gm-create-btn mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold"
+        >
+          <span>Launch {createGameChoice.toUpperCase()} Room</span>
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </BottomSheet>
+
+      {/* Join Room Sheet */}
+      <BottomSheet
+        open={showJoinSheet}
+        onClose={() => setShowJoinSheet(false)}
+        title="Join Room"
+      >
+        <form onSubmit={handleJoinSubmit} className="space-y-3">
+          <p className="text-xs text-[#D8C9EA]">
+            Enter a 6-character room code or paste an invite link.
+          </p>
+          <input
+            value={joinInput}
+            onChange={(e) => setJoinInput(e.target.value)}
+            placeholder="e.g. A7K9P2 or invite URL"
+            className="w-full rounded-2xl border border-[#BD83FF]/35 bg-[#170B2B] px-4 py-3 text-center font-mono text-base font-black tracking-widest text-white uppercase outline-none focus:border-[#FFD43B]"
+          />
+          <button
+            type="submit"
+            disabled={joinInput.trim().length < 3}
+            className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold disabled:opacity-45"
+          >
+            <span>Join Room</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </form>
+      </BottomSheet>
+
+      {/* Add Friend Sheet */}
+      <AddFriendSheet
+        open={showAddFriendSheet}
+        onClose={() => setShowAddFriendSheet(false)}
+        myFriendCode={myFriendCode}
+        suggested={suggested}
+        outgoingIds={outgoingIds}
+        busyId={busyId}
+        onSearch={searchPlayers}
+        onSendRequest={sendRequest}
+        onCancelRequest={cancelRequest}
+      />
+
+      {/* Notifications Drawer */}
+      <BottomSheet
+        open={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        title="Notifications"
+      >
+        <div className="mb-2 flex justify-end">
+          <button
+            type="button"
+            onClick={markAllRead}
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#BD83FF]"
+          >
+            <CheckCheck className="h-3.5 w-3.5" />
+            Mark all read
+          </button>
+        </div>
+        <div className="space-y-2">
+          {notifications.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => {
+                setShowNotifications(false);
+                if (n.actionType === "friends") {
+                  setFriendsInitialSection("requests");
+                  setActiveTab("friends");
+                } else if (n.actionType === "games") {
+                  setActiveTab("games");
+                } else {
+                  setShowWallet(true);
+                }
+              }}
+              className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition ${
+                n.read
+                  ? "border-white/10 bg-[#170B2B]/60 opacity-75"
+                  : "border-[#BD83FF]/35 bg-[#34145B]"
+              }`}
+            >
+              <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#FFD43B]" />
+              <div className="flex-1">
+                <p className="text-xs font-extrabold text-white">{n.title}</p>
+                <p className="mt-0.5 text-xs text-[#D8C9EA]">{n.body}</p>
+              </div>
+              <span className="text-[10px] text-[#D8C9EA]/70">
+                {formatRelativeTime(n.createdAt)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
+
+      {/* Wallet Modal */}
+      <Modal
+        open={showWallet}
+        onClose={() => setShowWallet(false)}
+        title="Gamigo Coin Wallet"
+      >
+        <div className="space-y-4 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE873] to-[#FF9E24] text-2xl font-black text-[#4B2300] shadow-xl">
+            <Coins className="h-8 w-8" />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#D8C9EA]">
+              Current Balance
+            </p>
+            <p className="font-display text-3xl font-bold text-[#FFD43B]">
+              {coins.toLocaleString()} Coins
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => addCoins(250)}
+            className="gm-create-btn w-full rounded-2xl py-3 text-sm font-extrabold"
+          >
+            Claim +250 Daily Bonus
+          </button>
+        </div>
+      </Modal>
+
+      {/* Quick Profile Modal */}
+      <Modal
+        open={showProfileMenu}
+        onClose={() => setShowProfileMenu(false)}
+        title="Your Profile"
+      >
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <img
+              src={profile.avatarUrl}
+              alt={profile.name}
+              className="h-14 w-14 rounded-full object-cover ring-2 ring-[#BD83FF]"
+            />
+            <div>
+              <p className="text-base font-extrabold text-white">
+                {profile.avatar} {profile.name}
+              </p>
+              <p className="font-mono text-xs text-[#FFD43B]">{myFriendCode}</p>
+            </div>
           </div>
 
-          <form onSubmit={handleJoin} className="flex gap-2">
-            <input
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              maxLength={8}
-              placeholder="6-CHAR CODE"
-              className="flex-1 rounded-2xl border border-[var(--border-subtle)] bg-black/25 px-4 py-3 text-center font-mono text-base font-black tracking-[0.2em] uppercase outline-none focus:border-[var(--accent)]"
-            />
-            <button
-              type="submit"
-              disabled={joinCode.trim().length < 3}
-              className="flex items-center justify-center rounded-2xl bg-[var(--bg-elevated)] px-5 font-bold disabled:opacity-40 active:scale-95"
-            >
-              <ArrowRight className="h-5 w-5" />
-            </button>
-          </form>
-        </section>
-      </main>
+          <button
+            type="button"
+            onClick={() => {
+              setShowProfileMenu(false);
+              setActiveTab("settings");
+            }}
+            className="w-full rounded-2xl bg-[#942EFF] py-2.5 text-sm font-extrabold text-white"
+          >
+            Edit Profile & Avatar
+          </button>
+        </div>
+      </Modal>
 
-      <footer className="mx-auto flex w-full max-w-md items-center justify-center gap-1.5 text-center text-[11px] text-[var(--text-muted)]">
-        <Sparkles className="h-3.5 w-3.5 text-[var(--accent-strong)]" />
-        <span>Instant rooms · Zero sign-ups · Switch games anytime</span>
-      </footer>
+      {/* All Recent Activity Sheet */}
+      <BottomSheet
+        open={showAllActivity}
+        onClose={() => setShowAllActivity(false)}
+        title="Activity History"
+      >
+        <div className="max-h-72 divide-y divide-white/10 overflow-y-auto">
+          {activities.map((item) => (
+            <ActivityItem key={item.id} activity={item} />
+          ))}
+        </div>
+      </BottomSheet>
     </div>
   );
 }

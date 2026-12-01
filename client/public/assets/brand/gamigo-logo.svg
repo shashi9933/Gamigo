@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 84" fill="none">
+  <defs>
+    <linearGradient id="crownGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE873" />
+      <stop offset="60%" stop-color="#FFD43B" />
+      <stop offset="100%" stop-color="#FF9E24" />
+    </linearGradient>
+    <filter id="logoShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#170B2B" flood-opacity="0.75" />
+    </filter>
+  </defs>
+
+  <!-- Golden Crown -->
+  <g transform="translate(56, 2) rotate(-7)">
+    <path
+      d="M8 28 L3 10 L17 19 L28 4 L39 19 L53 10 L48 28 Z"
+      fill="url(#crownGold)"
+      stroke="#34145B"
+      stroke-width="3"
+      stroke-linejoin="round"
+    />
+    <rect x="7" y="27" width="42" height="6" rx="3" fill="#FF9E24" stroke="#34145B" stroke-width="2.5" />
+    <circle cx="3" cy="8" r="3.2" fill="#FFE873" stroke="#34145B" stroke-width="2" />
+    <circle cx="28" cy="3" r="3.6" fill="#FFE873" stroke="#34145B" stroke-width="2" />
+    <circle cx="53" cy="8" r="3.2" fill="#FFE873" stroke="#34145B" stroke-width="2" />
+  </g>
+
+  <!-- GAMIGO Wordmark -->
+  <g filter="url(#logoShadow)">
+    <text
+      x="12"
+      y="70"
+      font-family="Fredoka, Nunito, system-ui, sans-serif"
+      font-weight="700"
+      font-size="52"
+      letter-spacing="-1"
+      fill="#FFFFFF"
+      stroke="#34145B"
+      stroke-width="9"
+      paint-order="stroke fill"
+      stroke-linejoin="round"
+    >
+      Gamigo
+    </text>
+  </g>
+</svg>

@@ -1,0 +1,46 @@
+import type { FriendActivity } from "../../services/friendService";
+import { formatRelativeTime } from "../../hooks/useDashboard";
+import { Avatar } from "../common/Avatar";
+
+interface ActivityItemProps {
+  activity: FriendActivity;
+}
+
+const GAME_BADGE: Record<"uno" | "poker" | "wordle", { img: string; label: string }> = {
+  uno: { img: "/assets/games/uno-card-art.jpg", label: "UNO" },
+  poker: { img: "/assets/games/poker-card-art.jpg", label: "Poker" },
+  wordle: { img: "/assets/games/wordle-card-art.jpg", label: "Wordle" }
+};
+
+export function ActivityItem({ activity }: ActivityItemProps) {
+  const badge = activity.game ? GAME_BADGE[activity.game] : GAME_BADGE.uno;
+
+  return (
+    <div className="flex items-center justify-between gap-2.5 py-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Avatar
+          src={activity.avatar}
+          alt={activity.username}
+          sizeClass="h-9 w-9"
+          ringClass="ring-1 ring-[#BD83FF]/60"
+        />
+
+        <img
+          src={badge.img}
+          alt={badge.label}
+          loading="lazy"
+          className="h-8 w-8 shrink-0 rounded-xl object-cover ring-1 ring-white/20"
+        />
+
+        <p className="truncate font-ui text-[13px] font-medium text-[#D8C9EA]">
+          <strong className="font-bold text-white">{activity.username}</strong>{" "}
+          {activity.description}
+        </p>
+      </div>
+
+      <span className="shrink-0 text-[11px] font-semibold text-[#D8C9EA]/75">
+        {formatRelativeTime(activity.createdAt)}
+      </span>
+    </div>
+  );
+}

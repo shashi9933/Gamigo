@@ -1,0 +1,86 @@
+import { Gamepad2, Trash2 } from "lucide-react";
+import type { Friend } from "../../services/friendService";
+import { Avatar } from "../common/Avatar";
+
+interface FriendListProps {
+  friends: Friend[];
+  busyId: string | null;
+  onInvite: (friend: Friend) => void;
+  onRemove: (userId: string) => void;
+}
+
+export function FriendList({
+  friends,
+  busyId,
+  onInvite,
+  onRemove
+}: FriendListProps) {
+  if (friends.length === 0) {
+    return (
+      <div className="gm-panel p-6 text-center text-sm text-[#D8C9EA]">
+        No friends match this filter.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {friends.map((f) => {
+        const badgeColor =
+          f.status === "online"
+            ? "#19E58B"
+            : f.status === "in-game"
+              ? "#942EFF"
+              : "#6B7280";
+
+        return (
+          <div
+            key={f.id}
+            className="gm-panel flex items-center justify-between gap-2 px-3.5 py-2.5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar
+                src={f.avatar}
+                alt={f.username}
+                sizeClass="h-12 w-12"
+                badgeColor={badgeColor}
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-white">
+                  {f.username}
+                </p>
+                <p className="text-xs font-semibold text-[#D8C9EA]">
+                  {f.status === "online"
+                    ? "Online"
+                    : f.status === "in-game"
+                      ? `In Game${f.currentGame ? ` · ${f.currentGame.toUpperCase()}` : ""}`
+                      : "Offline"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onInvite(f)}
+                className="inline-flex items-center gap-1 rounded-xl bg-[#942EFF] px-3 py-1.5 text-xs font-bold text-white active:scale-95"
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+                Play
+              </button>
+              <button
+                type="button"
+                disabled={busyId === f.id}
+                onClick={() => onRemove(f.id)}
+                className="rounded-xl bg-white/10 p-2 text-[#FF304D] hover:bg-white/15 active:scale-95"
+                title="Remove friend"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

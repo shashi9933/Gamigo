@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
+import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { setSoundEnabled } from "./utils/sound";
 import { useRoom } from "./hooks/useRoom";
@@ -25,6 +26,7 @@ export function App() {
     return p;
   });
   const [roomCode, setRoomCode] = useState<string | null>(getInitialRoomFromUrl);
+  const [preferredGame, setPreferredGame] = useState<GameId | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [lastSeenChatCount, setLastSeenChatCount] = useState(0);
@@ -47,8 +49,9 @@ export function App() {
     setSoundEnabled(next.soundEnabled);
   };
 
-  const joinRoom = (code: string) => {
+  const joinRoom = (code: string, initialGame?: GameId) => {
     const upper = code.toUpperCase();
+    setPreferredGame(initialGame ?? null);
     setRoomCode(upper);
     const url = new URL(window.location.href);
     url.searchParams.set("room", upper);
@@ -57,12 +60,25 @@ export function App() {
 
   const leaveRoom = () => {
     setRoomCode(null);
+    setPreferredGame(null);
     setShowInvite(false);
     setShowChat(false);
     const url = new URL(window.location.href);
     url.searchParams.delete("room");
     window.history.replaceState({}, "", url.toString());
   };
+
+  // Automatically select preferred game when host creates a room from a game card
+  useEffect(() => {
+    if (!snapshot || !preferredGame) return;
+    const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
+    if (me?.isHost && snapshot.phase === "lobby") {
+      if (snapshot.selectedGame !== preferredGame) {
+        send({ type: "select_game", game: preferredGame });
+      }
+      setPreferredGame(null);
+    }
+  }, [snapshot, preferredGame, send]);
 
   useEffect(() => {
     if (showChat) {

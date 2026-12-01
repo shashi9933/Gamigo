@@ -6,13 +6,22 @@ export interface GuestProfile {
   playerId: string;
   name: string;
   avatar: string;
+  avatarUrl: string;
   color: string;
   theme: ThemeId;
   soundEnabled: boolean;
+  hapticsEnabled: boolean;
 }
 
 export const AVATAR_CHOICES = [
   "😎", "🦊", "🐼", "🦁", "🐸", "🐙", "🦉", "🐲", "🦄", "⚡", "🔥", "🃏"
+];
+
+export const PORTRAIT_AVATARS = [
+  { id: "default", label: "Gamer", url: "/assets/avatars/avatar-default.jpg" },
+  { id: "boy1", label: "Shades", url: "/assets/avatars/avatar-boy-01.jpg" },
+  { id: "girl1", label: "Priya", url: "/assets/avatars/avatar-girl-01.jpg" },
+  { id: "boy2", label: "Specs", url: "/assets/avatars/avatar-boy-02.jpg" }
 ];
 
 export const COLOR_CHOICES = [
@@ -38,9 +47,11 @@ export function loadProfile(): GuestProfile {
           playerId: parsed.playerId,
           name: parsed.name,
           avatar: parsed.avatar ?? "😎",
+          avatarUrl: parsed.avatarUrl ?? "/assets/avatars/avatar-default.jpg",
           color: parsed.color ?? "#6366f1",
           theme: parsed.theme ?? "obsidian",
-          soundEnabled: parsed.soundEnabled ?? true
+          soundEnabled: parsed.soundEnabled ?? true,
+          hapticsEnabled: parsed.hapticsEnabled ?? true
         };
         applyTheme(profile.theme);
         return profile;
@@ -54,9 +65,11 @@ export function loadProfile(): GuestProfile {
     playerId: `p_${cryptoRandomId(10)}`,
     name: `Player_${cryptoRandomId(3)}`,
     avatar: AVATAR_CHOICES[Math.floor(Math.random() * AVATAR_CHOICES.length)]!,
+    avatarUrl: "/assets/avatars/avatar-default.jpg",
     color: COLOR_CHOICES[Math.floor(Math.random() * COLOR_CHOICES.length)]!,
     theme: "obsidian",
-    soundEnabled: true
+    soundEnabled: true,
+    hapticsEnabled: true
   };
   saveProfile(fresh);
   applyTheme(fresh.theme);
