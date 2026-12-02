@@ -1,6 +1,8 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
+import type { GameId } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { THEME_OPTIONS, type GuestProfile, type ThemeId } from "../../../utils/profile";
+import { BOARD_THEMES, type BoardThemeId } from "../../../utils/boardThemes";
 import { BottomSheet } from "../../common/BottomSheet";
 
 interface GameSettingsDrawerProps {
@@ -8,6 +10,9 @@ interface GameSettingsDrawerProps {
   onClose: () => void;
   profile: GuestProfile;
   onUpdateProfile: (next: GuestProfile) => void;
+  activeGame?: GameId;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
   isHost: boolean;
   phase: "lobby" | "playing" | "paused" | "finished";
   send: (msg: ClientMessage) => void;
@@ -18,6 +23,9 @@ export function GameSettingsDrawer({
   onClose,
   profile,
   onUpdateProfile,
+  activeGame,
+  boardThemeId,
+  onChangeBoardTheme,
   isHost,
   phase,
   send
@@ -50,9 +58,42 @@ export function GameSettingsDrawer({
           </label>
         </div>
 
+        {boardThemeId && onChangeBoardTheme && (
+          <div>
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#FFD43B]">
+              {activeGame ? `${activeGame.toUpperCase()} Board & Backdrop` : "Board & Backdrop"}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {BOARD_THEMES.map((bt) => (
+                <button
+                  key={bt.id}
+                  type="button"
+                  onClick={() => onChangeBoardTheme(bt.id)}
+                  className={`flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs font-bold transition ${
+                    boardThemeId === bt.id
+                      ? "bg-[#942EFF] text-white ring-2 ring-[#FFD43B]"
+                      : "bg-[#170B2B] text-[#D8C9EA]"
+                  }`}
+                >
+                  <span className="truncate">{bt.name}</span>
+                  <span className="flex shrink-0 -space-x-1">
+                    {bt.previewSwatch.map((hex, i) => (
+                      <span
+                        key={i}
+                        style={{ backgroundColor: hex }}
+                        className="h-3.5 w-3.5 rounded-full border border-white/70"
+                      />
+                    ))}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div>
           <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#BD83FF]">
-            Theme
+            Accessibility & UI Theme
           </p>
           <div className="grid grid-cols-2 gap-2">
             {THEME_OPTIONS.map((t) => (

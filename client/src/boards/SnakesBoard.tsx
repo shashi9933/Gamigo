@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Crown, MessageCircle } from "lucide-react";
+import { Crown } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { SnakesPublicState } from "@shared/games/snakes/types";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { Dice3D } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
@@ -15,6 +18,8 @@ interface SnakesBoardProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
   turnDeadline?: number | null;
   turnTimerSeconds?: number;
   unreadChat?: boolean;
@@ -105,6 +110,8 @@ export function SnakesBoard({
   players,
   viewerId,
   viewerAvatarUrl,
+  boardThemeId = "violet-lounge",
+  onChangeBoardTheme,
   turnDeadline = null,
   turnTimerSeconds = 0,
   unreadChat = false,
@@ -112,6 +119,7 @@ export function SnakesBoard({
   sendGameAction,
   send
 }: SnakesBoardProps) {
+  const boardTheme = getBoardTheme(boardThemeId);
   const me = players.find((p) => p.id === viewerId);
   const meHost = Boolean(me?.isHost);
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
@@ -244,7 +252,7 @@ export function SnakesBoard({
 
     setOverrides(initial);
     setIsAnimating(true);
-    setAnimBanner(`${moverName} rolled ${move.dice}`);
+    setAnimBanner(`${moverName} rolling...`);
 
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
@@ -263,7 +271,10 @@ export function SnakesBoard({
     };
 
     const STEP_MS = 165;
-    let cursor = 240; // Brief beat to appreciate dice settle before stepping
+    let cursor = 780; // Wait for the 750ms dice tumble to settle before stepping
+    sched(() => {
+      setAnimBanner(`${moverName} rolled ${move.dice}`);
+    }, 760);
 
     // Phase 1: Walk dice steps square-by-square
     move.steps.forEach((sq) => {
@@ -495,27 +506,19 @@ export function SnakesBoard({
 
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
-      <img
-        src="/assets/backgrounds/uno-lounge-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_22%,rgba(148,46,255,0.24),transparent_62%),linear-gradient(to_bottom,rgba(23,11,43,0.85),rgba(18,6,34,0.97))]"
-      />
+      <ArenaBackground theme={boardTheme} />
 
       {/* Center Big 3D Glassy Snakes & Ladders Board */}
-      <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 pb-1 pt-1.5">
+      <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 pb-1 pt-1">
         <div
           style={{
-            width: "min(96vw, 540px, 57dvh)",
-            height: "min(106vw, 570px, 58dvh)",
-            boxShadow:
-              "0 20px 46px rgba(0,0,0,0.75), 0 0 30px rgba(148, 46, 255, 0.25), inset 0 1.5px 2px rgba(255,255,255,0.25)"
+            width: "min(96vw, 540px, 54dvh)",
+            height: "min(104vw, 560px, 55dvh)",
+            backgroundColor: boardTheme.boardFrameBg,
+            borderColor: boardTheme.boardFrameBorder,
+            boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`relative shrink-0 overflow-hidden rounded-[24px] border-2 border-[#BD83FF]/50 bg-[#16072C]/95 p-[5px] ${
+          className={`relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] backdrop-blur-md transition-[background-color,border-color] duration-300 ${
             boardShake ? "gm-board-shake" : ""
           }`}
         >
@@ -548,11 +551,11 @@ export function SnakesBoard({
                       : isStart
                         ? "linear-gradient(155deg, #3BA4E6 0%, #0072B2 60%, #00436B 100%)"
                         : alt
-                          ? "linear-gradient(160deg, #8B64CF 0%, #5F399C 55%, #3E1F72 100%)"
-                          : "linear-gradient(160deg, #3A1A69 0%, #240E49 60%, #15062E 100%)",
+                          ? boardTheme.snakeTileA
+                          : boardTheme.snakeTileB,
                     boxShadow: isFinish
                       ? "inset 0 2px 2px rgba(255,255,255,0.75), 0 0 14px rgba(255,212,59,0.55)"
-                      : "inset 0 1.5px 1px rgba(255,255,255,0.26), inset 0 -2px 2px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.45)"
+                      : "inset 0 1.5px 1px rgba(255,255,255,0.26), inset 0 -2px 2px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.35)"
                   }}
                   className={`relative flex flex-col items-center justify-center rounded-[5px] border border-white/15 ${
                     isFlashing ? "gm-tile-flash" : ""
@@ -567,13 +570,16 @@ export function SnakesBoard({
                     </div>
                   ) : (
                     <span
-                      className={`font-display font-black leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] ${
+                      style={{
+                        color: alt && !isStart ? boardTheme.snakeTileText : "#FFFFFF"
+                      }}
+                      className={`font-display font-black leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] ${
                         side >= 11
                           ? "text-[8.5px]"
                           : side === 10
                             ? "text-[10.5px]"
                             : "text-[12.5px]"
-                      } text-white/95`}
+                      }`}
                     >
                       {sq}
                     </span>
@@ -865,68 +871,30 @@ export function SnakesBoard({
         </div>
       </div>
 
-      {/* Bottom Hero Action Row: Emoji + Roll Dice CTA + 3D Die + Emoji/Chat */}
-      <div className="relative z-20 flex flex-col items-center gap-1 bg-gradient-to-t from-[#120624] via-[#120624]/92 to-transparent px-2.5 pb-2.5 pt-1">
+      {/* Bottom Hero Action Row: Roll Dice CTA + Sound Emotes & Theme Dock */}
+      <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#120624] via-[#120624]/88 to-transparent px-2.5 pb-2 pt-1">
         {(animBanner || state.lastEvent) && (
           <p className="rounded-full bg-[#34145B]/85 px-3 py-0.5 text-center text-[10.5px] font-bold text-[#D8C9EA]">
             {animBanner ?? state.lastEvent}
           </p>
         )}
 
-        <div className="flex w-full max-w-[540px] items-center justify-center gap-2">
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerHaptic(10);
-              send({ type: "reaction", emoji: "😂" });
-            }}
-            className="flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#BD83FF]/35 bg-[#29104E]/90 text-base shadow active:scale-90"
-            aria-label="Laugh reaction"
-          >
-            😂
-          </button>
+        <Dice3D
+          value={state.diceValue}
+          rollSeq={state.rollSeq}
+          canRoll={isMyTurn}
+          isBusy={isAnimating}
+          playerColor={activeGotiColor}
+          onRoll={handleRoll}
+        />
 
-          <Dice3D
-            value={state.diceValue}
-            rollSeq={state.rollSeq}
-            canRoll={isMyTurn}
-            isBusy={isAnimating}
-            playerColor={activeGotiColor}
-            onRoll={handleRoll}
-          />
-
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerHaptic(10);
-              send({ type: "reaction", emoji: "🔥" });
-            }}
-            className="flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#BD83FF]/35 bg-[#29104E]/90 text-base shadow active:scale-90"
-            aria-label="Fire reaction"
-          >
-            🔥
-          </button>
-
-          {onOpenChat && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                triggerHaptic(10);
-                onOpenChat();
-              }}
-              className="relative flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#BD83FF]/45 bg-[#3D1A6E] text-white shadow active:scale-90"
-              aria-label="Open chat"
-            >
-              <MessageCircle className="h-4 w-4 text-[#BD83FF]" />
-              {unreadChat && (
-                <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-[#FF304D]" />
-              )}
-            </button>
-          )}
-        </div>
+        <SoundEmoteDock
+          send={send}
+          unreadChat={unreadChat}
+          onOpenChat={onOpenChat}
+          boardThemeId={boardThemeId}
+          onChangeBoardTheme={onChangeBoardTheme}
+        />
       </div>
 
       <GameResultModal

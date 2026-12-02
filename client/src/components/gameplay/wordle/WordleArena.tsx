@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import type { BoardThemeSpec } from "../../../utils/boardThemes";
+import { ArenaBackground } from "../shared/ArenaBackground";
 
 interface WordleArenaProps {
   children: ReactNode;
+  boardTheme?: BoardThemeSpec;
 }
 
 const PARTICLES = [
@@ -12,20 +15,25 @@ const PARTICLES = [
   { left: "50%", top: "10%", size: 6, delay: "1.9s" }
 ];
 
-export function WordleArena({ children }: WordleArenaProps) {
+export function WordleArena({ children, boardTheme }: WordleArenaProps) {
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
-      {/* Cozy Lounge Atmospheric Layer */}
-      <img
-        src="/assets/backgrounds/uno-lounge-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 -hue-rotate-15 saturate-150"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#170B2B]/85 via-[#250D4A]/60 to-[#140726]/96"
-      />
+      {boardTheme ? (
+        <ArenaBackground theme={boardTheme} />
+      ) : (
+        <>
+          <img
+            src="/assets/backgrounds/uno-lounge-bg.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 -hue-rotate-15 saturate-150"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#170B2B]/85 via-[#250D4A]/60 to-[#140726]/96"
+          />
+        </>
+      )}
 
       {/* Floating Magical Light Particles */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -37,9 +45,11 @@ export function WordleArena({ children }: WordleArenaProps) {
               top: p.top,
               width: p.size,
               height: p.size,
+              backgroundColor: boardTheme ? boardTheme.accentHex : "#FFD43B",
+              boxShadow: `0 0 12px ${boardTheme ? boardTheme.accentHex : "#FFD43B"}`,
               animationDelay: p.delay
             }}
-            className="animate-gm-hero-float absolute rounded-full bg-[#FFD43B] opacity-65 shadow-[0_0_12px_#FFD43B]"
+            className="animate-gm-hero-float absolute rounded-full opacity-65"
           />
         ))}
       </div>

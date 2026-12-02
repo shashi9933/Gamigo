@@ -469,6 +469,8 @@ export class ArcadeRoom extends Server<Env> {
         playerId: sender.id,
         playerName: sender.name,
         emoji: cmd.emoji,
+        ...(cmd.soundId ? { soundId: cmd.soundId } : {}),
+        ...(cmd.label ? { label: cmd.label } : {}),
         timestamp: Date.now()
       };
       this.broadcast(JSON.stringify({ type: "reaction", reaction } satisfies ServerMessage));

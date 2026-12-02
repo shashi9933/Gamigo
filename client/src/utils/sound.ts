@@ -5,10 +5,12 @@ export function setSoundEnabled(enabled: boolean): void {
   soundEnabledGlobal = enabled;
 }
 
-function getCtx(): AudioContext | null {
+export function getAudioContext(): AudioContext | null {
   if (!soundEnabledGlobal || typeof window === "undefined") return null;
   if (!audioCtx) {
-    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Ctor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (Ctor) audioCtx = new Ctor();
   }
   if (audioCtx && audioCtx.state === "suspended") {
@@ -20,7 +22,7 @@ function getCtx(): AudioContext | null {
 export type SoundEffect = "card" | "chip" | "tile" | "turn" | "uno" | "win" | "error";
 
 export function playSound(effect: SoundEffect): void {
-  const ctx = getCtx();
+  const ctx = getAudioContext();
   if (!ctx) return;
 
   const now = ctx.currentTime;

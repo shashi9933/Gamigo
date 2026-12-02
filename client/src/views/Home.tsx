@@ -257,7 +257,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                   Back
                 </button>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {DASHBOARD_GAMES.map((game) => (
                   <GameCard
                     key={game.id}

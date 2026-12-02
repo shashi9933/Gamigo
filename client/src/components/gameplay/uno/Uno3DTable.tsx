@@ -1,10 +1,12 @@
 import type { UnoColor, UnoPublicState } from "@shared/games/uno/types";
+import type { BoardThemeSpec } from "../../../utils/boardThemes";
 import { UnoCard3D } from "./UnoCard3D";
 
 interface Uno3DTableProps {
   state: UnoPublicState;
   isMyTurn: boolean;
   highContrast: boolean;
+  boardTheme?: BoardThemeSpec;
   onDrawCard: () => void;
 }
 
@@ -19,6 +21,7 @@ export function Uno3DTable({
   state,
   isMyTurn,
   highContrast,
+  boardTheme,
   onDrawCard
 }: Uno3DTableProps) {
   const canDraw = isMyTurn && !state.pendingAction && state.phase === "playing";
@@ -26,8 +29,19 @@ export function Uno3DTable({
 
   return (
     <div className="relative z-10 flex flex-col items-center justify-center px-3 py-1">
-      {/* 3D Circular / Oval Wooden Table */}
-      <div className="uno-wooden-table relative flex h-44 w-[86%] max-w-[340px] items-center justify-center rounded-[50%] sm:h-48 sm:max-w-[380px]">
+      {/* 3D Circular / Oval Glassy Table */}
+      <div
+        style={
+          boardTheme
+            ? {
+                background: boardTheme.tableFeltBg,
+                border: `4px solid ${boardTheme.tableRimBorder}`,
+                boxShadow: boardTheme.tableRimShadow
+              }
+            : undefined
+        }
+        className="uno-wooden-table relative flex h-44 w-[86%] max-w-[340px] items-center justify-center rounded-[50%] transition-[background,border-color,box-shadow] duration-300 sm:h-48 sm:max-w-[380px]"
+      >
         {/* Animated Glowing Direction Arrows Ring */}
         <svg
           viewBox="0 0 220 140"

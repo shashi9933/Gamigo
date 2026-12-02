@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
+import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
 import { setSoundEnabled } from "./utils/sound";
 import { useRoom } from "./hooks/useRoom";
 import { useDashboard } from "./hooks/useDashboard";
@@ -145,6 +146,19 @@ export function App() {
   const isHost = Boolean(me?.isHost);
   const seatedCount = snapshot.players.filter((p) => !p.isSpectator).length;
   const inGameView = snapshot.phase !== "lobby" && Boolean(snapshot.gameState);
+  const activeGame = snapshot.selectedGame;
+  const currentBoardThemeId: BoardThemeId =
+    profile.boardThemes?.[activeGame] ?? DEFAULT_GAME_BOARD_THEMES[activeGame];
+
+  const handleSelectBoardTheme = (game: GameId, id: BoardThemeId) => {
+    updateProfile({
+      ...profile,
+      boardThemes: {
+        ...profile.boardThemes,
+        [game]: id
+      }
+    });
+  };
 
   return (
     <div className="game-screen flex flex-col overflow-hidden">
@@ -219,6 +233,10 @@ export function App() {
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
           theme={profile.theme}
+          boardThemeId={currentBoardThemeId}
+          onChangeBoardTheme={(id) => handleSelectBoardTheme("wordle", id)}
+          unreadChat={unreadChat}
+          onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -229,6 +247,8 @@ export function App() {
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
           theme={profile.theme}
+          boardThemeId={currentBoardThemeId}
+          onChangeBoardTheme={(id) => handleSelectBoardTheme("uno", id)}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
@@ -240,6 +260,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          boardThemeId={currentBoardThemeId}
+          onChangeBoardTheme={(id) => handleSelectBoardTheme("ludo", id)}
           turnDeadline={snapshot.turnDeadline}
           turnTimerSeconds={snapshot.settings.turnTimerSeconds}
           unreadChat={unreadChat}
@@ -253,6 +275,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          boardThemeId={currentBoardThemeId}
+          onChangeBoardTheme={(id) => handleSelectBoardTheme("snakes", id)}
           turnDeadline={snapshot.turnDeadline}
           turnTimerSeconds={snapshot.settings.turnTimerSeconds}
           unreadChat={unreadChat}
@@ -266,6 +290,10 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          boardThemeId={currentBoardThemeId}
+          onChangeBoardTheme={(id) => handleSelectBoardTheme("scribble", id)}
+          unreadChat={unreadChat}
+          onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -275,6 +303,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          boardThemeId={currentBoardThemeId}
+          onChangeBoardTheme={(id) => handleSelectBoardTheme("poker", id)}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
@@ -301,6 +331,9 @@ export function App() {
         onClose={() => setShowGameSettings(false)}
         profile={profile}
         onUpdateProfile={updateProfile}
+        activeGame={activeGame}
+        boardThemeId={currentBoardThemeId}
+        onChangeBoardTheme={(id) => handleSelectBoardTheme(activeGame, id)}
         isHost={isHost}
         phase={snapshot.phase}
         send={send}

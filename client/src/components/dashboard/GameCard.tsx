@@ -45,12 +45,12 @@ export function GameCard({
           onPlay(id);
         }
       }}
-      className={`group relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] p-2.5 transition-transform duration-150 hover:-translate-y-1 active:scale-[0.97] ${theme} ${
+      className={`group relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] p-2 transition-transform duration-150 hover:-translate-y-1 active:scale-[0.97] ${theme} ${
         fullWidth ? "w-full" : "gm-game-card-width"
       } ${disabled ? "pointer-events-none opacity-50" : ""}`}
     >
       {/* Top 3D Illustration */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-black/15">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-black/15">
         <img
           src={image}
           alt={title}
@@ -59,11 +59,11 @@ export function GameCard({
       </div>
 
       {/* Bottom Title, Subtitle & CTA */}
-      <div className="mt-2.5 flex flex-col items-center text-center">
-        <h3 className="font-display text-lg font-bold leading-tight text-white">
+      <div className="mt-2 flex flex-col items-center text-center">
+        <h3 className="w-full truncate font-display text-[15px] font-bold leading-tight text-white">
           {title}
         </h3>
-        <p className="mt-0.5 text-[11px] font-semibold text-white/85">
+        <p className="mt-0.5 w-full truncate text-[10.5px] font-semibold text-white/85">
           {subtitle}
         </p>
 
@@ -74,10 +74,10 @@ export function GameCard({
             e.stopPropagation();
             onPlay(id);
           }}
-          className={`mt-2.5 inline-flex w-full items-center justify-center gap-1 rounded-[18px] py-2 text-xs font-extrabold shadow-md transition active:scale-95 ${buttonStyle}`}
+          className={`mt-2 inline-flex w-full items-center justify-center gap-1 rounded-[14px] py-1.5 text-[11px] font-extrabold shadow-md transition active:scale-95 ${buttonStyle}`}
         >
           <span>{loading ? "Opening..." : "Play Now"}</span>
-          <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" />
+          <ArrowRight className="h-3 w-3 stroke-[2.5]" />
         </button>
       </div>
     </article>

@@ -25,21 +25,36 @@
   scrollbar-width: none;
 }
 
+.gm-game-card-width {
+  width: 116px;
+  min-width: 116px;
+}
+
 @media (max-width: 359px) {
   .gm-hero-inner {
     padding-left: 14px;
     padding-right: 14px;
   }
+}
+
+@media (min-width: 360px) and (max-width: 479px) {
   .gm-game-card-width {
-    width: 150px;
-    min-width: 150px;
+    width: 124px;
+    min-width: 124px;
   }
 }
 
-@media (min-width: 360px) and (max-width: 599px) {
+@media (min-width: 480px) and (max-width: 639px) {
   .gm-game-card-width {
-    width: 158px;
-    min-width: 158px;
+    width: 136px;
+    min-width: 136px;
+  }
+}
+
+@media (min-width: 640px) {
+  .gm-game-card-width {
+    width: auto;
+    min-width: 0;
   }
 }
 

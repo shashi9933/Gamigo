@@ -4,7 +4,10 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { ScribblePublicState, ScribbleStroke } from "@shared/games/scribble/types";
 import { cryptoRandomId } from "@shared/random";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GamePlayerAvatar } from "../components/gameplay/shared/GamePlayerAvatar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -14,6 +17,10 @@ interface ScribbleBoardProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
+  unreadChat?: boolean;
+  onOpenChat?: () => void;
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -37,9 +44,14 @@ export function ScribbleBoard({
   players,
   viewerId,
   viewerAvatarUrl,
+  boardThemeId = "sky-dream",
+  onChangeBoardTheme,
+  unreadChat = false,
+  onOpenChat,
   sendGameAction,
   send
 }: ScribbleBoardProps) {
+  const boardTheme = getBoardTheme(boardThemeId);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [brushColor, setBrushColor] = useState("#170B2B");
   const [brushSize, setBrushSize] = useState(8);
@@ -167,16 +179,7 @@ export function ScribbleBoard({
 
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
-      <img
-        src="/assets/backgrounds/uno-lounge-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#170B2B]/80 via-[#220B3D]/55 to-[#140724]/95"
-      />
+      <ArenaBackground theme={boardTheme} />
 
       {/* Top Players + Word/Hint Banner */}
       <div className="relative z-20 space-y-1.5 px-3 pt-1.5">
@@ -218,7 +221,13 @@ export function ScribbleBoard({
 
       {/* Center Touch Sketchpad */}
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-1">
-        <div className="relative h-full max-h-[320px] w-full max-w-md overflow-hidden rounded-[22px] border-2 border-[#BD83FF]/45 bg-[#FFFDF9] shadow-[0_14px_34px_rgba(0,0,0,0.6)]">
+        <div
+          style={{
+            borderColor: boardTheme.boardFrameBorder,
+            boxShadow: boardTheme.boardFrameGlow
+          }}
+          className="relative h-full max-h-[320px] w-full max-w-md overflow-hidden rounded-[22px] border-2 bg-[#FFFDF9]"
+        >
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -298,10 +307,17 @@ export function ScribbleBoard({
         </div>
       </div>
 
-      {/* Bottom Controls: Drawer Palette OR Guesser Feed + Input */}
-      <div className="relative z-20 bg-gradient-to-t from-[#140724] via-[#140724]/92 to-transparent px-3 pb-3 pt-1">
+      {/* Bottom Controls + Sound Emotes */}
+      <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#140724] via-[#140724]/90 to-transparent px-3 pb-2.5 pt-1">
+        <SoundEmoteDock
+          send={send}
+          unreadChat={unreadChat}
+          onOpenChat={onOpenChat}
+          boardThemeId={boardThemeId}
+          onChangeBoardTheme={onChangeBoardTheme}
+        />
         {canDraw ? (
-          <div className="mx-auto max-w-md space-y-2">
+          <div className="mx-auto w-full max-w-md space-y-2">
             <div className="no-scrollbar flex items-center justify-between gap-1.5 overflow-x-auto">
               {BRUSH_COLORS.map((c) => (
                 <button
@@ -368,7 +384,7 @@ export function ScribbleBoard({
             </div>
           </div>
         ) : (
-          <div className="mx-auto max-w-md space-y-1.5">
+          <div className="mx-auto w-full max-w-md space-y-1.5">
             {state.guessFeed.length > 0 && (
               <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 text-[11px]">
                 {state.guessFeed.slice(-5).map((item) => {

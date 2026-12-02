@@ -39,6 +39,8 @@ export interface ReactionEvent {
   playerId: string;
   playerName: string;
   emoji: string;
+  soundId?: string;
+  label?: string;
   timestamp: number;
 }
 
@@ -92,7 +94,7 @@ export type ClientMessage =
   | { type: "return_to_lobby" }
   | { type: "game_action"; action: Record<string, unknown> }
   | { type: "chat"; text: string }
-  | { type: "reaction"; emoji: string }
+  | { type: "reaction"; emoji: string; soundId?: string; label?: string }
   | { type: "request_sync" };
 
 export type ServerMessage =
@@ -169,7 +171,9 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("reaction"),
-    emoji: v.pipe(v.string(), v.minLength(1), v.maxLength(16))
+    emoji: v.pipe(v.string(), v.minLength(1), v.maxLength(16)),
+    soundId: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32))),
+    label: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(24)))
   }),
   v.object({ type: v.literal("request_sync") })
 ]);

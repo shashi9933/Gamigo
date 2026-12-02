@@ -1,4 +1,6 @@
+import type { GameId } from "@shared/engine";
 import { cryptoRandomId } from "@shared/random";
+import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./boardThemes";
 
 export type ThemeId = "obsidian" | "emerald" | "paper" | "high-contrast";
 
@@ -9,6 +11,7 @@ export interface GuestProfile {
   avatarUrl: string;
   color: string;
   theme: ThemeId;
+  boardThemes: Record<GameId, BoardThemeId>;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
 }
@@ -75,6 +78,10 @@ export function loadProfile(): GuestProfile {
           avatarUrl: parsed.avatarUrl ?? "/assets/avatars/avatar-default.jpg",
           color: parsed.color ?? "#6366f1",
           theme: parsed.theme ?? "obsidian",
+          boardThemes: {
+            ...DEFAULT_GAME_BOARD_THEMES,
+            ...(parsed.boardThemes ?? {})
+          },
           soundEnabled: parsed.soundEnabled ?? true,
           hapticsEnabled: parsed.hapticsEnabled ?? true
         };
@@ -93,6 +100,7 @@ export function loadProfile(): GuestProfile {
     avatarUrl: "/assets/avatars/avatar-default.jpg",
     color: COLOR_CHOICES[Math.floor(Math.random() * COLOR_CHOICES.length)]!,
     theme: "obsidian",
+    boardThemes: { ...DEFAULT_GAME_BOARD_THEMES },
     soundEnabled: true,
     hapticsEnabled: true
   };

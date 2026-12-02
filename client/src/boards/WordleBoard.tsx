@@ -4,7 +4,9 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { TileMark, WordlePublicState } from "@shared/games/wordle/types";
 import type { ThemeId } from "../utils/profile";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { WordleArena } from "../components/gameplay/wordle/WordleArena";
@@ -20,6 +22,10 @@ interface WordleBoardProps {
   viewerId: string;
   viewerAvatarUrl: string;
   theme: ThemeId;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
+  unreadChat?: boolean;
+  onOpenChat?: () => void;
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -36,9 +42,14 @@ export function WordleBoard({
   viewerId,
   viewerAvatarUrl,
   theme,
+  boardThemeId = "violet-lounge",
+  onChangeBoardTheme,
+  unreadChat = false,
+  onOpenChat,
   sendGameAction,
   send
 }: WordleBoardProps) {
+  const boardTheme = getBoardTheme(boardThemeId);
   const [draft, setDraft] = useState("");
   const [customWord, setCustomWord] = useState("");
   const [customClue, setCustomClue] = useState("");
@@ -141,7 +152,7 @@ export function WordleBoard({
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
 
   return (
-    <WordleArena>
+    <WordleArena boardTheme={boardTheme}>
       {/* Top Round Pill + Progress Strip */}
       <div className="relative z-10 space-y-1.5 pt-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 text-xs">
@@ -253,8 +264,15 @@ export function WordleBoard({
         )}
       </div>
 
-      {/* Bottom Keyboard */}
-      <div className="relative z-20 bg-gradient-to-t from-[#140726] via-[#140726]/92 to-transparent pt-1">
+      {/* Bottom Sound Emotes + Keyboard */}
+      <div className="relative z-20 flex flex-col items-center gap-1 bg-gradient-to-t from-[#140726] via-[#140726]/88 to-transparent pt-1">
+        <SoundEmoteDock
+          send={send}
+          unreadChat={unreadChat}
+          onOpenChat={onOpenChat}
+          boardThemeId={boardThemeId}
+          onChangeBoardTheme={onChangeBoardTheme}
+        />
         {isCoop && state.phase === "playing" && (
           <div className="mb-1 flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#FFD43B]">
             <ShieldAlert className="h-3.5 w-3.5" />

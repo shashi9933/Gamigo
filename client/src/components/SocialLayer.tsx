@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import type { ChatMessage, ClientMessage, ReactionEvent, RoomSnapshot } from "@shared/protocol";
 import { THEME_OPTIONS, type ThemeId } from "../utils/profile";
+import { SOUND_EMOTES } from "../utils/soundEmotes";
 
-const QUICK_EMOJIS = ["🔥", "😂", "😱", "👏", "💀", "🎉"];
 const PRESET_BANTER = ["Nice move!", "Hurry up 👀", "GG!", "Bluffing! 🤨", "No way!"];
 
 interface TopBarProps {
@@ -186,8 +186,13 @@ export function FloatingReactions({ reactions }: { reactions: ReactionEvent[] })
           key={r.id}
           className="animate-float-reaction flex flex-col items-center gap-0.5"
         >
+          {r.label && (
+            <span className="rounded-full border border-[#FFE885] bg-gradient-to-r from-[#FF9E24] to-[#FFD43B] px-2.5 py-0.5 font-display text-[11px] font-black uppercase tracking-wide text-[#170B2B] shadow-lg">
+              {r.label}
+            </span>
+          )}
           <span className="text-3xl drop-shadow-lg">{r.emoji}</span>
-          <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+          <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
             {r.playerName}
           </span>
         </div>
@@ -230,15 +235,27 @@ export function ChatDrawer({ messages, onClose, send }: ChatDrawerProps) {
           </button>
         </div>
 
-        {/* Quick Emoji Reactions */}
-        <div className="flex items-center justify-between gap-1 rounded-2xl bg-black/20 p-1.5">
-          {QUICK_EMOJIS.map((emoji) => (
+        {/* Quick Emoji & Sound Emotes */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-black/25 p-1.5">
+          {SOUND_EMOTES.map((emote) => (
             <button
-              key={emoji}
-              onClick={() => send({ type: "reaction", emoji })}
-              className="flex-1 rounded-xl py-1 text-xl transition active:scale-125 hover:bg-white/10"
+              key={emote.id}
+              type="button"
+              onClick={() =>
+                send({
+                  type: "reaction",
+                  emoji: emote.emoji,
+                  soundId: emote.id,
+                  label: emote.callout
+                })
+              }
+              className="flex shrink-0 flex-col items-center rounded-xl bg-white/8 px-2 py-1 transition hover:bg-white/15 active:scale-110"
+              title={emote.name}
             >
-              {emoji}
+              <span className="text-lg leading-none">{emote.emoji}</span>
+              <span className="mt-0.5 text-[9px] font-bold text-[#D8C9EA]">
+                {emote.name}
+              </span>
             </button>
           ))}
         </div>

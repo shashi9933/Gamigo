@@ -3,7 +3,10 @@ import { Clock, Eye, Rabbit } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { PokerPublicState } from "@shared/games/poker/types";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GamePlayerAvatar } from "../components/gameplay/shared/GamePlayerAvatar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -19,6 +22,8 @@ interface PokerTableProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
   unreadChat?: boolean;
   onOpenChat: () => void;
   sendGameAction: (action: Record<string, unknown>) => void;
@@ -30,6 +35,8 @@ export function PokerTable({
   players,
   viewerId,
   viewerAvatarUrl,
+  boardThemeId = "emerald-jade",
+  onChangeBoardTheme,
   unreadChat = false,
   onOpenChat,
   sendGameAction,
@@ -65,24 +72,17 @@ export function PokerTable({
     ? players.find((p) => p.id === topWinnerId)
     : null;
 
+  const boardTheme = getBoardTheme(boardThemeId);
+
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
-      {/* Luxury Neon Poker Lounge Backdrop */}
-      <img
-        src="/assets/backgrounds/uno-lounge-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40 hue-rotate-15 saturate-150"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#130726]/80 via-[#1D0B3A]/45 to-[#120624]/95"
-      />
+      <ArenaBackground theme={boardTheme} />
 
       {/* Subtle Neon Spade Wall Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute right-6 top-16 select-none text-5xl text-[#BD83FF]/25 drop-shadow-[0_0_22px_rgba(148,46,255,0.8)]"
+        style={{ color: boardTheme.accentHex }}
+        className="pointer-events-none absolute right-6 top-16 select-none text-5xl opacity-30 drop-shadow-[0_0_22px_rgba(255,255,255,0.45)]"
       >
         ♠
       </div>
@@ -97,7 +97,7 @@ export function PokerTable({
 
       {/* Center 3D Oval Poker Table + Run It Twice Vote */}
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-2">
-        <Poker3DTable state={state} highlightSet={highlightSet} />
+        <Poker3DTable state={state} highlightSet={highlightSet} boardTheme={boardTheme} />
 
         {state.phase === "run_it_twice_vote" && viewerId in state.runItTwiceVotes && (
           <div className="gm-glass-card mx-3 rounded-2xl p-3 text-center">
@@ -133,6 +133,12 @@ export function PokerTable({
             {state.currentSmallBlind}/{state.currentBigBlind})
           </span>
         </div>
+
+        <SoundEmoteDock
+          send={send}
+          boardThemeId={boardThemeId}
+          onChangeBoardTheme={onChangeBoardTheme}
+        />
       </div>
 
       {/* Bottom You Seat + Private Hole Cards + Bet Slider + Action Bar */}

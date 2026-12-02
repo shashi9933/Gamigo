@@ -501,12 +501,12 @@ export const snakesModule: GameModule<
   },
 
   getBotDelayMs(state): number {
-    if (!state.lastMove) return 950;
-    const stepTime = state.lastMove.steps.length * 220;
+    if (!state.lastMove) return 1100;
+    const stepTime = state.lastMove.steps.length * 175;
     const boostTime = state.lastMove.boost ? 650 : 0;
     const jumpTime = state.lastMove.jump ? 1100 : 0;
-    const bumpTime = state.lastMove.bumpedPlayers.length > 0 ? 400 : 0;
-    return Math.min(3400, 1000 + stepTime + boostTime + jumpTime + bumpTime);
+    const bumpTime = state.lastMove.bumpedPlayers.length > 0 ? 420 : 0;
+    return Math.min(3800, 1450 + stepTime + boostTime + jumpTime + bumpTime);
   },
 
   getActiveTurnPlayerIds(state): string[] {

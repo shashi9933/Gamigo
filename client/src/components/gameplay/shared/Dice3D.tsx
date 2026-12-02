@@ -68,8 +68,8 @@ export function useDiceLifecycle({
   const startFlicker = useCallback(() => {
     if (flickerRef.current !== null) window.clearInterval(flickerRef.current);
     flickerRef.current = window.setInterval(() => {
-      setDisplayFace(Math.floor(Math.random() * 6) + 1);
-    }, 55);
+      setDisplayFace((prev) => ((prev - 1 + 1 + Math.floor(Math.random() * 5)) % 6) + 1);
+    }, 115);
   }, []);
 
   const settleWithValue = useCallback(
@@ -91,25 +91,25 @@ export function useDiceLifecycle({
     setLifecycle("rolling");
     startFlicker();
 
-    // Roll back cleanly with shake/reset if server rejects or disconnects
+    // Roll back cleanly with reset if server rejects or disconnects
     fallbackTimerRef.current = window.setTimeout(() => {
       stopTimers();
       setOptimisticPending(false);
       setDisplayFace(latestValueRef.current ?? 6);
       setLifecycle("waiting");
-    }, 2600);
+    }, 2800);
 
     onRoll();
   }, [canRoll, isBusy, optimisticPending, onRoll, startFlicker, stopTimers]);
 
-  // Server confirmed rollSeq change: enforce 350ms min tumble, then snap & pop
+  // Server confirmed rollSeq change: enforce 750ms min roll so faces are clearly readable
   useEffect(() => {
     if (rollSeq === prevSeqRef.current) return;
     prevSeqRef.current = rollSeq;
 
     const finalNum = value ?? 6;
     const elapsed = optimisticPending ? performance.now() - rollStartRef.current : 0;
-    const remaining = Math.max(0, 350 - elapsed);
+    const remaining = Math.max(0, 750 - elapsed);
 
     if (!optimisticPending) {
       setLifecycle("rolling");

@@ -9,6 +9,7 @@ import type {
 } from "@shared/protocol";
 import type { GuestProfile } from "../utils/profile";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { playSoundEmote } from "../utils/soundEmotes";
 
 export interface UseRoomResult {
   snapshot: RoomSnapshot | null;
@@ -100,10 +101,13 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
       } else if (msg.type === "chat_message") {
         setChatMessages((prev) => [...prev.slice(-39), msg.message]);
       } else if (msg.type === "reaction") {
+        if (msg.reaction.soundId) {
+          playSoundEmote(msg.reaction.soundId);
+        }
         setReactions((prev) => [...prev.slice(-12), msg.reaction]);
         setTimeout(() => {
           setReactions((prev) => prev.filter((r) => r.id !== msg.reaction.id));
-        }, 2300);
+        }, 2500);
       } else if (msg.type === "error") {
         setError(msg.message);
         playSound("error");

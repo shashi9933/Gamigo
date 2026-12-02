@@ -67,7 +67,7 @@ export function GameCarousel({ onSelectGame, onSeeAll }: GameCarouselProps) {
         onAction={onSeeAll}
       />
 
-      <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
+      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:gap-2.5 sm:overflow-visible">
         {DASHBOARD_GAMES.map((game) => (
           <GameCard
             key={game.id}

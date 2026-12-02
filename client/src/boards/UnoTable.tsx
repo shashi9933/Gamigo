@@ -3,7 +3,10 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { UnoCard, UnoColor, UnoPublicState } from "@shared/games/uno/types";
 import type { ThemeId } from "../utils/profile";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GamePlayerAvatar } from "../components/gameplay/shared/GamePlayerAvatar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -20,6 +23,8 @@ interface UnoTableProps {
   viewerId: string;
   viewerAvatarUrl: string;
   theme: ThemeId;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
   unreadChat?: boolean;
   onOpenChat: () => void;
   sendGameAction: (action: Record<string, unknown>) => void;
@@ -49,6 +54,8 @@ export function UnoTable({
   viewerId,
   viewerAvatarUrl,
   theme,
+  boardThemeId = "violet-lounge",
+  onChangeBoardTheme,
   unreadChat = false,
   onOpenChat,
   sendGameAction,
@@ -137,19 +144,11 @@ export function UnoTable({
     ? players.find((p) => p.id === state.roundWinnerId)
     : null;
 
+  const boardTheme = getBoardTheme(boardThemeId);
+
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
-      {/* Cozy Lounge Background */}
-      <img
-        src="/assets/backgrounds/uno-lounge-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#170B2B]/70 via-[#170B2B]/35 to-[#170B2B]/92"
-      />
+      <ArenaBackground theme={boardTheme} />
 
       {/* Top Opponents */}
       <UnoPlayerSeats
@@ -164,12 +163,13 @@ export function UnoTable({
         }}
       />
 
-      {/* Center 3D Wooden Table + Dynamic Effects */}
+      {/* Center 3D Glassy Table + Dynamic Effects */}
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-2">
         <Uno3DTable
           state={state}
           isMyTurn={isMyTurn}
           highContrast={highContrast}
+          boardTheme={boardTheme}
           onDrawCard={() => {
             playSound("card");
             triggerHaptic(12);
@@ -195,6 +195,12 @@ export function UnoTable({
             {state.lastEvent}
           </p>
         )}
+
+        <SoundEmoteDock
+          send={send}
+          boardThemeId={boardThemeId}
+          onChangeBoardTheme={onChangeBoardTheme}
+        />
       </div>
 
       {/* Bottom You Avatar + Hand Fan + Action Bar */}

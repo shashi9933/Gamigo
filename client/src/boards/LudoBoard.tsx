@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Crown, MessageCircle, Star } from "lucide-react";
+import { Crown, Star } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { LudoPublicState } from "@shared/games/ludo/types";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
+import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
@@ -15,6 +18,8 @@ interface LudoBoardProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  boardThemeId?: BoardThemeId;
+  onChangeBoardTheme?: (id: BoardThemeId) => void;
   turnDeadline?: number | null;
   turnTimerSeconds?: number;
   unreadChat?: boolean;
@@ -115,6 +120,8 @@ export function LudoBoard({
   players,
   viewerId,
   viewerAvatarUrl,
+  boardThemeId = "violet-lounge",
+  onChangeBoardTheme,
   turnDeadline = null,
   turnTimerSeconds = 0,
   unreadChat = false,
@@ -122,6 +129,7 @@ export function LudoBoard({
   sendGameAction,
   send
 }: LudoBoardProps) {
+  const boardTheme = getBoardTheme(boardThemeId);
   const me = players.find((p) => p.id === viewerId);
   const meHost = Boolean(me?.isHost);
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
@@ -666,16 +674,7 @@ export function LudoBoard({
 
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
-      <img
-        src="/assets/backgrounds/uno-lounge-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(148,46,255,0.22),transparent_60%),linear-gradient(to_bottom,rgba(23,11,43,0.88),rgba(20,7,36,0.96))]"
-      />
+      <ArenaBackground theme={boardTheme} />
 
       {/* Top Mirrored Corner Pods */}
       <div className="relative z-20 mx-auto grid w-full max-w-[540px] grid-cols-2 items-center px-2 pt-1">
@@ -697,10 +696,11 @@ export function LudoBoard({
         <div
           style={{
             width: "min(96vw, 540px, 55dvh)",
-            boxShadow:
-              "0 18px 44px rgba(0,0,0,0.72), 0 0 28px rgba(148, 46, 255, 0.25), inset 0 1.5px 2px rgba(255,255,255,0.22)"
+            backgroundColor: boardTheme.boardFrameBg,
+            borderColor: boardTheme.boardFrameBorder,
+            boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 border-[#BD83FF]/50 bg-[#1B0936]/95 p-1 ${
+          className={`relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 backdrop-blur-md transition-[background-color,border-color] duration-300 ${
             boardShake ? "gm-board-shake" : ""
           }`}
         >
@@ -713,7 +713,10 @@ export function LudoBoard({
           {state.armCount === 4 ? (
             <div className="relative h-full w-full overflow-hidden rounded-[20px]">
               {/* 15x15 3D Beveled Track & Home Grid */}
-              <div className="grid h-full w-full grid-cols-15 grid-rows-15 gap-[1.5px] bg-[#120624]/90 p-[1px]">
+              <div
+                style={{ backgroundColor: boardTheme.boardGridBg }}
+                className="grid h-full w-full grid-cols-15 grid-rows-15 gap-[1.5px] p-[1px]"
+              >
                 {Array.from({ length: 225 }).map((_, idx) => {
                   const row = Math.floor(idx / 15);
                   const col = idx % 15;
@@ -777,11 +780,12 @@ export function LudoBoard({
                       style={{
                         background: startStyle
                           ? `linear-gradient(155deg, ${startStyle.border}55 0%, ${startStyle.fill} 48%, #14072488 125%)`
-                          : "linear-gradient(165deg, rgba(83, 40, 140, 0.85) 0%, rgba(40, 16, 74, 0.95) 100%)",
+                          : boardTheme.ludoTrackBg,
+                        borderColor: boardTheme.ludoTrackBorder,
                         boxShadow:
-                          "inset 0 1px 1px rgba(255,255,255,0.28), 0 1px 3px rgba(0,0,0,0.45)"
+                          "inset 0 1px 1px rgba(255,255,255,0.28), 0 1px 3px rgba(0,0,0,0.35)"
                       }}
-                      className={`relative flex items-center justify-center rounded-[4px] border border-white/15 ${
+                      className={`relative flex items-center justify-center rounded-[4px] border ${
                         isFlashing ? "gm-tile-flash" : ""
                       }`}
                     >
@@ -888,7 +892,7 @@ export function LudoBoard({
                     cx="50"
                     cy="50"
                     r="23"
-                    fill="#1D0B38"
+                    fill={boardTheme.ludoCenterBg}
                     stroke="#FFD43B"
                     strokeWidth="3"
                   />
@@ -1104,40 +1108,13 @@ export function LudoBoard({
           )
         )}
 
-        <div className="flex items-center gap-1.5 rounded-full border border-[#BD83FF]/30 bg-[#230E44]/85 px-2.5 py-1 shadow-lg backdrop-blur-md">
-          {["😎", "🦊", "🔥", "😂"].map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                triggerHaptic(10);
-                send({ type: "reaction", emoji });
-              }}
-              className="flex h-7 w-7 cursor-pointer touch-manipulation items-center justify-center rounded-full bg-white/10 text-sm transition hover:bg-white/20 active:scale-90"
-              aria-label={`React ${emoji}`}
-            >
-              {emoji}
-            </button>
-          ))}
-          {onOpenChat && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                triggerHaptic(10);
-                onOpenChat();
-              }}
-              className="relative ml-1 inline-flex cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#BD83FF]/45 bg-[#3D1A6E] px-2.5 py-1 text-[11px] font-extrabold text-white active:scale-95"
-            >
-              <MessageCircle className="h-3.5 w-3.5 text-[#BD83FF]" />
-              <span>Chat</span>
-              {unreadChat && (
-                <span className="h-2 w-2 rounded-full bg-[#FF304D]" />
-              )}
-            </button>
-          )}
-        </div>
+        <SoundEmoteDock
+          send={send}
+          unreadChat={unreadChat}
+          onOpenChat={onOpenChat}
+          boardThemeId={boardThemeId}
+          onChangeBoardTheme={onChangeBoardTheme}
+        />
       </div>
 
       <GameResultModal
