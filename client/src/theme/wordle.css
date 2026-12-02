@@ -20,6 +20,38 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.22);
 }
 
+.wordle-grid-matrix {
+  --w-max-h: 45dvh;
+  --tile-gap: clamp(3px, 0.9vw, 6px);
+  --tile-size: clamp(
+    26px,
+    min(
+      calc((min(92vw, 440px) - 24px - (var(--w-cols, 5) - 1) * var(--tile-gap)) / var(--w-cols, 5)),
+      calc((var(--w-max-h) - 18px - (var(--w-rows, 6) - 1) * var(--tile-gap)) / var(--w-rows, 6))
+    ),
+    54px
+  );
+  display: grid;
+  grid-template-columns: repeat(var(--w-cols, 5), var(--tile-size));
+  grid-template-rows: repeat(var(--w-rows, 6), var(--tile-size));
+  gap: var(--tile-gap);
+}
+
+.wordle-key-btn {
+  height: clamp(36px, 5.6dvh, 48px);
+  font-size: clamp(11px, 3vw, 14px);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .wordle-grid-matrix {
+    --w-max-h: 44dvh;
+  }
+  .wordle-key-btn {
+    height: clamp(28px, 8dvh, 38px);
+    font-size: 11px;
+  }
+}
+
 @keyframes wordleMascotBob {
   0%, 100% {
     transform: translateY(0px) rotate(-1deg);

@@ -3,7 +3,7 @@ import type { TileMark } from "@shared/games/wordle/types";
 interface WordTile3DProps {
   letter: string;
   mark?: TileMark;
-  sizeClass: string;
+  sizeClass?: string;
   highContrast: boolean;
   isActiveDraft?: boolean;
 }
@@ -11,7 +11,7 @@ interface WordTile3DProps {
 export function WordTile3D({
   letter,
   mark,
-  sizeClass,
+  sizeClass = "h-full w-full",
   highContrast,
   isActiveDraft = false
 }: WordTile3DProps) {
@@ -35,7 +35,11 @@ export function WordTile3D({
 
   return (
     <div
-      className={`wordle-tile-3d relative flex items-center justify-center rounded-xl border-2 font-display font-black uppercase transition-transform duration-150 select-none ${sizeClass} ${colorClass}`}
+      style={{
+        fontSize: "calc(var(--tile-size, 38px) * 0.48)",
+        borderRadius: "clamp(6px, 1.4vw, 12px)"
+      }}
+      className={`wordle-tile-3d relative flex aspect-square items-center justify-center border-2 font-display font-black leading-none uppercase transition-transform duration-150 select-none ${sizeClass} ${colorClass}`}
     >
       <span>{letter}</span>
       {highContrast && mark && (

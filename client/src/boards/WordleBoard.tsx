@@ -247,8 +247,8 @@ export function WordleBoard({
             </div>
           )
         ) : (
-          <div className="flex items-center justify-center gap-2">
-            <div className="hidden min-[380px]:block">
+          <div className="flex w-full items-center justify-center gap-3">
+            <div className="hidden md:block">
               <WordleMascot
                 mood={mood}
                 tileLetter={draft[0] ?? myGuesses[myGuesses.length - 1]?.word[0] ?? "W"}
