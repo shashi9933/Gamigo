@@ -1096,6 +1096,13 @@ export const pokerModule: GameModule<
     return { type: "raise", amount: minRaiseTo };
   },
 
+  getBotDelayMs(state): number {
+    if (state.street === "flop" || state.street === "turn" || state.street === "river") {
+      return 2100;
+    }
+    return 1800;
+  },
+
   isMatchOver(state): boolean {
     return state.phase === "match_over";
   },

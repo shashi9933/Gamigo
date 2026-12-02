@@ -183,6 +183,7 @@ export function LudoBoard({
   const {
     lifecycle: diceLifecycle,
     displayFace: diceDisplayFace,
+    spinCount: diceSpinCount,
     isRolling: diceIsRolling,
     triggerRoll
   } = useDiceLifecycle({
@@ -235,7 +236,7 @@ export function LudoBoard({
     [sendGameAction]
   );
 
-  // Auto-move single legal token after a 150ms beat once dice settles
+  // Smooth cell-by-cell hop (195ms) + auto-move after dice settle (420ms)
   useEffect(() => {
     if (
       !isMyTurn ||
@@ -251,7 +252,7 @@ export function LudoBoard({
     const id = window.setTimeout(() => {
       autoMovedRollSeqRef.current = state.rollSeq;
       handleMoveToken(onlyTok);
-    }, 150);
+    }, 420);
     return () => window.clearTimeout(id);
   }, [
     isMyTurn,
@@ -314,7 +315,7 @@ export function LudoBoard({
         : `${moverName} +${path.length}`
     );
 
-    const STEP_MS = 135;
+    const STEP_MS = 195;
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
@@ -452,6 +453,19 @@ export function LudoBoard({
     armToSlot.set(vArm, lp.slotIndex);
     armToPlayer.set(vArm, pid);
   }
+  const usedSlots = new Set(armToSlot.values());
+  const unusedClassicSlots = [0, 1, 2, 3].filter((s) => !usedSlots.has(s));
+  const emptyArms =
+    state.armCount === 4 ? [0, 1, 2, 3].filter((a) => !armToSlot.has(a)) : [];
+  const getQuadSlot = (vArm: number): number | undefined => {
+    const assigned = armToSlot.get(vArm);
+    if (assigned !== undefined) return assigned;
+    if (state.armCount !== 4) return undefined;
+    const emptyIdx = emptyArms.indexOf(vArm);
+    return emptyIdx >= 0
+      ? unusedClassicSlots[emptyIdx] ?? (toLogicalArm(vArm) % 4)
+      : toLogicalArm(vArm) % 4;
+  };
 
   const getTokenPositionPct = (
     armIndex: number,
@@ -659,6 +673,7 @@ export function LudoBoard({
               size="md"
               playerColor={activeGotiColor}
               lifecycle={diceLifecycle}
+              spinCount={diceSpinCount}
               glow={isInteractivePod || diceLifecycle === "rolled-six"}
             />
           ) : (
@@ -755,7 +770,7 @@ export function LudoBoard({
                     }
                   });
                   if (homeArm !== null) {
-                    const slot = armToSlot.get(homeArm);
+                    const slot = getQuadSlot(homeArm);
                     const style = slot !== undefined ? getGotiStyle(slot) : null;
                     const logicalHomeArm = toLogicalArm(homeArm);
                     const isFlashing = flashingCells.has(`h:${logicalHomeArm}:${homeCellIdx}`);
@@ -783,7 +798,7 @@ export function LudoBoard({
                     outerIdx !== -1 ? toLogicalOuter(outerIdx) : -1;
                   const isStartArm = outerIdx % 13 === 0 ? Math.floor(outerIdx / 13) : null;
                   const startSlot =
-                    isStartArm !== null ? armToSlot.get(isStartArm) : undefined;
+                    isStartArm !== null ? getQuadSlot(isStartArm) : undefined;
                   const startStyle =
                     startSlot !== undefined ? getGotiStyle(startSlot) : null;
                   const isSafe =
@@ -826,7 +841,7 @@ export function LudoBoard({
 
               {/* 4 Sculpted 3D Glassy Beveled Yard Dishes */}
               {yardQuadrants.map(({ arm, left, top, qx, qy }) => {
-                const slot = armToSlot.get(arm);
+                const slot = getQuadSlot(arm);
                 const style = slot !== undefined ? getGotiStyle(slot) : null;
                 const fill = style?.fill ?? "#4A237E";
                 const border = style?.border ?? "#BD83FF";
@@ -895,7 +910,7 @@ export function LudoBoard({
               >
                 <svg viewBox="0 0 100 100" className="h-full w-full">
                   {homeTriangles.map((tri) => {
-                    const slot = armToSlot.get(tri.arm);
+                    const slot = getQuadSlot(tri.arm);
                     const style = slot !== undefined ? getGotiStyle(slot) : null;
                     return (
                       <polygon
@@ -1039,8 +1054,8 @@ export function LudoBoard({
                   transform: `translate3d(${t.x + dx}%, ${t.y + dy}%, 0)`,
                   zIndex: t.activeAnim ? 36 : t.legal ? 30 : t.returning ? 25 : 15,
                   transition: `transform ${
-                    t.returning ? "320ms" : "135ms"
-                  } cubic-bezier(0.25, 0.8, 0.25, 1)`,
+                    t.returning ? "420ms" : "195ms"
+                  } cubic-bezier(0.22, 1, 0.36, 1)`,
                   willChange: "transform"
                 }}
                 className="pointer-events-none absolute inset-0"

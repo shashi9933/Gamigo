@@ -50,3 +50,43 @@
 .animate-uno-ring-ccw {
   animation: unoSpinSlow 16s linear infinite reverse;
 }
+
+@keyframes gmUnoCardThrowSlow {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(var(--card-from-x, 0px), var(--card-from-y, 85px), 0)
+      scale(1.16)
+      rotate(var(--card-from-rot, -10deg));
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.04) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-uno-card-throw {
+  animation: gmUnoCardThrowSlow 0.64s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes gmUnoCardDrawSlow {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--draw-to-x, 0px), var(--draw-to-y, 110px), 0)
+      scale(0.82)
+      rotate(12deg);
+  }
+}
+
+.animate-uno-card-draw {
+  animation: gmUnoCardDrawSlow 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}

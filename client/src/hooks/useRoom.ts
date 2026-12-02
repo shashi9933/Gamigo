@@ -5,22 +5,35 @@ import type {
   ClientMessage,
   ReactionEvent,
   RoomSnapshot,
-  ServerMessage
+  ServerMessage,
+  VoiceSignalPayload
 } from "@shared/protocol";
+import { localFriendService } from "../services/friendService";
 import type { GuestProfile } from "../utils/profile";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { playSoundEmote } from "../utils/soundEmotes";
+
+export interface VoiceSignalEvent {
+  fromId: string;
+  fromName: string;
+  signal: VoiceSignalPayload;
+}
 
 export interface UseRoomResult {
   snapshot: RoomSnapshot | null;
   connected: boolean;
   error: string | null;
+  toast: string | null;
   kickedReason: string | null;
   chatMessages: ChatMessage[];
   reactions: ReactionEvent[];
+  voicePeerIds: string[];
+  voiceMutedIds: string[];
   send: (msg: ClientMessage) => void;
   sendGameAction: (action: Record<string, unknown>) => void;
+  subscribeVoiceSignal: (listener: (evt: VoiceSignalEvent) => void) => () => void;
   clearError: () => void;
+  clearToast: () => void;
 }
 
 interface CachedRoomPayload {
@@ -129,10 +142,14 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
   );
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [kickedReason, setKickedReason] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(
     () => initialCache?.chatMessages ?? []
   );
+  const [voicePeerIds, setVoicePeerIds] = useState<string[]>([]);
+  const [voiceMutedIds, setVoiceMutedIds] = useState<string[]>([]);
+  const voiceListenersRef = useRef<Set<(evt: VoiceSignalEvent) => void>>(new Set());
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
 
   const socketRef = useRef<PartySocket | null>(null);
@@ -163,7 +180,12 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
   const send = useCallback((msg: ClientMessage) => {
     const ws = socketRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      if (msg.type !== "request_sync" && msg.type !== "join") {
+      if (
+        msg.type !== "request_sync" &&
+        msg.type !== "join" &&
+        msg.type !== "voice_signal" &&
+        msg.type !== "voice_state"
+      ) {
         pendingQueueRef.current = [...pendingQueueRef.current.slice(-14), msg];
         ws?.reconnect();
       }
@@ -172,7 +194,12 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
     try {
       ws.send(JSON.stringify(msg));
     } catch {
-      if (msg.type !== "request_sync" && msg.type !== "join") {
+      if (
+        msg.type !== "request_sync" &&
+        msg.type !== "join" &&
+        msg.type !== "voice_signal" &&
+        msg.type !== "voice_state"
+      ) {
         pendingQueueRef.current = [...pendingQueueRef.current.slice(-14), msg];
       }
       ws.reconnect();
@@ -277,6 +304,31 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
         setTimeout(() => {
           setReactions((prev) => prev.filter((r) => r.id !== msg.reaction.id));
         }, 2500);
+      } else if (msg.type === "voice_peers") {
+        setVoicePeerIds(msg.peerIds);
+        setVoiceMutedIds(msg.mutedIds);
+      } else if (msg.type === "voice_signal") {
+        for (const listener of voiceListenersRef.current) {
+          listener({ fromId: msg.fromId, fromName: msg.fromName, signal: msg.signal });
+        }
+      } else if (msg.type === "friend_invite") {
+        void localFriendService.receiveRoomFriendRequest({
+          id: msg.fromPlayer.id,
+          username: msg.fromPlayer.name,
+          avatar: msg.fromPlayer.avatar
+        });
+        setToast(`${msg.fromPlayer.name} sent you a friend request!`);
+        playSound("turn");
+        triggerHaptic(18);
+      } else if (msg.type === "friend_accept") {
+        void localFriendService.upsertRoomFriend({
+          id: msg.fromPlayer.id,
+          username: msg.fromPlayer.name,
+          avatar: msg.fromPlayer.avatar
+        });
+        setToast(`${msg.fromPlayer.name} accepted your friend request!`);
+        playSound("win");
+        triggerHaptic(20);
       } else if (msg.type === "error") {
         setError(msg.message);
         playSound("error");
@@ -364,15 +416,33 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
     return () => clearTimeout(t);
   }, [error]);
 
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const subscribeVoiceSignal = useCallback((listener: (evt: VoiceSignalEvent) => void) => {
+    voiceListenersRef.current.add(listener);
+    return () => {
+      voiceListenersRef.current.delete(listener);
+    };
+  }, []);
+
   return {
     snapshot,
     connected,
     error,
+    toast,
     kickedReason,
     chatMessages,
     reactions,
+    voicePeerIds,
+    voiceMutedIds,
     send,
     sendGameAction,
-    clearError: () => setError(null)
+    subscribeVoiceSignal,
+    clearError: () => setError(null),
+    clearToast: () => setToast(null)
   };
 }

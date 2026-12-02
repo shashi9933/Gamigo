@@ -1,16 +1,19 @@
 import { useState } from "react";
 import {
   Bot,
+  Check,
   Crown,
   Eye,
   Play,
   SlidersHorizontal,
   Trophy,
+  UserCheck,
   UserMinus,
   UserPlus,
   Users,
   X
 } from "lucide-react";
+import { useFriends } from "../hooks/useFriends";
 import type { GameId, TurnTimerOption } from "@shared/engine";
 import type { ClientMessage, RoomSnapshot } from "@shared/protocol";
 import type { WordleConfig } from "@shared/games/wordle/types";
@@ -40,6 +43,10 @@ const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
 
 export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [showCustomizer, setShowCustomizer] = useState(false);
+  const { friends, requests, outgoingIds, sendRequest, cancelRequest, acceptRequest } =
+    useFriends();
+  const friendIds = new Set(friends.map((f) => f.id));
+  const incomingByUserId = new Map(requests.map((r) => [r.fromUserId, r]));
 
   const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
   const isHost = Boolean(me?.isHost);
@@ -192,30 +199,88 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   </div>
                 </div>
 
-                {isHost && p.id !== snapshot.viewerId && (
-                  <div className="flex items-center gap-1">
-                    {!p.isBot && (
+                <div className="flex items-center gap-1">
+                  {!p.isBot && p.id !== snapshot.viewerId && (() => {
+                    const isFriend = friendIds.has(p.id);
+                    const incoming = incomingByUserId.get(p.id);
+                    const isOutgoing = outgoingIds.includes(p.id);
+                    if (isFriend) {
+                      return (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2 py-1 text-[11px] font-bold text-emerald-300"
+                          title="Friends"
+                        >
+                          <UserCheck className="h-3 w-3" />
+                          <span className="hidden sm:inline">Friends</span>
+                        </span>
+                      );
+                    }
+                    if (incoming) {
+                      return (
+                        <button
+                          onClick={async () => {
+                            await acceptRequest(incoming.id);
+                            send({ type: "friend_accept", targetId: p.id });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 text-[11px] font-bold text-slate-950 active:scale-95"
+                          title="Accept friend request"
+                        >
+                          <Check className="h-3 w-3" />
+                          Accept
+                        </button>
+                      );
+                    }
+                    if (isOutgoing) {
+                      return (
+                        <button
+                          onClick={() => void cancelRequest(p.id)}
+                          className="rounded-lg bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30"
+                          title="Tap to cancel friend request"
+                        >
+                          Pending
+                        </button>
+                      );
+                    }
+                    return (
                       <button
-                        onClick={() => send({ type: "transfer_host", targetId: p.id })}
-                        className="rounded-lg p-1.5 text-xs text-amber-300 hover:bg-white/10"
-                        title="Make Host"
+                        onClick={async () => {
+                          await sendRequest(p.id);
+                          send({ type: "friend_invite", targetId: p.id });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold text-white hover:bg-white/20 active:scale-95"
+                        title={`Add ${p.name} as friend`}
                       >
-                        <Crown className="h-3.5 w-3.5" />
+                        <UserPlus className="h-3 w-3" />
+                        Add
                       </button>
-                    )}
-                    <button
-                      onClick={() =>
-                        p.isBot
-                          ? send({ type: "remove_bot", botId: p.id })
-                          : send({ type: "kick_player", targetId: p.id })
-                      }
-                      className="rounded-lg p-1.5 text-xs text-rose-400 hover:bg-white/10"
-                      title={p.isBot ? "Remove Bot" : "Kick Player"}
-                    >
-                      <UserMinus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
+                    );
+                  })()}
+
+                  {isHost && p.id !== snapshot.viewerId && (
+                    <>
+                      {!p.isBot && (
+                        <button
+                          onClick={() => send({ type: "transfer_host", targetId: p.id })}
+                          className="rounded-lg p-1.5 text-xs text-amber-300 hover:bg-white/10"
+                          title="Make Host"
+                        >
+                          <Crown className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() =>
+                          p.isBot
+                            ? send({ type: "remove_bot", botId: p.id })
+                            : send({ type: "kick_player", targetId: p.id })
+                        }
+                        className="rounded-lg p-1.5 text-xs text-rose-400 hover:bg-white/10"
+                        title={p.isBot ? "Remove Bot" : "Kick Player"}
+                      >
+                        <UserMinus className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </div>

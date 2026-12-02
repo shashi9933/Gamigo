@@ -27,6 +27,8 @@ interface Env {
 
 interface ConnectionAttachment {
   playerId: string;
+  voiceJoined?: boolean;
+  voiceMuted?: boolean;
 }
 
 interface PersistedRoomState {
@@ -166,6 +168,40 @@ export class ArcadeRoom extends Server<Env> {
     }
   }
 
+  private getVoicePeersMessage(excludeConnId?: string): ServerMessage {
+    const peerIds = new Set<string>();
+    const mutedIds = new Set<string>();
+    for (const c of this.getConnections<ConnectionAttachment>()) {
+      if (excludeConnId && c.id === excludeConnId) continue;
+      const pid = c.state?.playerId;
+      if (pid && c.state?.voiceJoined) {
+        peerIds.add(pid);
+        if (c.state.voiceMuted) mutedIds.add(pid);
+      }
+    }
+    return {
+      type: "voice_peers",
+      peerIds: [...peerIds],
+      mutedIds: [...mutedIds]
+    };
+  }
+
+  private broadcastVoicePeers(excludeConnId?: string): void {
+    const msg = this.getVoicePeersMessage(excludeConnId);
+    this.broadcast(JSON.stringify(msg));
+  }
+
+  private sendToPlayer(playerId: string, msg: ServerMessage): boolean {
+    let delivered = false;
+    for (const c of this.getConnections<ConnectionAttachment>()) {
+      if (c.state?.playerId === playerId) {
+        this.sendTo(c, msg);
+        delivered = true;
+      }
+    }
+    return delivered;
+  }
+
   private pushSystemChat(text: string): void {
     const room = this.getRoom();
     const msg: ChatMessage = {
@@ -265,7 +301,7 @@ export class ArcadeRoom extends Server<Env> {
 
     let nextAlarm: number | null = null;
     if (hasBotTurn) {
-      const botDelayMs = mod.getBotDelayMs?.(room.gameMasterState) ?? 650;
+      const botDelayMs = mod.getBotDelayMs?.(room.gameMasterState) ?? 1500;
       nextAlarm = now + botDelayMs;
     } else if (room.turnDeadline !== null) {
       nextAlarm = room.turnDeadline;
@@ -288,12 +324,18 @@ export class ArcadeRoom extends Server<Env> {
       type: "state_sync",
       snapshot: this.buildSnapshotFor(`anon_${connection.id}`)
     });
+    this.sendTo(connection, this.getVoicePeersMessage());
   }
 
   override async onClose(connection: Connection<ConnectionAttachment>): Promise<void> {
     const room = this.getRoom();
     const pid = connection.state?.playerId;
+    const wasInVoice = Boolean(connection.state?.voiceJoined);
     if (!pid) return;
+
+    if (wasInVoice) {
+      this.broadcastVoicePeers(connection.id);
+    }
 
     if (this.hasOpenSocketFor(pid, connection.id)) return;
 
@@ -400,7 +442,11 @@ export class ArcadeRoom extends Server<Env> {
     }
 
     if (cmd.type === "join") {
-      connection.setState({ playerId: cmd.playerId });
+      connection.setState({
+        playerId: cmd.playerId,
+        voiceJoined: Boolean(connection.state?.voiceJoined),
+        voiceMuted: Boolean(connection.state?.voiceMuted)
+      });
       delete room.backgroundedAt[cmd.playerId];
       const existing = room.players.find((p) => p.id === cmd.playerId);
       if (existing) {
@@ -501,17 +547,79 @@ export class ArcadeRoom extends Server<Env> {
     }
 
     if (cmd.type === "chat") {
+      const cleanText = cmd.text.trim();
+      const hasAudio = Boolean(cmd.audioData && cmd.audioData.startsWith("data:audio/"));
+      if (!cleanText && !hasAudio) {
+        this.sendTo(connection, { type: "error", message: "Message cannot be empty." });
+        return;
+      }
       const msg: ChatMessage = {
         id: cryptoRandomId(8),
         playerId: sender.id,
         playerName: sender.name,
         avatar: sender.avatar,
-        text: cmd.text.trim(),
-        timestamp: Date.now()
+        text: cleanText || "Voice message",
+        timestamp: Date.now(),
+        ...(hasAudio
+          ? {
+              audioData: cmd.audioData,
+              audioDurationSec: cmd.audioDurationSec
+            }
+          : {})
       };
       room.chat = [...room.chat.slice(-39), msg];
       this.persistState();
       this.broadcast(JSON.stringify({ type: "chat_message", message: msg } satisfies ServerMessage));
+      return;
+    }
+
+    if (cmd.type === "voice_state") {
+      connection.setState({
+        playerId: senderId,
+        voiceJoined: cmd.joined,
+        voiceMuted: cmd.joined ? Boolean(cmd.muted) : false
+      });
+      this.broadcastVoicePeers();
+      return;
+    }
+
+    if (cmd.type === "voice_signal") {
+      if (cmd.targetId === senderId) return;
+      this.sendToPlayer(cmd.targetId, {
+        type: "voice_signal",
+        fromId: sender.id,
+        fromName: sender.name,
+        signal: cmd.signal
+      });
+      return;
+    }
+
+    if (cmd.type === "friend_invite") {
+      if (cmd.targetId === senderId) return;
+      const delivered = this.sendToPlayer(cmd.targetId, {
+        type: "friend_invite",
+        fromPlayer: {
+          id: sender.id,
+          name: sender.name,
+          avatar: sender.avatar
+        }
+      });
+      if (!delivered) {
+        this.sendTo(connection, { type: "error", message: "Player is offline right now." });
+      }
+      return;
+    }
+
+    if (cmd.type === "friend_accept") {
+      if (cmd.targetId === senderId) return;
+      this.sendToPlayer(cmd.targetId, {
+        type: "friend_accept",
+        fromPlayer: {
+          id: sender.id,
+          name: sender.name,
+          avatar: sender.avatar
+        }
+      });
       return;
     }
 

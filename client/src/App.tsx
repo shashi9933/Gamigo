@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Mic, MicOff, PhoneOff, UserCheck } from "lucide-react";
 import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
@@ -9,6 +9,7 @@ import {
   loadActiveRoomCode,
   useRoom
 } from "./hooks/useRoom";
+import { useVoiceChat } from "./hooks/useVoiceChat";
 import { useDashboard } from "./hooks/useDashboard";
 import { Home } from "./views/Home";
 import { Lobby } from "./views/Lobby";
@@ -51,13 +52,26 @@ export function App() {
     snapshot,
     connected,
     error,
+    toast,
     kickedReason,
     chatMessages,
     reactions,
+    voicePeerIds,
+    voiceMutedIds,
     send,
     sendGameAction,
-    clearError
+    subscribeVoiceSignal,
+    clearError,
+    clearToast
   } = useRoom(roomCode, profile);
+
+  const voice = useVoiceChat({
+    viewerId: snapshot?.viewerId ?? profile.playerId,
+    voicePeerIds,
+    connected,
+    send,
+    subscribeVoiceSignal
+  });
 
   const updateProfile = (next: GuestProfile) => {
     setProfile(next);
@@ -220,6 +234,45 @@ export function App() {
         </div>
       )}
 
+      {toast && !error && (
+        <div
+          onClick={clearToast}
+          className="fixed left-1/2 top-16 z-50 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-xl"
+        >
+          <UserCheck className="h-4 w-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {voice.inVoice && !showChat && (
+        <div className="fixed bottom-20 right-3 z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-slate-950/90 px-2.5 py-1.5 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur-md">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+          <button
+            type="button"
+            onClick={() => setShowChat(true)}
+            className="pr-1 hover:underline"
+          >
+            Voice ({Math.max(1, voicePeerIds.length)})
+          </button>
+          <button
+            type="button"
+            onClick={voice.toggleMute}
+            className={`rounded-full p-1 ${voice.muted ? "bg-amber-500/25 text-amber-300" : "bg-white/10"}`}
+            title={voice.muted ? "Unmute mic" : "Mute mic"}
+          >
+            {voice.muted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={voice.leaveVoice}
+            className="rounded-full bg-rose-500/25 p-1 text-rose-300"
+            title="Leave voice call"
+          >
+            <PhoneOff className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {snapshot.phase === "paused" && (
         <div className="fixed inset-x-0 top-14 z-40 bg-[#FFD43B] py-1 text-center text-xs font-black text-[#170B2B]">
           GAME PAUSED BY HOST
@@ -327,6 +380,11 @@ export function App() {
       {showChat && (
         <ChatDrawer
           messages={chatMessages}
+          players={snapshot.players}
+          viewerId={snapshot.viewerId}
+          voicePeerIds={voicePeerIds}
+          voiceMutedIds={voiceMutedIds}
+          voice={voice}
           onClose={() => setShowChat(false)}
           send={send}
         />

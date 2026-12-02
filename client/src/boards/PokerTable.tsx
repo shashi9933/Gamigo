@@ -87,17 +87,17 @@ export function PokerTable({
         ♠
       </div>
 
-      {/* Opponent Seats */}
-      <PokerPlayerSeats
-        state={state}
-        players={players}
-        viewerId={viewerId}
-        viewerAvatarUrl={viewerAvatarUrl}
-      />
-
-      {/* Center 3D Oval Poker Table + Run It Twice Vote */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-2">
-        <Poker3DTable state={state} highlightSet={highlightSet} boardTheme={boardTheme} />
+      {/* Center Horizontal Oval Poker Table + Equal-Spaced Player Seats */}
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-1.5">
+        <div className="relative mx-auto h-[265px] w-full max-w-[540px] sm:h-[315px]">
+          <Poker3DTable state={state} highlightSet={highlightSet} boardTheme={boardTheme} />
+          <PokerPlayerSeats
+            state={state}
+            players={players}
+            viewerId={viewerId}
+            viewerAvatarUrl={viewerAvatarUrl}
+          />
+        </div>
 
         {state.phase === "run_it_twice_vote" && viewerId in state.runItTwiceVotes && (
           <div className="gm-glass-card mx-3 rounded-2xl p-3 text-center">

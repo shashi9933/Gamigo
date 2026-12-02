@@ -23,6 +23,15 @@ const PIPS: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8]
 };
 
+const FACE_ORIENTATIONS: Record<number, { x: number; y: number }> = {
+  1: { x: 0, y: 0 },
+  2: { x: -90, y: 0 },
+  3: { x: 0, y: -90 },
+  4: { x: 0, y: 90 },
+  5: { x: 90, y: 0 },
+  6: { x: 0, y: 180 }
+};
+
 export function useDiceLifecycle({
   value,
   rollSeq = 0,
@@ -39,22 +48,18 @@ export function useDiceLifecycle({
   const [lifecycle, setLifecycle] = useState<DiceLifecyclePhase>(
     canRoll ? "waiting" : "landed"
   );
-  const [displayFace, setDisplayFace] = useState<number>(value ?? 6);
+  const [displayFace, setDisplayFace] = useState<number>(value ?? 1);
+  const [spinCount, setSpinCount] = useState<number>(0);
   const [optimisticPending, setOptimisticPending] = useState(false);
 
   const prevSeqRef = useRef<number>(rollSeq);
   const rollStartRef = useRef<number>(0);
-  const flickerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const latestValueRef = useRef<number | null>(value);
   latestValueRef.current = value;
 
   const stopTimers = useCallback(() => {
-    if (flickerRef.current !== null) {
-      window.clearInterval(flickerRef.current);
-      flickerRef.current = null;
-    }
     if (settleTimerRef.current !== null) {
       window.clearTimeout(settleTimerRef.current);
       settleTimerRef.current = null;
@@ -63,13 +68,6 @@ export function useDiceLifecycle({
       window.clearTimeout(fallbackTimerRef.current);
       fallbackTimerRef.current = null;
     }
-  }, []);
-
-  const startFlicker = useCallback(() => {
-    if (flickerRef.current !== null) window.clearInterval(flickerRef.current);
-    flickerRef.current = window.setInterval(() => {
-      setDisplayFace((prev) => ((prev - 1 + 1 + Math.floor(Math.random() * 5)) % 6) + 1);
-    }, 115);
   }, []);
 
   const settleWithValue = useCallback(
@@ -82,49 +80,52 @@ export function useDiceLifecycle({
     [stopTimers]
   );
 
-  // Optimistic trigger bound to pointerdown
+  // Smooth optimistic trigger on tap/click: immediately begins weighted 3D spin
   const triggerRoll = useCallback(() => {
     if (!canRoll || isBusy || optimisticPending) return;
     stopTimers();
     setOptimisticPending(true);
     rollStartRef.current = performance.now();
     setLifecycle("rolling");
-    startFlicker();
+    setSpinCount((s) => s + 1);
 
-    // Roll back cleanly with reset if server rejects or disconnects
     fallbackTimerRef.current = window.setTimeout(() => {
       stopTimers();
       setOptimisticPending(false);
-      setDisplayFace(latestValueRef.current ?? 6);
+      setDisplayFace(latestValueRef.current ?? 1);
       setLifecycle("waiting");
-    }, 2800);
+    }, 3200);
 
     onRoll();
-  }, [canRoll, isBusy, optimisticPending, onRoll, startFlicker, stopTimers]);
+  }, [canRoll, isBusy, optimisticPending, onRoll, stopTimers]);
 
-  // Server confirmed rollSeq change: enforce 750ms min roll so faces are clearly readable
+  // Server confirmed rollSeq change: allow full ~940ms smooth 3D cube spin onto true face
   useEffect(() => {
     if (rollSeq === prevSeqRef.current) return;
     prevSeqRef.current = rollSeq;
 
-    const finalNum = value ?? 6;
-    const elapsed = optimisticPending ? performance.now() - rollStartRef.current : 0;
-    const remaining = Math.max(0, 750 - elapsed);
+    const finalNum = value ?? 1;
+    setDisplayFace(finalNum);
 
     if (!optimisticPending) {
+      rollStartRef.current = performance.now();
       setLifecycle("rolling");
-      startFlicker();
+      setSpinCount((s) => s + 1);
     }
+
+    const elapsed = performance.now() - rollStartRef.current;
+    const remaining = Math.max(0, 940 - elapsed);
 
     if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
     settleTimerRef.current = window.setTimeout(() => {
       settleWithValue(finalNum);
     }, remaining);
-  }, [rollSeq, value, optimisticPending, settleWithValue, startFlicker]);
+  }, [rollSeq, value, optimisticPending, settleWithValue]);
 
-  // Turn handoff into waiting prompt
+  // Turn handoff into clean waiting state (never leave previous 6 stuck on waiting die)
   useEffect(() => {
     if (canRoll && value === null && !isBusy && !optimisticPending) {
+      setDisplayFace(1);
       setLifecycle("waiting");
     }
   }, [canRoll, value, isBusy, optimisticPending]);
@@ -134,6 +135,7 @@ export function useDiceLifecycle({
   return {
     lifecycle,
     displayFace,
+    spinCount,
     isRolling: lifecycle === "rolling" || optimisticPending,
     triggerRoll
   };
@@ -145,71 +147,37 @@ interface MiniDie3DProps {
   playerColor?: string;
   size?: "sm" | "md" | "lg";
   lifecycle?: DiceLifecyclePhase;
+  spinCount?: number;
   tumbling?: boolean;
   glow?: boolean;
 }
 
-/**
- * GPU-composited 3D beveled die cube with top bevel specular sheen, bottom lip depth,
- * and lifecycle animations (waiting, rolling, landed, rolled-six).
- */
-export function MiniDie3D({
-  value,
-  tintHex,
-  playerColor = "#FFD43B",
-  size = "sm",
-  lifecycle,
-  tumbling = false,
-  glow = false
-}: MiniDie3DProps) {
-  const face = value ?? 5;
-  const activePips = PIPS[face] ?? PIPS[6]!;
-  const isIvory = !tintHex;
-
-  const boxSize =
-    size === "lg"
-      ? "h-11 w-11 rounded-[13px] p-1.5"
-      : size === "md"
-        ? "h-10 w-10 rounded-[12px] p-1.5"
-        : "h-7 w-7 rounded-[8px] p-1";
-
-  const pipSize =
-    size === "lg" ? "h-2 w-2" : size === "md" ? "h-1.5 w-1.5" : "h-1 w-1";
-
-  const animClass =
-    lifecycle === "rolling" || tumbling
-      ? "gm-dice-rolling"
-      : lifecycle === "waiting"
-        ? "gm-dice-waiting"
-        : lifecycle === "rolled-six"
-          ? "gm-dice-rolled-six"
-          : lifecycle === "landed"
-            ? "gm-dice-landed"
-            : "";
-
+function DieFaceGrid({
+  face,
+  isIvory,
+  pipSize,
+  faceTransform
+}: {
+  face: number;
+  isIvory: boolean;
+  pipSize: string;
+  faceTransform: string;
+}) {
+  const activePips = PIPS[face] ?? PIPS[1]!;
   return (
     <div
-      style={
-        {
-          "--player-color": playerColor,
-          background: isIvory
-            ? "linear-gradient(145deg, #FFFFFF 0%, #EEF1F8 60%, #CFD6E6 100%)"
-            : `linear-gradient(145deg, ${tintHex} 0%, ${tintHex}DD 70%, #140724 120%)`,
-          boxShadow: glow
-            ? `0 5px 0 #BAC4DC, 0 0 18px ${playerColor}AA, 0 8px 16px rgba(0,0,0,0.45)`
-            : isIvory
-              ? "0 4px 0 #BAC4DC, 0 8px 14px rgba(0,0,0,0.45), inset 0 1.5px 2px rgba(255,255,255,0.95)"
-              : "0 3px 0 rgba(0,0,0,0.48), 0 5px 10px rgba(0,0,0,0.45), inset 0 1px 2px rgba(255,255,255,0.5)",
-          willChange: "transform"
-        } as React.CSSProperties
-      }
-      className={`relative grid grid-cols-3 grid-rows-3 place-items-center border border-white/65 ${boxSize} ${animClass}`}
+      style={{
+        transform: faceTransform,
+        backfaceVisibility: "hidden",
+        background: isIvory
+          ? "linear-gradient(145deg, #FFFFFF 0%, #EEF1F8 62%, #D4DBE9 100%)"
+          : "linear-gradient(145deg, rgba(255,255,255,0.22) 0%, rgba(0,0,0,0.18) 100%)",
+        boxShadow: isIvory
+          ? "inset 0 1.5px 2px rgba(255,255,255,0.95), inset 0 -1.5px 2px rgba(148,163,184,0.45)"
+          : "inset 0 1px 2px rgba(255,255,255,0.45)"
+      }}
+      className="absolute inset-0 grid grid-cols-3 grid-rows-3 place-items-center rounded-[inherit] border border-white/80 p-[15%]"
     >
-      {/* Top glossy inner bevel sheen */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-1 top-0.5 h-1.5 rounded-full bg-white/45"
-      />
       {Array.from({ length: 9 }).map((_, idx) => (
         <span
           key={idx}
@@ -228,6 +196,87 @@ export function MiniDie3D({
   );
 }
 
+/**
+ * True CSS 3D preserve-3d 6-face Cube Die with smooth multi-axis rolling physics
+ * and per-face orientation settle (never flickers or freezes on a stale 6).
+ */
+export function MiniDie3D({
+  value,
+  tintHex,
+  playerColor = "#FFD43B",
+  size = "sm",
+  lifecycle,
+  spinCount = 0,
+  tumbling = false,
+  glow = false
+}: MiniDie3DProps) {
+  const face = Math.min(6, Math.max(1, value ?? 1));
+  const isIvory = !tintHex;
+
+  const halfPx = size === "lg" ? 22 : size === "md" ? 20 : 14;
+  const boxSize =
+    size === "lg"
+      ? "h-11 w-11 rounded-[12px]"
+      : size === "md"
+        ? "h-10 w-10 rounded-[11px]"
+        : "h-7 w-7 rounded-[8px]";
+
+  const pipSize =
+    size === "lg" ? "h-2 w-2" : size === "md" ? "h-1.5 w-1.5" : "h-1 w-1";
+
+  const animClass =
+    lifecycle === "rolling" || tumbling
+      ? "gm-dice-rolling"
+      : lifecycle === "waiting"
+        ? "gm-dice-waiting"
+        : lifecycle === "rolled-six"
+          ? "gm-dice-rolled-six"
+          : lifecycle === "landed"
+            ? "gm-dice-landed"
+            : "";
+
+  const target = FACE_ORIENTATIONS[face] ?? FACE_ORIENTATIONS[1]!;
+  const rotX = target.x + spinCount * 720;
+  const rotY = target.y + spinCount * 720;
+
+  return (
+    <div
+      style={
+        {
+          perspective: "340px",
+          "--player-color": playerColor
+        } as React.CSSProperties
+      }
+      className={`relative inline-flex items-center justify-center ${boxSize} ${animClass}`}
+    >
+      <div
+        style={{
+          transformStyle: "preserve-3d",
+          transform: `rotateX(${rotX}deg) rotateY(${rotY}deg)`,
+          transition:
+            spinCount > 0
+              ? "transform 920ms cubic-bezier(0.18, 0.88, 0.28, 1.03)"
+              : "transform 280ms ease-out",
+          willChange: "transform",
+          boxShadow: glow
+            ? `0 0 18px ${playerColor}AA, 0 8px 16px rgba(0,0,0,0.45)`
+            : "0 6px 12px rgba(0,0,0,0.42)"
+        }}
+        className={`relative h-full w-full rounded-[inherit] ${
+          !isIvory ? "ring-1 ring-white/50" : ""
+        }`}
+      >
+        <DieFaceGrid face={1} isIvory={isIvory} pipSize={pipSize} faceTransform={`rotateY(0deg) translateZ(${halfPx}px)`} />
+        <DieFaceGrid face={6} isIvory={isIvory} pipSize={pipSize} faceTransform={`rotateY(180deg) translateZ(${halfPx}px)`} />
+        <DieFaceGrid face={3} isIvory={isIvory} pipSize={pipSize} faceTransform={`rotateY(90deg) translateZ(${halfPx}px)`} />
+        <DieFaceGrid face={4} isIvory={isIvory} pipSize={pipSize} faceTransform={`rotateY(-90deg) translateZ(${halfPx}px)`} />
+        <DieFaceGrid face={2} isIvory={isIvory} pipSize={pipSize} faceTransform={`rotateX(90deg) translateZ(${halfPx}px)`} />
+        <DieFaceGrid face={5} isIvory={isIvory} pipSize={pipSize} faceTransform={`rotateX(-90deg) translateZ(${halfPx}px)`} />
+      </div>
+    </div>
+  );
+}
+
 export function Dice3D({
   value,
   rollSeq = 0,
@@ -238,7 +287,7 @@ export function Dice3D({
   rollingLabel = "Roll Dice",
   onRoll
 }: Dice3DProps) {
-  const { lifecycle, displayFace, isRolling, triggerRoll } = useDiceLifecycle({
+  const { lifecycle, displayFace, spinCount, isRolling, triggerRoll } = useDiceLifecycle({
     value,
     rollSeq,
     canRoll,
@@ -263,7 +312,7 @@ export function Dice3D({
   const subText =
     statusSubtext ??
     (isRolling
-      ? "Syncing roll..."
+      ? "Rolling dice..."
       : isBusy
         ? "Moving goti..."
         : interactive
@@ -329,6 +378,7 @@ export function Dice3D({
           size="md"
           playerColor={playerColor}
           lifecycle={lifecycle}
+          spinCount={spinCount}
           glow={interactive || lifecycle === "rolled-six"}
         />
       </button>

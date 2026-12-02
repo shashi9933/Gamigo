@@ -26,3 +26,23 @@
     0 6px 10px rgba(0, 0, 0, 0.35),
     inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
+
+@keyframes gmPokerCardDealSlow {
+  0% {
+    opacity: 0;
+    transform: translate3d(-64px, -18px, 0) scale(0.76) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(3px, -2px, 0) scale(1.04) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-poker-card-deal {
+  animation: gmPokerCardDealSlow 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}

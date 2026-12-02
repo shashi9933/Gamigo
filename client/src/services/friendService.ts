@@ -48,6 +48,8 @@ export interface FriendService {
   acceptRequest(requestId: string): Promise<void>;
   rejectRequest(requestId: string): Promise<void>;
   removeFriend(userId: string): Promise<void>;
+  receiveRoomFriendRequest(player: { id: string; username: string; avatar: string }): Promise<void>;
+  upsertRoomFriend(player: { id: string; username: string; avatar: string }): Promise<void>;
 }
 
 const STORAGE_KEY = "gamigo_social_demo_v1";
@@ -144,9 +146,12 @@ function loadStore(): SocialStore {
   };
 }
 
+export const FRIENDS_UPDATED_EVENT = "gamigo:friends-updated";
+
 function saveStore(store: SocialStore): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    window.dispatchEvent(new CustomEvent(FRIENDS_UPDATED_EVENT));
   } catch {
     // Ignore storage failures
   }
@@ -232,6 +237,49 @@ export const localFriendService: FriendService & {
   async removeFriend(userId: string) {
     const store = loadStore();
     store.friends = store.friends.filter((f) => f.id !== userId);
+    saveStore(store);
+  },
+
+  async receiveRoomFriendRequest(player: { id: string; username: string; avatar: string }) {
+    const store = loadStore();
+    if (store.friends.some((f) => f.id === player.id)) return;
+    if (store.requests.some((r) => r.fromUserId === player.id)) return;
+    store.requests = [
+      {
+        id: `room_req_${player.id}`,
+        fromUserId: player.id,
+        username: player.username,
+        avatar: player.avatar,
+        createdAt: Date.now()
+      },
+      ...store.requests
+    ];
+    saveStore(store);
+  },
+
+  async upsertRoomFriend(player: { id: string; username: string; avatar: string }) {
+    const store = loadStore();
+    store.requests = store.requests.filter((r) => r.fromUserId !== player.id);
+    store.outgoingIds = store.outgoingIds.filter((id) => id !== player.id);
+    const existing = store.friends.find((f) => f.id === player.id);
+    if (existing) {
+      store.friends = store.friends.map((f) =>
+        f.id === player.id
+          ? { ...f, username: player.username, avatar: player.avatar, status: "online" }
+          : f
+      );
+    } else {
+      store.friends = [
+        {
+          id: player.id,
+          username: player.username,
+          avatar: player.avatar,
+          friendCode: `GAMIGO-${Math.floor(1000 + Math.random() * 8999)}`,
+          status: "online"
+        },
+        ...store.friends
+      ];
+    }
     saveStore(store);
   }
 };

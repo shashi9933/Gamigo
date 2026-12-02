@@ -93,16 +93,10 @@ export function UnoTable({
     return isPlayableClient(state, card);
   };
 
-  const handleCardTap = (card: UnoCard) => {
+  const playCardImmediate = (card: UnoCard) => {
     const jumpIn = canJumpInCard(card);
     const turnPlay = isMyTurn && canPlayCard(card);
     if (!turnPlay && !jumpIn) return;
-
-    if (selectedCardId !== card.id) {
-      setSelectedCardId(card.id);
-      triggerHaptic(8);
-      return;
-    }
 
     if (card.color === "wild") {
       setWildPickerCard({ card, isJumpIn: jumpIn });
@@ -117,6 +111,20 @@ export function UnoTable({
       type: jumpIn ? "jump_in" : "play_card",
       cardId: card.id
     });
+  };
+
+  const handleCardTap = (card: UnoCard) => {
+    const jumpIn = canJumpInCard(card);
+    const turnPlay = isMyTurn && canPlayCard(card);
+    if (!turnPlay && !jumpIn) return;
+
+    if (selectedCardId !== card.id) {
+      setSelectedCardId(card.id);
+      triggerHaptic(8);
+      return;
+    }
+
+    playCardImmediate(card);
   };
 
   const handleChooseWildColor = (color: UnoColor) => {
@@ -150,32 +158,34 @@ export function UnoTable({
     <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
-      {/* Top Opponents */}
-      <UnoPlayerSeats
-        state={state}
-        players={players}
-        viewerId={viewerId}
-        viewerAvatarUrl={viewerAvatarUrl}
-        onCatchUno={(targetId) => {
-          playSound("uno");
-          triggerHaptic(20);
-          sendGameAction({ type: "catch_uno", targetId });
-        }}
-      />
+      {/* Center Horizontal Oval Table + Equal-Spaced Players Stage */}
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-1.5">
+        <div className="relative mx-auto h-[256px] w-full max-w-[540px] sm:h-[305px]">
+          <Uno3DTable
+            state={state}
+            viewerId={viewerId}
+            isMyTurn={isMyTurn}
+            highContrast={highContrast}
+            boardTheme={boardTheme}
+            onDrawCard={() => {
+              playSound("card");
+              triggerHaptic(12);
+              sendGameAction({ type: "draw_card" });
+            }}
+          />
 
-      {/* Center 3D Glassy Table + Dynamic Effects */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-2">
-        <Uno3DTable
-          state={state}
-          isMyTurn={isMyTurn}
-          highContrast={highContrast}
-          boardTheme={boardTheme}
-          onDrawCard={() => {
-            playSound("card");
-            triggerHaptic(12);
-            sendGameAction({ type: "draw_card" });
-          }}
-        />
+          <UnoPlayerSeats
+            state={state}
+            players={players}
+            viewerId={viewerId}
+            viewerAvatarUrl={viewerAvatarUrl}
+            onCatchUno={(targetId) => {
+              playSound("uno");
+              triggerHaptic(20);
+              sendGameAction({ type: "catch_uno", targetId });
+            }}
+          />
+        </div>
 
         <UnoPenaltyEffect
           state={state}
@@ -226,6 +236,7 @@ export function UnoTable({
           canPlayCard={canPlayCard}
           canJumpInCard={canJumpInCard}
           onCardTap={handleCardTap}
+          onSlidePlay={playCardImmediate}
         />
 
         <UnoActionBar

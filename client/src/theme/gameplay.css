@@ -72,18 +72,33 @@
   }
 }
 
+@keyframes gmDiceHop3D {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  32% {
+    transform: translate3d(-2px, -14px, 0) scale(1.18);
+  }
+  72% {
+    transform: translate3d(1px, -5px, 0) scale(1.06);
+  }
+  88% {
+    transform: translate3d(0, 2px, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 @keyframes gmDiceTumble {
   0% {
     transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
   }
-  25% {
-    transform: translate3d(-3px, -8px, 0) rotate(90deg) scale(1.1);
+  30% {
+    transform: translate3d(-2px, -11px, 0) rotate(120deg) scale(1.14);
   }
-  50% {
-    transform: translate3d(2px, -11px, 0) rotate(180deg) scale(1.14);
-  }
-  75% {
-    transform: translate3d(-2px, -6px, 0) rotate(270deg) scale(1.08);
+  65% {
+    transform: translate3d(2px, -6px, 0) rotate(240deg) scale(1.08);
   }
   100% {
     transform: translate3d(0, 0, 0) rotate(360deg) scale(1);
@@ -171,29 +186,29 @@
 
 .animate-gm-dice-tumble,
 .gm-dice-rolling {
-  animation: gmDiceTumble 0.72s ease-in-out infinite;
+  animation: gmDiceHop3D 0.94s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
 }
 
 .gm-dice-landed {
-  animation: gmDiceLand 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: gmDiceLand 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
 }
 
 .gm-dice-rolled-six {
   animation:
-    gmDiceLand 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
-    gmSixGlow 0.7s ease-out;
+    gmDiceLand 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    gmSixGlow 0.85s ease-out;
   will-change: transform;
 }
 
 .gm-goti-playable {
-  animation: gmPlayableBounce 0.7s ease-in-out infinite;
+  animation: gmPlayableBounce 0.82s ease-in-out infinite;
   will-change: transform;
 }
 
 .gm-goti-hopping {
-  animation: gmGotiHop 0.135s ease-in-out;
+  animation: gmGotiHop 0.195s ease-in-out;
   will-change: transform;
 }
 

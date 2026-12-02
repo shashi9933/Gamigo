@@ -2,6 +2,7 @@ import type { Player } from "@shared/engine";
 import type { UnoPublicState } from "@shared/games/uno/types";
 import { GamePlayerAvatar } from "../shared/GamePlayerAvatar";
 import { resolvePlayerAvatarUrl } from "../shared/avatarMap";
+import { computeOvalSeats } from "../shared/ovalTableLayout";
 
 interface UnoPlayerSeatsProps {
   state: UnoPublicState;
@@ -18,10 +19,17 @@ function MiniCardFan({ count }: { count: number }) {
       {Array.from({ length: shown }).map((_, i) => (
         <span
           key={i}
-          style={{ transform: `rotate(${(i - (shown - 1) / 2) * 8}deg)` }}
-          className="-mx-1 inline-flex h-5 w-3.5 items-center justify-center rounded-[3px] border border-white/75 bg-[#24202B] text-[6px] font-black text-[#FFD43B] shadow"
+          style={{
+            transform: `rotate(${(i - (shown - 1) / 2) * 8}deg)`,
+            transition: "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)"
+          }}
+          className="-mx-1.5 inline-flex h-8 w-5.5 items-center justify-center rounded-[5px] border-[1.5px] border-white/85 bg-[#24202B] shadow-md sm:h-9 sm:w-6"
         >
-          U
+          <span className="flex h-4 w-3.5 -rotate-12 items-center justify-center rounded-full bg-[#FF304D]">
+            <span className="rotate-12 font-display text-[6px] font-black text-[#FFD43B]">
+              U
+            </span>
+          </span>
         </span>
       ))}
     </div>
@@ -36,11 +44,17 @@ export function UnoPlayerSeats({
   onCatchUno
 }: UnoPlayerSeatsProps) {
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
-  const opponents = state.playerOrder.filter((id) => id !== viewerId);
+  const seats = computeOvalSeats(state.playerOrder, viewerId, {
+    rx: 41,
+    ry: 37,
+    cx: 50,
+    cy: 57
+  });
 
   return (
-    <div className="relative z-20 flex flex-wrap items-start justify-center gap-3 px-2 pt-1">
-      {opponents.map((pid) => {
+    <div className="pointer-events-none absolute inset-0 z-20">
+      {seats.map((seat) => {
+        const pid = seat.playerId;
         const p = players.find((pl) => pl.id === pid);
         const count = state.handCounts[pid] ?? 0;
         const isTurn = state.phase === "playing" && currentTurnId === pid;
@@ -48,7 +62,15 @@ export function UnoPlayerSeats({
         const isWinner = state.roundWinnerId === pid;
 
         return (
-          <div key={pid} className="flex flex-col items-center">
+          <div
+            key={pid}
+            style={{
+              left: `${seat.xPct}%`,
+              top: `${seat.yPct}%`,
+              transform: "translate(-50%, -50%)"
+            }}
+            className="pointer-events-auto absolute flex flex-col items-center transition-all duration-300"
+          >
             <GamePlayerAvatar
               name={p?.name ?? pid}
               avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}

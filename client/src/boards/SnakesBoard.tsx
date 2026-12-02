@@ -344,11 +344,11 @@ export function SnakesBoard({
       }, 200);
     };
 
-    const STEP_MS = 165;
-    let cursor = 780; // Wait for the 750ms dice tumble to settle before stepping
+    const STEP_MS = 215;
+    let cursor = 1000; // Wait for the 940ms 3D cube dice tumble to settle before stepping
     sched(() => {
       setAnimBanner(`${moverName} rolled ${move.dice}`);
-    }, 760);
+    }, 950);
 
     // Phase 1: Walk dice steps square-by-square
     move.steps.forEach((sq) => {

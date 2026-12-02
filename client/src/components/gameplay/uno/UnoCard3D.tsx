@@ -5,6 +5,8 @@ interface UnoCard3DProps {
   size?: "sm" | "md" | "lg";
   highContrast?: boolean;
   playable?: boolean;
+  /** True when this card matches the active table colour or number/symbol */
+  matchesTable?: boolean;
   selected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -52,6 +54,7 @@ export function UnoCard3D({
   size = "md",
   highContrast = false,
   playable = false,
+  matchesTable = false,
   selected = false,
   disabled = false,
   onClick
@@ -67,14 +70,29 @@ export function UnoCard3D({
   const bg = COLOR_HEX[card.color];
   const isYellow = card.color === "yellow";
   const isWild = card.color === "wild";
+  const glowColor = isWild ? "#FFD43B" : bg;
+
+  const emphasisClass = playable
+    ? matchesTable
+      ? "-translate-y-3 scale-[1.15] ring-2 ring-[#FFD43B]"
+      : "-translate-y-1.5 scale-105 ring-1 ring-white/80"
+    : matchesTable
+      ? "-translate-y-1 scale-105 ring-1 ring-[#FFD43B]/80"
+      : "";
 
   const content = (
     <div
-      style={{ backgroundColor: bg }}
-      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[3px] border-white select-none ${dims} ${
+      style={{
+        backgroundColor: bg,
+        boxShadow:
+          playable || matchesTable
+            ? `0 0 ${playable ? "24px" : "14px"} ${glowColor}CC, 0 0 10px rgba(255,212,59,0.55), 0 10px 20px rgba(0,0,0,0.5)`
+            : undefined
+      }}
+      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[3px] border-white select-none transition-all duration-300 ease-out ${dims} ${
         playable ? "uno-card-3d-playable" : ""
-      } ${selected ? "-translate-y-4 scale-105 ring-4 ring-[#FFD43B]" : ""} ${
-        disabled ? "opacity-50 saturate-50" : ""
+      } ${emphasisClass} ${selected ? "!-translate-y-6 !scale-[1.2] ring-4 ring-[#FFD43B]" : ""} ${
+        disabled && !matchesTable ? "opacity-55 saturate-60 scale-95" : ""
       }`}
     >
       {/* Glossy top-left sheen */}
@@ -115,7 +133,7 @@ export function UnoCard3D({
           <span
             style={{ color: isYellow ? "#C97A00" : bg }}
             className={`rotate-12 font-display font-black drop-shadow-sm ${
-              size === "lg" ? "text-2xl" : "text-lg"
+              size === "lg" ? "text-2xl" : matchesTable ? "text-xl" : "text-lg"
             }`}
           >
             {label}
@@ -139,8 +157,7 @@ export function UnoCard3D({
       <button
         type="button"
         onClick={onClick}
-        disabled={disabled}
-        className="shrink-0 transition-transform duration-150 hover:-translate-y-1.5 focus:outline-none"
+        className="shrink-0 transition-transform duration-200 hover:-translate-y-1 focus:outline-none"
       >
         {content}
       </button>

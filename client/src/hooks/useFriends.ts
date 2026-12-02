@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  FRIENDS_UPDATED_EVENT,
   localFriendService,
   type Friend,
   type FriendRequest
@@ -32,6 +33,11 @@ export function useFriends() {
 
   useEffect(() => {
     void refresh();
+    const handleUpdate = () => {
+      void refresh();
+    };
+    window.addEventListener(FRIENDS_UPDATED_EVENT, handleUpdate);
+    return () => window.removeEventListener(FRIENDS_UPDATED_EVENT, handleUpdate);
   }, [refresh]);
 
   const sendRequest = useCallback(

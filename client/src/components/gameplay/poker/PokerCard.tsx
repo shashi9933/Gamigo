@@ -4,6 +4,7 @@ interface PokerCardProps {
   highlighted?: boolean;
   rabbit?: boolean;
   angleClass?: string;
+  dealDelayMs?: number;
 }
 
 const SUIT_MAP: Record<string, { sym: string; red: boolean }> = {
@@ -18,13 +19,14 @@ export function PokerCard({
   size = "md",
   highlighted = false,
   rabbit = false,
-  angleClass = ""
+  angleClass = "",
+  dealDelayMs = 0
 }: PokerCardProps) {
   const dims =
     size === "xs"
-      ? "h-8 w-6 rounded-md text-[10px]"
+      ? "h-11 w-8 rounded-lg text-xs"
       : size === "sm"
-        ? "h-11 w-8 rounded-lg text-xs"
+        ? "h-13 w-9.5 rounded-lg text-xs"
         : size === "lg"
           ? "h-20 w-14 rounded-xl text-lg"
           : "h-15 w-11 rounded-xl text-sm";
@@ -32,9 +34,10 @@ export function PokerCard({
   if (!card) {
     return (
       <div
-        className={`flex items-center justify-center border border-[#BD83FF]/50 bg-gradient-to-br from-[#421B70] to-[#170B2B] shadow-md ${dims} ${angleClass}`}
+        style={{ animationDelay: `${dealDelayMs}ms` }}
+        className={`animate-poker-card-deal flex items-center justify-center border border-[#BD83FF]/65 bg-gradient-to-br from-[#421B70] to-[#170B2B] shadow-md ${dims} ${angleClass}`}
       >
-        <span className="text-[10px] font-black text-[#FFD43B]">♠</span>
+        <span className="text-xs font-black text-[#FFD43B]">♠</span>
       </div>
     );
   }
@@ -44,7 +47,8 @@ export function PokerCard({
 
   return (
     <div
-      className={`poker-card-face animate-card-pop relative flex flex-col items-center justify-center border font-black select-none ${dims} ${angleClass} ${
+      style={{ animationDelay: `${dealDelayMs}ms` }}
+      className={`poker-card-face animate-poker-card-deal relative flex flex-col items-center justify-center border font-black select-none ${dims} ${angleClass} ${
         suit.red ? "text-[#E11D48]" : "text-slate-900"
       } ${
         highlighted

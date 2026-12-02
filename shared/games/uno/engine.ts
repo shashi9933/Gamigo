@@ -841,6 +841,7 @@ export const unoModule: GameModule<
       direction: state.direction,
       activeColor: state.activeColor,
       topCard: state.discardPile[state.discardPile.length - 1]!,
+      recentDiscards: state.discardPile.slice(-5),
       discardCount: state.discardPile.length,
       drawPileCount: state.drawPile.length,
       pendingDrawCount: state.pendingDrawCount,
@@ -942,6 +943,13 @@ export const unoModule: GameModule<
       swapTargetId: chosen.value === "7" && state.config.sevenZeroRule ? smallestTarget : undefined,
       drawTargetId: chosen.value === "targeted_draw2" ? smallestTarget : undefined
     };
+  },
+
+  getBotDelayMs(state): number {
+    if (state.pendingAction || state.pendingDrawCount > 0) {
+      return 2250;
+    }
+    return 1850;
   },
 
   isMatchOver(state): boolean {

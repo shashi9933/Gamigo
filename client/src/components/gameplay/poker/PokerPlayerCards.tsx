@@ -31,6 +31,7 @@ export function PokerPlayerCards({
             size={isOmaha ? "sm" : "md"}
             highlighted={highlightSet.has(c)}
             angleClass={angle}
+            dealDelayMs={idx * 110}
           />
         );
       })}

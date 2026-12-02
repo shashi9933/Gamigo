@@ -32,6 +32,8 @@ export interface ChatMessage {
   text: string;
   timestamp: number;
   isSystem?: boolean;
+  audioData?: string;
+  audioDurationSec?: number;
 }
 
 export interface ReactionEvent {
@@ -65,6 +67,18 @@ export interface RoomSnapshot {
   viewerId: string;
 }
 
+export interface VoiceSignalPayload {
+  type: "offer" | "answer" | "candidate";
+  sdp?: string;
+  candidate?: Record<string, unknown>;
+}
+
+export interface RoomFriendProfile {
+  id: string;
+  name: string;
+  avatar: string;
+}
+
 export type ClientMessage =
   | {
       type: "join";
@@ -93,14 +107,22 @@ export type ClientMessage =
   | { type: "resume_game" }
   | { type: "return_to_lobby" }
   | { type: "game_action"; action: Record<string, unknown> }
-  | { type: "chat"; text: string }
+  | { type: "chat"; text: string; audioData?: string; audioDurationSec?: number }
   | { type: "reaction"; emoji: string; soundId?: string; label?: string }
+  | { type: "voice_state"; joined: boolean; muted?: boolean }
+  | { type: "voice_signal"; targetId: string; signal: VoiceSignalPayload }
+  | { type: "friend_invite"; targetId: string }
+  | { type: "friend_accept"; targetId: string }
   | { type: "request_sync" };
 
 export type ServerMessage =
   | { type: "state_sync"; snapshot: RoomSnapshot }
   | { type: "chat_message"; message: ChatMessage }
   | { type: "reaction"; reaction: ReactionEvent }
+  | { type: "voice_peers"; peerIds: string[]; mutedIds: string[] }
+  | { type: "voice_signal"; fromId: string; fromName: string; signal: VoiceSignalPayload }
+  | { type: "friend_invite"; fromPlayer: RoomFriendProfile }
+  | { type: "friend_accept"; fromPlayer: RoomFriendProfile }
   | { type: "error"; message: string }
   | { type: "kicked"; reason: string };
 
@@ -167,13 +189,37 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("chat"),
-    text: v.pipe(v.string(), v.minLength(1), v.maxLength(280))
+    text: v.pipe(v.string(), v.maxLength(280)),
+    audioData: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(160_000))),
+    audioDurationSec: v.optional(v.pipe(v.number(), v.minValue(0.1), v.maxValue(20)))
   }),
   v.object({
     type: v.literal("reaction"),
     emoji: v.pipe(v.string(), v.minLength(1), v.maxLength(16)),
     soundId: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32))),
     label: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(24)))
+  }),
+  v.object({
+    type: v.literal("voice_state"),
+    joined: v.boolean(),
+    muted: v.optional(v.boolean())
+  }),
+  v.object({
+    type: v.literal("voice_signal"),
+    targetId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+    signal: v.object({
+      type: v.picklist(["offer", "answer", "candidate"]),
+      sdp: v.optional(v.pipe(v.string(), v.maxLength(20_000))),
+      candidate: v.optional(v.record(v.string(), v.unknown()))
+    })
+  }),
+  v.object({
+    type: v.literal("friend_invite"),
+    targetId: v.pipe(v.string(), v.minLength(1), v.maxLength(64))
+  }),
+  v.object({
+    type: v.literal("friend_accept"),
+    targetId: v.pipe(v.string(), v.minLength(1), v.maxLength(64))
   }),
   v.object({ type: v.literal("request_sync") })
 ]);

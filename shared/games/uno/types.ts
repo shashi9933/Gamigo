@@ -77,6 +77,7 @@ export interface UnoPublicState {
   direction: 1 | -1;
   activeColor: UnoColor;
   topCard: UnoCard;
+  recentDiscards?: UnoCard[];
   discardCount: number;
   drawPileCount: number;
   pendingDrawCount: number;
