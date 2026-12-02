@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, Share2, X } from "lucide-react";
+import { Check, Copy, MessageCircle, Share2, X } from "lucide-react";
 
 interface InviteModalProps {
   roomCode: string;
@@ -20,6 +20,10 @@ export function InviteModal({ roomCode, onClose }: InviteModalProps) {
       // Fallback ignored
     }
   };
+
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
+    `Join my Gamigo room (${roomCode})! Tap to play: ${shareUrl}`
+  )}`;
 
   const handleNativeShare = async () => {
     if (navigator.share) {
@@ -65,20 +69,29 @@ export function InviteModal({ roomCode, onClose }: InviteModalProps) {
             </p>
           </div>
 
-          <div className="flex w-full gap-2 pt-2">
+          <div className="grid w-full grid-cols-3 gap-2 pt-2">
             <button
               onClick={handleCopy}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-semibold active:scale-95"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2.5 text-xs font-semibold active:scale-95"
             >
               {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-              {copied ? "Copied!" : "Copy Link"}
+              <span>{copied ? "Copied!" : "Copy"}</span>
             </button>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-2.5 py-2.5 text-xs font-extrabold text-[#042310] shadow active:scale-95"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>WhatsApp</span>
+            </a>
             <button
               onClick={handleNativeShare}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-sm font-semibold text-[var(--accent-fg)] active:scale-95"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-2.5 py-2.5 text-xs font-semibold text-[var(--accent-fg)] active:scale-95"
             >
               <Share2 className="h-4 w-4" />
-              Share
+              <span>Share</span>
             </button>
           </div>
         </div>

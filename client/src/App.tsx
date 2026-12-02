@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, Mic, MicOff, PhoneOff, UserCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, MessageCircle, Mic, MicOff, PhoneOff, UserCheck } from "lucide-react";
 import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
-import { setSoundEnabled } from "./utils/sound";
+import { playSound, setSoundEnabled } from "./utils/sound";
 import {
   clearRoomCache,
   loadActiveRoomCode,
@@ -45,6 +45,12 @@ export function App() {
   const [showChat, setShowChat] = useState(false);
   const [showGameSettings, setShowGameSettings] = useState(false);
   const [lastSeenChatCount, setLastSeenChatCount] = useState(0);
+  const [chatPreview, setChatPreview] = useState<{
+    senderName: string;
+    body: string;
+  } | null>(null);
+  const prevChatLenRef = useRef<number>(0);
+  const chatPreviewTimerRef = useRef<number | null>(null);
 
   const { coins } = useDashboard();
 
@@ -114,8 +120,39 @@ export function App() {
   useEffect(() => {
     if (showChat) {
       setLastSeenChatCount(chatMessages.length);
+      setChatPreview(null);
     }
   }, [showChat, chatMessages.length]);
+
+  useEffect(() => {
+    const prevLen = prevChatLenRef.current;
+    prevChatLenRef.current = chatMessages.length;
+    if (showChat || chatMessages.length <= prevLen) return;
+    const latest = chatMessages[chatMessages.length - 1];
+    if (!latest || latest.playerId === snapshot?.viewerId || latest.isSystem) {
+      return;
+    }
+    const body = latest.audioData
+      ? "Sent a voice note"
+      : latest.text.trim() || "Sent a message";
+    playSound("chat");
+    setChatPreview({ senderName: latest.playerName, body });
+    if (chatPreviewTimerRef.current !== null) {
+      window.clearTimeout(chatPreviewTimerRef.current);
+    }
+    chatPreviewTimerRef.current = window.setTimeout(() => {
+      chatPreviewTimerRef.current = null;
+      setChatPreview(null);
+    }, 3500);
+  }, [chatMessages, showChat, snapshot?.viewerId]);
+
+  useEffect(() => {
+    return () => {
+      if (chatPreviewTimerRef.current !== null) {
+        window.clearTimeout(chatPreviewTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!roomCode) {
     return (
@@ -188,6 +225,7 @@ export function App() {
             coins={coins}
             inProgress={snapshot.phase === "playing"}
             isHost={isHost}
+            showLandscapeToggle={activeGame === "uno" || activeGame === "poker"}
             onBackToLobby={() => send({ type: "return_to_lobby" })}
             onLeaveRoom={leaveRoom}
             onOpenSettings={() => setShowGameSettings(true)}
@@ -202,6 +240,7 @@ export function App() {
             pausedRemainingMs={snapshot.pausedRemainingMs}
             isPlaying={snapshot.phase === "playing"}
             unreadChat={unreadChat}
+            voice={voice}
             onOpenInvite={() => setShowInvite(true)}
             onOpenChat={() => setShowChat(true)}
           />
@@ -212,6 +251,7 @@ export function App() {
           connected={connected}
           theme={profile.theme}
           soundEnabled={profile.soundEnabled}
+          voiceActive={voice.inVoice || voicePeerIds.length > 0}
           onChangeTheme={(theme: ThemeId) => updateProfile({ ...profile, theme })}
           onToggleSound={() =>
             updateProfile({ ...profile, soundEnabled: !profile.soundEnabled })
@@ -242,6 +282,23 @@ export function App() {
           <UserCheck className="h-4 w-4 shrink-0" />
           <span>{toast}</span>
         </div>
+      )}
+
+      {chatPreview && !showChat && (
+        <button
+          type="button"
+          onClick={() => {
+            setChatPreview(null);
+            setShowChat(true);
+          }}
+          className="fixed left-1/2 top-24 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-[#19E58B]/50 bg-[#170B2B]/95 px-3.5 py-1.5 text-left text-xs shadow-2xl backdrop-blur-md transition active:scale-95"
+        >
+          <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#19E58B]" />
+          <span className="truncate font-extrabold text-[#FFD43B]">
+            {chatPreview.senderName}:
+          </span>
+          <span className="truncate text-white">{chatPreview.body}</span>
+        </button>
       )}
 
       {voice.inVoice && !showChat && (
@@ -296,6 +353,7 @@ export function App() {
           onChangeBoardTheme={(id) => handleSelectBoardTheme("wordle", id)}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          voice={voice}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -310,6 +368,10 @@ export function App() {
           onChangeBoardTheme={(id) => handleSelectBoardTheme("uno", id)}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          voice={voice}
+          voicePeerIds={voicePeerIds}
+          voiceMutedIds={voiceMutedIds}
+          voiceSpeakingIds={voice.speakingIds}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -325,6 +387,10 @@ export function App() {
           turnTimerSeconds={snapshot.settings.turnTimerSeconds}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          voice={voice}
+          voicePeerIds={voicePeerIds}
+          voiceMutedIds={voiceMutedIds}
+          voiceSpeakingIds={voice.speakingIds}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -340,6 +406,10 @@ export function App() {
           turnTimerSeconds={snapshot.settings.turnTimerSeconds}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          voice={voice}
+          voicePeerIds={voicePeerIds}
+          voiceMutedIds={voiceMutedIds}
+          voiceSpeakingIds={voice.speakingIds}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -353,6 +423,7 @@ export function App() {
           onChangeBoardTheme={(id) => handleSelectBoardTheme("scribble", id)}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          voice={voice}
           sendGameAction={sendGameAction}
           send={send}
         />
@@ -366,6 +437,10 @@ export function App() {
           onChangeBoardTheme={(id) => handleSelectBoardTheme("poker", id)}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
+          voice={voice}
+          voicePeerIds={voicePeerIds}
+          voiceMutedIds={voiceMutedIds}
+          voiceSpeakingIds={voice.speakingIds}
           sendGameAction={sendGameAction}
           send={send}
         />

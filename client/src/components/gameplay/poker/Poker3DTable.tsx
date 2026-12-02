@@ -1,20 +1,55 @@
+import type { CSSProperties } from "react";
 import type { PokerPublicState } from "@shared/games/poker/types";
 import type { BoardThemeSpec } from "../../../utils/boardThemes";
+import { computeOvalSeats } from "../shared/ovalTableLayout";
 import { PokerChipStack } from "./PokerChipStack";
 import { PokerCommunityCards } from "./PokerCommunityCards";
 
 interface Poker3DTableProps {
   state: PokerPublicState;
+  viewerId: string;
   highlightSet: Set<string>;
   boardTheme?: BoardThemeSpec;
+  tableTagline?: string;
 }
 
-export function Poker3DTable({ state, highlightSet, boardTheme }: Poker3DTableProps) {
+export function Poker3DTable({
+  state,
+  viewerId,
+  highlightSet,
+  boardTheme,
+  tableTagline
+}: Poker3DTableProps) {
+  const topWinnerId = state.showdownWinners[0]?.playerIds[0] ?? null;
+  const isShowdownWin =
+    (state.phase === "hand_over" || state.phase === "match_over") &&
+    Boolean(topWinnerId);
+
+  let chipTx = 0;
+  let chipTy = -86;
+  if (isShowdownWin && topWinnerId) {
+    if (topWinnerId === viewerId) {
+      chipTx = 0;
+      chipTy = 128;
+    } else {
+      const seats = computeOvalSeats(state.playerOrder, viewerId, {
+        rx: 41,
+        ry: 38,
+        cx: 50,
+        cy: 52
+      });
+      const seat = seats.find((s) => s.playerId === topWinnerId);
+      if (seat) {
+        chipTx = Math.round((seat.xPct - 50) * 3.6);
+        chipTy = Math.round((seat.yPct - 52) * 2.2);
+      }
+    }
+  }
   return (
     <div
       style={{
         left: "50%",
-        top: "57%",
+        top: "52%",
         transform: "translate(-50%, -50%)",
         ...(boardTheme
           ? {
@@ -24,7 +59,7 @@ export function Poker3DTable({ state, highlightSet, boardTheme }: Poker3DTablePr
             }
           : {})
       }}
-      className="poker-oval-table absolute z-10 flex h-[56%] w-[64%] max-w-[365px] flex-col items-center justify-center gap-1.5 rounded-[999px] px-3 py-2 transition-[background,border-color,box-shadow] duration-300 sm:h-[58%] sm:w-[68%]"
+      className="poker-oval-table absolute z-10 flex h-[56%] max-h-[240px] w-[60%] max-w-[540px] flex-col items-center justify-center gap-1 rounded-[999px] px-4 py-2 transition-[background,border-color,box-shadow] duration-300 sm:h-[58%] sm:w-[56%]"
     >
       {/* Pot & Side Pots */}
       <div className="flex flex-wrap items-center justify-center gap-1">
@@ -50,8 +85,32 @@ export function Poker3DTable({ state, highlightSet, boardTheme }: Poker3DTablePr
         highlightSet={highlightSet}
       />
 
-      {/* 3D Chip Stack */}
-      <PokerChipStack potTotal={state.potTotal} />
+      {/* 3D Chip Stack + Pot-to-Winner Slide Animation */}
+      <div className="relative flex items-center justify-center">
+        <PokerChipStack potTotal={state.potTotal} />
+        {isShowdownWin &&
+          [0, 1, 2, 3].map((idx) => (
+            <span
+              key={idx}
+              style={
+                {
+                  "--chip-tx": `${chipTx}px`,
+                  "--chip-ty": `${chipTy}px`,
+                  animationDelay: `${idx * 110}ms`
+                } as CSSProperties
+              }
+              className="poker-chip-disc animate-poker-pot-chip pointer-events-none absolute flex h-4 w-4 items-center justify-center rounded-full border border-dashed border-[#FFF3B0] bg-[#FFD43B] text-[8px] font-black text-[#4B2300]"
+            >
+              $
+            </span>
+          ))}
+      </div>
+
+      {tableTagline && (
+        <div className="absolute -bottom-3.5 z-20 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-3 py-0.5 text-[10px] font-bold uppercase text-[#D8C9EA] shadow-md backdrop-blur-sm">
+          {tableTagline}
+        </div>
+      )}
     </div>
   );
 }

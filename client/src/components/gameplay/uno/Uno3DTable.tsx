@@ -10,12 +10,13 @@ interface Uno3DTableProps {
   isMyTurn: boolean;
   highContrast: boolean;
   boardTheme?: BoardThemeSpec;
+  statusBanner?: string | null;
   onDrawCard: () => void;
 }
 
 const ACTIVE_COLOR_RING: Record<UnoColor, string> = {
   red: "#FF304D",
-  blue: "#1687FF",
+  blue: "#2563EB",
   green: "#12C879",
   yellow: "#FFD43B"
 };
@@ -34,6 +35,7 @@ export function Uno3DTable({
   isMyTurn,
   highContrast,
   boardTheme,
+  statusBanner,
   onDrawCard
 }: Uno3DTableProps) {
   const canDraw = isMyTurn && !state.pendingAction && state.phase === "playing";
@@ -59,9 +61,9 @@ export function Uno3DTable({
     const actingId = prevTurnIdRef.current;
     const seats = computeOvalSeats(state.playerOrder, viewerId, {
       rx: 41,
-      ry: 37,
+      ry: 38,
       cx: 50,
-      cy: 57
+      cy: 52
     });
     const actingSeat = seats.find((s) => s.playerId === actingId);
     const vec = actingSeat
@@ -100,18 +102,16 @@ export function Uno3DTable({
       style={
         {
           left: "50%",
-          top: "57%",
+          top: "52%",
           transform: "translate(-50%, -50%)",
-          ...(boardTheme
-            ? {
-                background: boardTheme.tableFeltBg,
-                border: `4px solid ${boardTheme.tableRimBorder}`,
-                boxShadow: boardTheme.tableRimShadow
-              }
-            : {})
+          background:
+            boardTheme?.tableFeltBg ??
+            "radial-gradient(ellipse at center, #25194d 0%, #150d30 100%)",
+          border: `4px solid ${ringColor}`,
+          boxShadow: `0 0 30px ${ringColor}88, inset 0 0 32px rgba(0,0,0,0.55)`
         } as React.CSSProperties
       }
-      className="uno-wooden-table absolute z-10 flex h-[54%] w-[62%] max-w-[350px] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:h-[58%] sm:w-[66%]"
+      className="uno-wooden-table absolute z-10 flex h-[54%] max-h-[235px] w-[58%] max-w-[520px] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:h-[58%] sm:w-[54%]"
     >
       {/* Animated Glowing Direction Elliptical Ring */}
       <svg
@@ -127,32 +127,22 @@ export function Uno3DTable({
           ry="60"
           fill="none"
           stroke={ringColor}
-          strokeWidth="3"
+          strokeWidth="2.5"
           strokeDasharray="24 18"
           strokeLinecap="round"
         />
       </svg>
 
-      {/* Active Color Pill */}
-      <div
-        style={{ backgroundColor: ringColor }}
-        className="absolute -top-3 z-20 flex items-center gap-1.5 rounded-full border-2 border-white px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg"
-      >
-        <span>{state.activeColor}</span>
-        <span>{state.direction === 1 ? "↻" : "↺"}</span>
-      </div>
-
       {/* Pending Draw Stack Badge */}
       {state.pendingDrawCount > 0 && (
-        <div className="absolute -bottom-3 z-20 rounded-full bg-[#FF304D] px-3 py-0.5 text-xs font-black text-white shadow-lg ring-2 ring-white animate-bounce">
+        <div className="absolute -top-3 z-20 rounded-full bg-[#FF304D] px-3 py-0.5 text-xs font-black text-white shadow-lg ring-2 ring-white animate-bounce">
           +{state.pendingDrawCount} STACK
         </div>
       )}
 
       {/* Draw Deck + Visibly Stacked Center Discard Pile */}
-      <div className="relative z-10 flex items-center gap-4 sm:gap-6">
+      <div className="relative z-10 flex items-center gap-4 sm:gap-7">
         <div className="relative">
-          {/* Visible stacked card thickness underneath deck */}
           <span className="pointer-events-none absolute left-1 top-1 h-20 w-14 rounded-2xl border border-white/40 bg-[#1B1722] sm:h-24 sm:w-16" />
           <button
             type="button"
@@ -228,6 +218,13 @@ export function Uno3DTable({
           </div>
         </div>
       </div>
+
+      {/* Status Event Pill pinned cleanly to bottom lip of oval */}
+      {statusBanner && (
+        <div className="absolute -bottom-3.5 z-20 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-3 py-0.5 text-[10.5px] font-bold text-[#D8C9EA] shadow-md backdrop-blur-sm">
+          {statusBanner}
+        </div>
+      )}
     </div>
   );
 }

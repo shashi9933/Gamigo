@@ -161,12 +161,16 @@ function initRound(
   };
 }
 
-function advanceTurn(state: LudoMasterState, event: string): LudoMasterState {
+function advanceTurn(
+  state: LudoMasterState,
+  event: string,
+  lastDiceValue: number | null = null
+): LudoMasterState {
   return {
     ...state,
     currentTurnIndex: (state.currentTurnIndex + 1) % state.playerOrder.length,
     turnStep: "awaiting_roll",
-    diceValue: null,
+    diceValue: lastDiceValue,
     consecutiveSixes: 0,
     legalTokenIndices: [],
     lastEvent: event
@@ -236,7 +240,8 @@ export const ludoModule: GameModule<
       if (state.config.threeSixesPenalty && nextSixes >= 3) {
         return advanceTurn(
           { ...state, rollSeq: nextRollSeq },
-          "Rolled three 6s in a row — turn forfeited!"
+          "Rolled three 6s in a row — turn forfeited!",
+          dice
         );
       }
 
@@ -244,7 +249,8 @@ export const ludoModule: GameModule<
       if (legal.length === 0) {
         return advanceTurn(
           { ...state, rollSeq: nextRollSeq },
-          `Rolled ${dice} — no legal moves.`
+          `Rolled ${dice} — no legal moves.`,
+          dice
         );
       }
 
@@ -471,6 +477,12 @@ export const ludoModule: GameModule<
   getBotDelayMs(state): number {
     if (state.turnStep === "awaiting_move") {
       return 1550;
+    }
+    if (
+      state.lastEvent?.includes("no legal moves") ||
+      state.lastEvent?.includes("forfeited")
+    ) {
+      return 2350;
     }
     if (state.lastMove && state.turnStep === "awaiting_roll") {
       const stepTime = state.lastMove.pathProgresses.length * 200;

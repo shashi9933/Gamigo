@@ -248,3 +248,18 @@
     animation: none !important;
   }
 }
+
+/* Compact HUD & oval spacing when phone is rotated horizontally (short viewport height) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .gm-hud-header {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+  .gm-hud-infobar {
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+  }
+  .gm-card-bottom-dock {
+    padding-bottom: 0.45rem;
+  }
+}

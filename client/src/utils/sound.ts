@@ -19,7 +19,15 @@ export function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-export type SoundEffect = "card" | "chip" | "tile" | "turn" | "uno" | "win" | "error";
+export type SoundEffect =
+  | "card"
+  | "chip"
+  | "tile"
+  | "chat"
+  | "turn"
+  | "uno"
+  | "win"
+  | "error";
 
 export function playSound(effect: SoundEffect): void {
   const ctx = getAudioContext();
@@ -58,6 +66,15 @@ export function playSound(effect: SoundEffect): void {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
       osc.start(now);
       osc.stop(now + 0.065);
+      break;
+    case "chat":
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(740, now);
+      osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.08);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.15);
       break;
     case "turn":
       osc.type = "sine";

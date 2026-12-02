@@ -20,6 +20,7 @@ export interface VoiceChatController {
   muted: boolean;
   connecting: boolean;
   voiceError: string | null;
+  speakingIds: string[];
   joinVoice: () => Promise<void>;
   leaveVoice: () => void;
   toggleMute: () => void;
@@ -40,6 +41,7 @@ export function useVoiceChat({
   const [muted, setMuted] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [speakingIds, setSpeakingIds] = useState<string[]>([]);
 
   const inVoiceRef = useRef(false);
   const mutedRef = useRef(false);
@@ -47,36 +49,102 @@ export function useVoiceChat({
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyzersRef = useRef<
+    Map<
+      string,
+      {
+        analyser: AnalyserNode;
+        source: MediaStreamAudioSourceNode;
+        data: Uint8Array<ArrayBuffer>;
+      }
+    >
+  >(new Map());
 
-  const cleanupPeer = useCallback((peerId: string) => {
-    const pc = pcsRef.current.get(peerId);
-    if (pc) {
-      pc.onicecandidate = null;
-      pc.ontrack = null;
-      pc.onconnectionstatechange = null;
-      pc.close();
-      pcsRef.current.delete(peerId);
+  const detachAnalyzer = useCallback((id: string) => {
+    const entry = analyzersRef.current.get(id);
+    if (entry) {
+      try {
+        entry.source.disconnect();
+        entry.analyser.disconnect();
+      } catch {
+        // Ignore already disconnected nodes
+      }
+      analyzersRef.current.delete(id);
     }
-    const audio = audioElsRef.current.get(peerId);
-    if (audio) {
-      audio.srcObject = null;
-      audio.remove();
-      audioElsRef.current.delete(peerId);
-    }
-    pendingIceRef.current.delete(peerId);
   }, []);
+
+  const attachAnalyzer = useCallback(
+    (id: string, stream: MediaStream) => {
+      detachAnalyzer(id);
+      if (typeof window === "undefined") return;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      try {
+        let ctx = audioCtxRef.current;
+        if (!ctx || ctx.state === "closed") {
+          ctx = new AudioCtx();
+          audioCtxRef.current = ctx;
+        }
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.45;
+        source.connect(analyser);
+        const data = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        analyzersRef.current.set(id, { analyser, source, data });
+      } catch {
+        // Speaking ring gracefully degrades if Web Audio analyser cannot attach
+      }
+    },
+    [detachAnalyzer]
+  );
+
+  const cleanupPeer = useCallback(
+    (peerId: string) => {
+      detachAnalyzer(peerId);
+      const pc = pcsRef.current.get(peerId);
+      if (pc) {
+        pc.onicecandidate = null;
+        pc.ontrack = null;
+        pc.onconnectionstatechange = null;
+        pc.close();
+        pcsRef.current.delete(peerId);
+      }
+      const audio = audioElsRef.current.get(peerId);
+      if (audio) {
+        audio.srcObject = null;
+        audio.remove();
+        audioElsRef.current.delete(peerId);
+      }
+      pendingIceRef.current.delete(peerId);
+    },
+    [detachAnalyzer]
+  );
 
   const cleanupAll = useCallback(() => {
     for (const peerId of [...pcsRef.current.keys()]) {
       cleanupPeer(peerId);
     }
+    detachAnalyzer(viewerId);
+    if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+      void audioCtxRef.current.close().catch(() => {});
+    }
+    audioCtxRef.current = null;
+    setSpeakingIds([]);
     if (localStreamRef.current) {
       for (const track of localStreamRef.current.getTracks()) {
         track.stop();
       }
       localStreamRef.current = null;
     }
-  }, [cleanupPeer]);
+  }, [cleanupPeer, detachAnalyzer, viewerId]);
 
   const leaveVoice = useCallback(() => {
     const wasActive = inVoiceRef.current;
@@ -131,6 +199,7 @@ export function useVoiceChat({
           audioElsRef.current.set(peerId, audio);
         }
         audio.srcObject = stream;
+        attachAnalyzer(peerId, stream);
         void audio.play().catch(() => {
           // Playback can fail until next user gesture on strict mobile Safari
         });
@@ -144,7 +213,7 @@ export function useVoiceChat({
 
       return pc;
     },
-    [cleanupPeer, send]
+    [attachAnalyzer, cleanupPeer, send]
   );
 
   const flushPendingIce = useCallback(async (peerId: string, pc: RTCPeerConnection) => {
@@ -177,6 +246,7 @@ export function useVoiceChat({
         }
       });
       localStreamRef.current = stream;
+      attachAnalyzer(viewerId, stream);
       inVoiceRef.current = true;
       mutedRef.current = false;
       setInVoice(true);
@@ -187,7 +257,7 @@ export function useVoiceChat({
     } finally {
       setConnecting(false);
     }
-  }, [connecting, send]);
+  }, [attachAnalyzer, connecting, send, viewerId]);
 
   const toggleMute = useCallback(() => {
     if (!inVoiceRef.current || !localStreamRef.current) return;
@@ -283,6 +353,37 @@ export function useVoiceChat({
     });
   }, [viewerId, createPeerConnection, flushPendingIce, send, subscribeVoiceSignal]);
 
+  // Poll Web Audio RMS levels every 120ms to drive live speaking indicators
+  useEffect(() => {
+    if (!inVoice) {
+      setSpeakingIds([]);
+      return;
+    }
+    const id = window.setInterval(() => {
+      const next: string[] = [];
+      for (const [peerId, entry] of analyzersRef.current.entries()) {
+        if (peerId === viewerId && mutedRef.current) continue;
+        entry.analyser.getByteTimeDomainData(entry.data);
+        let sumSq = 0;
+        for (let i = 0; i < entry.data.length; i++) {
+          const norm = (entry.data[i]! - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / entry.data.length);
+        if (rms > 0.032) {
+          next.push(peerId);
+        }
+      }
+      next.sort();
+      setSpeakingIds((prev) =>
+        prev.length === next.length && prev.every((v, i) => v === next[i])
+          ? prev
+          : next
+      );
+    }, 120);
+    return () => window.clearInterval(id);
+  }, [inVoice, viewerId]);
+
   // Stop microphone & peer connections on unmount
   useEffect(() => {
     return () => {
@@ -295,6 +396,7 @@ export function useVoiceChat({
     muted,
     connecting,
     voiceError,
+    speakingIds,
     joinVoice,
     leaveVoice,
     toggleMute,

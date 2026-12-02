@@ -59,40 +59,33 @@ export function UnoCard3D({
   disabled = false,
   onClick
 }: UnoCard3DProps) {
+  // Uniform sizing for hand cards matching horizontal dock spec
   const dims =
     size === "sm"
       ? "h-16 w-11 rounded-xl"
       : size === "lg"
         ? "h-28 w-20 rounded-2xl"
-        : "h-24 w-16 rounded-2xl";
+        : "h-[88px] w-[60px] rounded-xl sm:h-[96px] sm:w-[66px]";
 
   const label = labelFor(card.value);
   const bg = COLOR_HEX[card.color];
   const isYellow = card.color === "yellow";
   const isWild = card.color === "wild";
-  const glowColor = isWild ? "#FFD43B" : bg;
+  const glowColor = isWild ? "#60A5FA" : bg;
 
-  const emphasisClass = playable
-    ? matchesTable
-      ? "-translate-y-3 scale-[1.15] ring-2 ring-[#FFD43B]"
-      : "-translate-y-1.5 scale-105 ring-1 ring-white/80"
+  const boxShadow = playable
+    ? `0 0 0 2.5px #FFFFFF, 0 8px 20px ${glowColor}AA, 0 0 18px rgba(96, 165, 250, 0.45)`
     : matchesTable
-      ? "-translate-y-1 scale-105 ring-1 ring-[#FFD43B]/80"
-      : "";
+      ? `0 0 0 1.5px rgba(255,255,255,0.65), 0 0 14px ${glowColor}88`
+      : undefined;
 
   const content = (
     <div
-      style={{
-        backgroundColor: bg,
-        boxShadow:
-          playable || matchesTable
-            ? `0 0 ${playable ? "24px" : "14px"} ${glowColor}CC, 0 0 10px rgba(255,212,59,0.55), 0 10px 20px rgba(0,0,0,0.5)`
-            : undefined
-      }}
-      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[3px] border-white select-none transition-all duration-300 ease-out ${dims} ${
-        playable ? "uno-card-3d-playable" : ""
-      } ${emphasisClass} ${selected ? "!-translate-y-6 !scale-[1.2] ring-4 ring-[#FFD43B]" : ""} ${
-        disabled && !matchesTable ? "opacity-55 saturate-60 scale-95" : ""
+      style={{ backgroundColor: bg, boxShadow }}
+      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[2.5px] border-white select-none transition-all duration-300 ease-out ${dims} ${
+        playable ? "-translate-y-3.5 cursor-pointer" : matchesTable ? "-translate-y-1" : ""
+      } ${selected ? "!-translate-y-5 ring-4 ring-[#FFD43B]" : ""} ${
+        disabled && !matchesTable ? "opacity-65" : disabled ? "opacity-85" : ""
       }`}
     >
       {/* Glossy top-left sheen */}
@@ -133,7 +126,7 @@ export function UnoCard3D({
           <span
             style={{ color: isYellow ? "#C97A00" : bg }}
             className={`rotate-12 font-display font-black drop-shadow-sm ${
-              size === "lg" ? "text-2xl" : matchesTable ? "text-xl" : "text-lg"
+              size === "lg" ? "text-2xl" : "text-lg"
             }`}
           >
             {label}

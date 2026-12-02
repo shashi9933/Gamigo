@@ -1,6 +1,9 @@
 import type { Player } from "@shared/engine";
 import type { UnoPublicState } from "@shared/games/uno/types";
-import { GamePlayerAvatar } from "../shared/GamePlayerAvatar";
+import {
+  GamePlayerAvatar,
+  resolveAvatarVoiceState
+} from "../shared/GamePlayerAvatar";
 import { resolvePlayerAvatarUrl } from "../shared/avatarMap";
 import { computeOvalSeats } from "../shared/ovalTableLayout";
 
@@ -9,6 +12,9 @@ interface UnoPlayerSeatsProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  voicePeerIds?: string[];
+  voiceMutedIds?: string[];
+  voiceSpeakingIds?: string[];
   onCatchUno: (targetId: string) => void;
 }
 
@@ -41,14 +47,17 @@ export function UnoPlayerSeats({
   players,
   viewerId,
   viewerAvatarUrl,
+  voicePeerIds = [],
+  voiceMutedIds = [],
+  voiceSpeakingIds = [],
   onCatchUno
 }: UnoPlayerSeatsProps) {
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
   const seats = computeOvalSeats(state.playerOrder, viewerId, {
     rx: 41,
-    ry: 37,
+    ry: 38,
     cx: 50,
-    cy: 57
+    cy: 52
   });
 
   return (
@@ -77,6 +86,8 @@ export function UnoPlayerSeats({
               isActive={isTurn}
               isWinner={isWinner}
               isOffline={Boolean(p && !p.connected && !p.isBot)}
+              isSpeaking={voiceSpeakingIds.includes(pid)}
+              voiceState={resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds)}
               badgeText={count}
               size="sm"
             />

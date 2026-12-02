@@ -39,6 +39,7 @@ interface TopBarProps {
   connected: boolean;
   theme: ThemeId;
   soundEnabled: boolean;
+  voiceActive?: boolean;
   onChangeTheme: (t: ThemeId) => void;
   onToggleSound: () => void;
   onOpenInvite: () => void;
@@ -53,6 +54,7 @@ export function TopBar({
   connected,
   theme,
   soundEnabled,
+  voiceActive = false,
   onChangeTheme,
   onToggleSound,
   onOpenInvite,
@@ -182,12 +184,20 @@ export function TopBar({
 
         <button
           onClick={onToggleChat}
-          className="relative rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-white/10"
-          title="Chat & reactions"
+          className={`relative flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-extrabold transition active:scale-95 ${
+            voiceActive
+              ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+              : "border-white/15 bg-white/5 text-white hover:bg-white/10"
+          }`}
+          title="Open Chat & Voice Room"
         >
-          <MessageCircle className="h-4 w-4" />
+          <MessageCircle className="h-3.5 w-3.5 text-[#19E58B]" />
+          <span className="hidden sm:inline">Chat &amp; Voice</span>
+          {voiceActive && (
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+          )}
           {unreadChat && (
-            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[var(--accent)]" />
+            <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[var(--accent)]" />
           )}
         </button>
       </div>

@@ -50,6 +50,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
 
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [createGameChoice, setCreateGameChoice] = useState<GameId>("uno");
+  const [inviteFriendTarget, setInviteFriendTarget] = useState<Friend | null>(null);
   const [showJoinSheet, setShowJoinSheet] = useState(false);
   const [joinInput, setJoinInput] = useState("");
   const [showPlayActionSheet, setShowPlayActionSheet] = useState(false);
@@ -87,9 +88,19 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
 
   const myFriendCode = `GAMIGO-${profile.playerId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`;
 
-  const launchNewRoom = (game: GameId) => {
+  const launchNewRoom = (game: GameId, shareViaWhatsApp = false) => {
     setHeroCelebrating(true);
     const code = cryptoRandomId(6);
+    const url = `${window.location.origin}/?room=${code}`;
+    void navigator.clipboard?.writeText(url).catch(() => {});
+    if (shareViaWhatsApp) {
+      const friendHint = inviteFriendTarget ? `Hey ${inviteFriendTarget.username}! ` : "";
+      const wa = `https://wa.me/?text=${encodeURIComponent(
+        `${friendHint}Join my Gamigo ${game.toUpperCase()} room (${code})! ${url}`
+      )}`;
+      window.open(wa, "_blank", "noopener,noreferrer");
+    }
+    setInviteFriendTarget(null);
     logActivity({
       userId: profile.playerId,
       username: profile.name,
@@ -125,11 +136,13 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
   };
 
   const handleQuickGameClick = (game: GameId) => {
+    setInviteFriendTarget(null);
     setCreateGameChoice(game);
     setShowCreateSheet(true);
   };
 
   const handleInviteFriend = (friend: Friend) => {
+    setInviteFriendTarget(friend);
     setCreateGameChoice(friend.currentGame ?? "uno");
     setShowCreateSheet(true);
   };
@@ -476,11 +489,20 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
       {/* Create Room Sheet */}
       <BottomSheet
         open={showCreateSheet}
-        onClose={() => setShowCreateSheet(false)}
-        title="Create Multiplayer Room"
+        onClose={() => {
+          setShowCreateSheet(false);
+          setInviteFriendTarget(null);
+        }}
+        title={
+          inviteFriendTarget
+            ? `Invite ${inviteFriendTarget.username} to Play`
+            : "Create Multiplayer Room"
+        }
       >
         <p className="-mt-1 mb-3 text-xs text-[#D8C9EA]">
-          Pick your starting game—you can switch games anytime inside the lobby.
+          {inviteFriendTarget
+            ? `Pick a game to start a room for ${inviteFriendTarget.username} — room link copies automatically!`
+            : "Pick your starting game—you can switch games anytime inside the lobby."}
         </p>
 
         <div className="grid grid-cols-3 gap-2">
@@ -507,17 +529,36 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setShowCreateSheet(false);
-            launchNewRoom(createGameChoice);
-          }}
-          className="gm-create-btn mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold"
-        >
-          <span>Launch {createGameChoice.toUpperCase()} Room</span>
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        <div className="mt-4 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateSheet(false);
+              launchNewRoom(createGameChoice);
+            }}
+            className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold"
+          >
+            <span>
+              {inviteFriendTarget
+                ? `Launch ${createGameChoice.toUpperCase()} & Copy Link`
+                : `Launch ${createGameChoice.toUpperCase()} Room`}
+            </span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+
+          {inviteFriendTarget && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateSheet(false);
+                launchNewRoom(createGameChoice, true);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] py-3 text-xs font-extrabold text-[#042310] shadow active:scale-95"
+            >
+              <span>Launch &amp; Send WhatsApp Invite</span>
+            </button>
+          )}
+        </div>
       </BottomSheet>
 
       {/* Join Room Sheet */}

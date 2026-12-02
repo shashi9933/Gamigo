@@ -18,9 +18,9 @@ export function computeOvalSeats(
   options?: { rx?: number; ry?: number; cx?: number; cy?: number }
 ): OvalSeatPosition[] {
   const rx = options?.rx ?? 41;
-  const ry = options?.ry ?? 37;
+  const ry = options?.ry ?? 38;
   const cx = options?.cx ?? 50;
-  const cy = options?.cy ?? 57;
+  const cy = options?.cy ?? 54;
 
   const total = playerOrder.length;
   if (total === 0) return [];
@@ -41,17 +41,15 @@ export function computeOvalSeats(
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
 
-    // Clamp inside safe stage margins so oval seats stay balanced on narrow phones
-    const rawX = cx + rx * cos;
-    const xPct = Math.max(13, Math.min(87, rawX));
-    const yPct = Math.max(18, Math.min(84, cy + ry * sin));
+    const xPct = Math.max(9, Math.min(91, cx + rx * cos));
+    const yPct = Math.max(14, Math.min(86, cy + ry * sin));
 
     return {
       playerId,
       angleDeg,
       xPct,
       yPct,
-      vectorX: Math.round(cos * 115),
+      vectorX: Math.round(cos * 125),
       vectorY: Math.round(sin * 75)
     };
   });

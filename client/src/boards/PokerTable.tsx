@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
-import { Clock, Eye, Rabbit } from "lucide-react";
+import { Clock, Eye, Rabbit, SlidersHorizontal, X } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { PokerPublicState } from "@shared/games/poker/types";
+import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
-import { GamePlayerAvatar } from "../components/gameplay/shared/GamePlayerAvatar";
+import {
+  GamePlayerAvatar,
+  resolveAvatarVoiceState
+} from "../components/gameplay/shared/GamePlayerAvatar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { PokerPlayerSeats } from "../components/gameplay/poker/PokerPlayerSeats";
@@ -26,6 +30,10 @@ interface PokerTableProps {
   onChangeBoardTheme?: (id: BoardThemeId) => void;
   unreadChat?: boolean;
   onOpenChat: () => void;
+  voice?: VoiceChatController;
+  voicePeerIds?: string[];
+  voiceMutedIds?: string[];
+  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -39,13 +47,19 @@ export function PokerTable({
   onChangeBoardTheme,
   unreadChat = false,
   onOpenChat,
+  voice,
+  voicePeerIds = [],
+  voiceMutedIds = [],
+  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: PokerTableProps) {
   const [raiseAmount, setRaiseAmount] = useState(state.minRaiseTo);
+  const [betPopoverOpen, setBetPopoverOpen] = useState(true);
 
   useEffect(() => {
     setRaiseAmount(state.minRaiseTo);
+    setBetPopoverOpen(true);
   }, [state.minRaiseTo, state.street, state.handNumber, state.currentTurnPlayerId]);
 
   const me = players.find((p) => p.id === viewerId);
@@ -75,32 +89,32 @@ export function PokerTable({
   const boardTheme = getBoardTheme(boardThemeId);
 
   return (
-    <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
-      {/* Subtle Neon Spade Wall Glow */}
-      <div
-        aria-hidden="true"
-        style={{ color: boardTheme.accentHex }}
-        className="pointer-events-none absolute right-6 top-16 select-none text-5xl opacity-30 drop-shadow-[0_0_22px_rgba(255,255,255,0.45)]"
-      >
-        ♠
-      </div>
-
       {/* Center Horizontal Oval Poker Table + Equal-Spaced Player Seats */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-1.5">
-        <div className="relative mx-auto h-[265px] w-full max-w-[540px] sm:h-[315px]">
-          <Poker3DTable state={state} highlightSet={highlightSet} boardTheme={boardTheme} />
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2">
+        <div className="relative mx-auto min-h-[185px] w-full max-w-[780px] flex-1 max-h-[310px]">
+          <Poker3DTable
+            state={state}
+            viewerId={viewerId}
+            highlightSet={highlightSet}
+            boardTheme={boardTheme}
+            tableTagline={`${state.config.variant} · ${state.config.format} · #${state.handNumber} (${state.currentSmallBlind}/${state.currentBigBlind})`}
+          />
           <PokerPlayerSeats
             state={state}
             players={players}
             viewerId={viewerId}
             viewerAvatarUrl={viewerAvatarUrl}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            voiceSpeakingIds={voiceSpeakingIds}
           />
         </div>
 
         {state.phase === "run_it_twice_vote" && viewerId in state.runItTwiceVotes && (
-          <div className="gm-glass-card mx-3 rounded-2xl p-3 text-center">
+          <div className="gm-glass-card mx-3 mt-1 rounded-2xl p-3 text-center">
             <p className="text-xs font-extrabold text-[#FFD43B]">
               All-In! Vote to Run It Twice?
             </p>
@@ -127,40 +141,43 @@ export function PokerTable({
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-[11px] font-bold text-[#D8C9EA]">
-          <span className="rounded-full bg-[#170B2B]/75 px-2.5 py-0.5 uppercase">
-            {state.config.variant} · {state.config.format} · #{state.handNumber} (
-            {state.currentSmallBlind}/{state.currentBigBlind})
-          </span>
+        <div className="mt-1.5">
+          <SoundEmoteDock
+            send={send}
+            voice={voice}
+            boardThemeId={boardThemeId}
+            onChangeBoardTheme={onChangeBoardTheme}
+          />
         </div>
-
-        <SoundEmoteDock
-          send={send}
-          boardThemeId={boardThemeId}
-          onChangeBoardTheme={onChangeBoardTheme}
-        />
       </div>
 
-      {/* Bottom You Seat + Private Hole Cards + Bet Slider + Action Bar */}
-      <div className="relative z-20 flex flex-col gap-1.5 bg-gradient-to-t from-[#120624] via-[#120624]/92 to-transparent pt-1">
-        {myState && (
-          <div className="flex items-center justify-between gap-2 px-3">
-            <div className="flex items-center gap-2.5">
-              <GamePlayerAvatar
-                name="You"
-                avatarUrl={viewerAvatarUrl}
-                isActive={isMyTurn}
-                isWinner={topWinnerId === viewerId}
-                subLabel={`$${myState.stack}`}
-                size="sm"
-              />
-              <PokerPlayerCards
-                holeCards={myState.holeCards}
-                highlightSet={highlightSet}
-              />
-            </div>
+      {/* 3-Column Horizontal Bottom Dock: Your Avatar | Hole Cards | Floating Bet Popover + 2x2 Action Cluster */}
+      <div className="gm-card-bottom-dock relative z-20 mx-auto grid w-full max-w-[1060px] grid-cols-1 items-end gap-2 bg-gradient-to-t from-[#120624] via-[#120624]/92 to-transparent px-3 pb-2.5 pt-1 sm:grid-cols-[auto_1fr_auto] sm:gap-4 sm:px-5 landscape:grid-cols-[auto_1fr_auto] landscape:gap-3 landscape:px-4">
+        {myState ? (
+          <div className="flex items-center justify-center sm:pb-1 landscape:pb-1">
+            <GamePlayerAvatar
+              name="You"
+              avatarUrl={viewerAvatarUrl}
+              isActive={isMyTurn}
+              isWinner={topWinnerId === viewerId}
+              isSpeaking={voiceSpeakingIds.includes(viewerId)}
+              voiceState={resolveAvatarVoiceState(viewerId, voicePeerIds, voiceMutedIds)}
+              subLabel={`$${myState.stack}`}
+              size="sm"
+            />
+          </div>
+        ) : (
+          <div className="hidden sm:block landscape:block" />
+        )}
 
-            <div className="flex flex-col items-end gap-1">
+        {myState ? (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <PokerPlayerCards
+              holeCards={myState.holeCards}
+              highlightSet={highlightSet}
+            />
+
+            <div className="flex flex-col items-start gap-1">
               <HandStrengthIndicator label={state.myHandStrengthLabel} />
               {isMyTurn && myState.timeBankRemaining > 0 && (
                 <button
@@ -171,42 +188,69 @@ export function PokerTable({
                   <Clock className="h-3 w-3" />+{myState.timeBankRemaining}s Bank
                 </button>
               )}
+              {canBetOrRaise && !betPopoverOpen && (
+                <button
+                  type="button"
+                  onClick={() => setBetPopoverOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#BD83FF]/40 bg-[#34145B] px-2.5 py-0.5 text-[10px] font-extrabold text-[#FFD43B] shadow active:scale-95"
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  Adjust Bet
+                </button>
+              )}
             </div>
+          </div>
+        ) : (
+          <div className="py-3 text-center text-xs font-semibold text-[#D8C9EA]">
+            Spectating table
           </div>
         )}
 
-        {canBetOrRaise && (
-          <PokerBetControls
-            minRaiseTo={state.minRaiseTo}
-            maxRaiseTo={state.maxRaiseTo}
-            currentBet={state.currentBet}
-            potTotal={state.potTotal}
-            step={state.currentSmallBlind}
-            value={raiseAmount}
-            onChange={setRaiseAmount}
-          />
-        )}
+        <div className="relative flex flex-col items-end">
+          {canBetOrRaise && betPopoverOpen && (
+            <div className="absolute bottom-full right-0 z-30 mb-2 w-[264px] rounded-2xl shadow-[0_14px_34px_rgba(0,0,0,0.75)]">
+              <button
+                type="button"
+                onClick={() => setBetPopoverOpen(false)}
+                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-white/25 bg-[#170B2B] text-white shadow"
+                aria-label="Minimize bet slider"
+              >
+                <X className="h-3 w-3" />
+              </button>
+              <PokerBetControls
+                minRaiseTo={state.minRaiseTo}
+                maxRaiseTo={state.maxRaiseTo}
+                currentBet={state.currentBet}
+                potTotal={state.potTotal}
+                step={state.currentSmallBlind}
+                value={raiseAmount}
+                onChange={setRaiseAmount}
+              />
+            </div>
+          )}
 
-        <PokerActionBar
-          isMyTurn={isMyTurn}
-          callAmount={state.callAmount}
-          currentBet={state.currentBet}
-          canBetOrRaise={canBetOrRaise}
-          raiseAmount={raiseAmount}
-          canStraddle={state.canStraddle}
-          unreadChat={unreadChat}
-          onFold={() => act({ type: "fold" }, "card")}
-          onCheck={() => act({ type: "check" })}
-          onCall={() => act({ type: "call" })}
-          onBetOrRaise={() =>
-            act({
-              type: state.currentBet === 0 ? "bet" : "raise",
-              amount: raiseAmount
-            })
-          }
-          onStraddle={() => act({ type: "straddle" })}
-          onOpenChat={onOpenChat}
-        />
+          <PokerActionBar
+            isMyTurn={isMyTurn}
+            callAmount={state.callAmount}
+            currentBet={state.currentBet}
+            canBetOrRaise={canBetOrRaise}
+            raiseAmount={raiseAmount}
+            canStraddle={state.canStraddle}
+            unreadChat={unreadChat}
+            voiceActive={Boolean(voice?.inVoice || voicePeerIds.length > 0)}
+            onFold={() => act({ type: "fold" }, "card")}
+            onCheck={() => act({ type: "check" })}
+            onCall={() => act({ type: "call" })}
+            onBetOrRaise={() =>
+              act({
+                type: state.currentBet === 0 ? "bet" : "raise",
+                amount: raiseAmount
+              })
+            }
+            onStraddle={() => act({ type: "straddle" })}
+            onOpenChat={onOpenChat}
+          />
+        </div>
       </div>
 
       {/* Showdown / Hand Over Modal */}

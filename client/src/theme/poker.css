@@ -46,3 +46,47 @@
   animation: gmPokerCardDealSlow 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
+
+@keyframes gmPokerCardFlipReveal {
+  0% {
+    opacity: 0.7;
+    transform: perspective(600px) rotateY(-90deg) scale(0.92);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(8deg) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(0deg) scale(1);
+  }
+}
+
+.animate-poker-card-flip {
+  animation: gmPokerCardFlipReveal 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes gmPokerPotChipSlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.65);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(var(--chip-tx, 0px), var(--chip-ty, -80px), 0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--chip-tx, 0px), var(--chip-ty, -80px), 0) scale(0.55);
+  }
+}
+
+.animate-poker-pot-chip {
+  animation: gmPokerPotChipSlide 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}

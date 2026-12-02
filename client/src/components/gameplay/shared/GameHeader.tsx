@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { ArrowLeft, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Maximize2, Minimize2, RotateCw, Settings } from "lucide-react";
 import { Modal } from "../../common/Modal";
 
 interface GameHeaderProps {
   coins: number;
   inProgress: boolean;
   isHost: boolean;
+  showLandscapeToggle?: boolean;
   onBackToLobby: () => void;
   onLeaveRoom: () => void;
   onOpenSettings: () => void;
@@ -15,11 +16,39 @@ export function GameHeader({
   coins,
   inProgress,
   isHost,
+  showLandscapeToggle = false,
   onBackToLobby,
   onLeaveRoom,
   onOpenSettings
 }: GameHeaderProps) {
   const [confirmExit, setConfirmExit] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", syncFs);
+    return () => document.removeEventListener("fullscreenchange", syncFs);
+  }, []);
+
+  const toggleLandscapeFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen?.();
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        await orientation?.lock?.("landscape").catch(() => {});
+      } else {
+        const orientation = screen.orientation as ScreenOrientation & {
+          unlock?: () => void;
+        };
+        orientation?.unlock?.();
+        await document.exitFullscreen?.();
+      }
+    } catch {
+      // Ignore browser fullscreen / orientation lock restrictions
+    }
+  };
 
   const handleBack = () => {
     if (inProgress) {
@@ -35,7 +64,7 @@ export function GameHeader({
 
   return (
     <>
-      <header className="gm-glass-bar relative z-30 flex items-center justify-between gap-2 px-3 py-2">
+      <header className="gm-glass-bar gm-hud-header relative z-30 flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -61,6 +90,32 @@ export function GameHeader({
         </div>
 
         <div className="flex items-center gap-2">
+          {showLandscapeToggle && (
+            <button
+              type="button"
+              onClick={() => void toggleLandscapeFullscreen()}
+              className={`flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 ${
+                isFullscreen
+                  ? "border-[#19E58B]/60 bg-[#19E58B]/20 text-[#19E58B]"
+                  : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
+              }`}
+              title={isFullscreen ? "Exit fullscreen" : "Fullscreen landscape mode"}
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen landscape"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <>
+                  <RotateCw className="h-3.5 w-3.5 text-[#FFD43B]" />
+                  <Maximize2 className="hidden h-3 w-3 text-[#BD83FF] sm:block" />
+                </>
+              )}
+              <span className="hidden sm:inline">
+                {isFullscreen ? "Exit Full" : "Landscape"}
+              </span>
+            </button>
+          )}
+
           <div className="flex h-8 items-center gap-1.5 rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2.5 shadow">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE873] to-[#FF9E24] text-[10px] font-black text-[#4B2300]">
               ★

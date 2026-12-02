@@ -2,12 +2,16 @@ import { useState } from "react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { UnoCard, UnoColor, UnoPublicState } from "@shared/games/uno/types";
+import type { VoiceChatController } from "../hooks/useVoiceChat";
 import type { ThemeId } from "../utils/profile";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
-import { GamePlayerAvatar } from "../components/gameplay/shared/GamePlayerAvatar";
+import {
+  GamePlayerAvatar,
+  resolveAvatarVoiceState
+} from "../components/gameplay/shared/GamePlayerAvatar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { UnoPlayerSeats } from "../components/gameplay/uno/UnoPlayerSeats";
@@ -27,6 +31,10 @@ interface UnoTableProps {
   onChangeBoardTheme?: (id: BoardThemeId) => void;
   unreadChat?: boolean;
   onOpenChat: () => void;
+  voice?: VoiceChatController;
+  voicePeerIds?: string[];
+  voiceMutedIds?: string[];
+  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -58,6 +66,10 @@ export function UnoTable({
   onChangeBoardTheme,
   unreadChat = false,
   onOpenChat,
+  voice,
+  voicePeerIds = [],
+  voiceMutedIds = [],
+  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: UnoTableProps) {
@@ -155,18 +167,19 @@ export function UnoTable({
   const boardTheme = getBoardTheme(boardThemeId);
 
   return (
-    <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
       {/* Center Horizontal Oval Table + Equal-Spaced Players Stage */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-1.5">
-        <div className="relative mx-auto h-[256px] w-full max-w-[540px] sm:h-[305px]">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2">
+        <div className="relative mx-auto min-h-[185px] w-full max-w-[780px] flex-1 max-h-[310px]">
           <Uno3DTable
             state={state}
             viewerId={viewerId}
             isMyTurn={isMyTurn}
             highContrast={highContrast}
             boardTheme={boardTheme}
+            statusBanner={!state.pendingAction ? state.lastEvent : null}
             onDrawCard={() => {
               playSound("card");
               triggerHaptic(12);
@@ -179,6 +192,9 @@ export function UnoTable({
             players={players}
             viewerId={viewerId}
             viewerAvatarUrl={viewerAvatarUrl}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            voiceSpeakingIds={voiceSpeakingIds}
             onCatchUno={(targetId) => {
               playSound("uno");
               triggerHaptic(20);
@@ -200,32 +216,33 @@ export function UnoTable({
           }
         />
 
-        {state.lastEvent && !state.pendingAction && (
-          <p className="rounded-full bg-[#170B2B]/75 px-3 py-1 text-center text-[11px] font-bold text-[#D8C9EA] backdrop-blur-sm">
-            {state.lastEvent}
-          </p>
-        )}
-
-        <SoundEmoteDock
-          send={send}
-          boardThemeId={boardThemeId}
-          onChangeBoardTheme={onChangeBoardTheme}
-        />
+        <div className="mt-1">
+          <SoundEmoteDock
+            send={send}
+            voice={voice}
+            boardThemeId={boardThemeId}
+            onChangeBoardTheme={onChangeBoardTheme}
+          />
+        </div>
       </div>
 
-      {/* Bottom You Avatar + Hand Fan + Action Bar */}
-      <div className="relative z-20 flex flex-col gap-1 bg-gradient-to-t from-[#170B2B] via-[#170B2B]/90 to-transparent pt-1">
-        {me && !me.isSpectator && (
-          <div className="flex items-center justify-center">
+      {/* 3-Column Horizontal Bottom Dock: Your Avatar | Uniform Slide Hand | 2x2 Action Cluster */}
+      <div className="gm-card-bottom-dock relative z-20 mx-auto grid w-full max-w-[1060px] grid-cols-1 items-end gap-2 bg-gradient-to-t from-[#170B2B] via-[#170B2B]/90 to-transparent px-3 pb-2.5 pt-1 sm:grid-cols-[auto_1fr_auto] sm:gap-4 sm:px-5 landscape:grid-cols-[auto_1fr_auto] landscape:gap-3 landscape:px-4">
+        {me && !me.isSpectator ? (
+          <div className="flex items-center justify-center sm:pb-1 landscape:pb-1">
             <GamePlayerAvatar
               name="You"
               avatarUrl={viewerAvatarUrl}
               isActive={isMyTurn}
               isWinner={state.roundWinnerId === viewerId}
+              isSpeaking={voiceSpeakingIds.includes(viewerId)}
+              voiceState={resolveAvatarVoiceState(viewerId, voicePeerIds, voiceMutedIds)}
               badgeText={state.myHand.length}
               size="sm"
             />
           </div>
+        ) : (
+          <div className="hidden sm:block landscape:block" />
         )}
 
         <UnoPlayerHand
@@ -244,6 +261,7 @@ export function UnoTable({
           catchTargetId={catchTargetId}
           canDraw={isMyTurn && !state.pendingAction && state.phase === "playing"}
           unreadChat={unreadChat}
+          voiceActive={Boolean(voice?.inVoice || voicePeerIds.length > 0)}
           onCallUno={() => {
             playSound("uno");
             triggerHaptic(25);

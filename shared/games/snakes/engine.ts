@@ -501,6 +501,13 @@ export const snakesModule: GameModule<
   },
 
   getBotDelayMs(state): number {
+    if (
+      state.lastEvent?.includes("need exact") ||
+      state.lastEvent?.includes("forfeited") ||
+      state.lastEvent?.includes("to start!")
+    ) {
+      return 2350;
+    }
     if (!state.lastMove) return 1600;
     const stepTime = state.lastMove.steps.length * 215;
     const boostTime = state.lastMove.boost ? 750 : 0;

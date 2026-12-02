@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Crown } from "lucide-react";
+import { Crown, Mic, MicOff } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { SnakesPublicState } from "@shared/games/snakes/types";
+import type { VoiceChatController } from "../hooks/useVoiceChat";
+import { useSmoothTurnHandoff } from "../hooks/useSmoothTurnHandoff";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
@@ -12,6 +14,7 @@ import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { Dice3D } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
+import { resolveAvatarVoiceState } from "../components/gameplay/shared/GamePlayerAvatar";
 
 interface SnakesBoardProps {
   state: SnakesPublicState;
@@ -24,6 +27,10 @@ interface SnakesBoardProps {
   turnTimerSeconds?: number;
   unreadChat?: boolean;
   onOpenChat?: () => void;
+  voice?: VoiceChatController;
+  voicePeerIds?: string[];
+  voiceMutedIds?: string[];
+  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -190,6 +197,10 @@ export function SnakesBoard({
   turnTimerSeconds = 0,
   unreadChat = false,
   onOpenChat,
+  voice,
+  voicePeerIds = [],
+  voiceMutedIds = [],
+  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: SnakesBoardProps) {
@@ -198,6 +209,13 @@ export function SnakesBoard({
   const meHost = Boolean(me?.isHost);
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
   const isMyTurn = state.phase === "playing" && currentTurnId === viewerId;
+  const { visualTurnId, handoffPending } = useSmoothTurnHandoff({
+    currentTurnId,
+    rollSeq: state.rollSeq,
+    moveSeq: state.lastMove?.seq ?? 0,
+    hasNoStepMove: (state.lastMove?.steps.length ?? 0) === 0,
+    isPlaying: state.phase === "playing"
+  });
 
   const side = Math.round(Math.sqrt(state.config.boardSize));
   const totalCells = side * side;
@@ -570,7 +588,7 @@ export function SnakesBoard({
     sendGameAction({ type: "roll_dice" });
   }, [sendGameAction]);
 
-  const activePlayerObj = currentTurnId ? state.players[currentTurnId] : undefined;
+  const activePlayerObj = visualTurnId ? state.players[visualTurnId] : undefined;
   const activeGotiColor = activePlayerObj
     ? getGotiStyle(activePlayerObj.slotIndex).fill
     : "#FFD43B";
@@ -935,11 +953,13 @@ export function SnakesBoard({
             const pl = players.find((p) => p.id === pid);
             const sp = state.players[pid]!;
             const goti = getGotiStyle(sp.slotIndex);
-            const isTurn = state.phase === "playing" && currentTurnId === pid;
+            const isTurn = state.phase === "playing" && visualTurnId === pid;
             const isWinner = winnerId === pid;
             const isOffline = Boolean(pl && !pl.connected && !pl.isBot);
             const displaySq = overrides[pid]?.position ?? sp.position;
             const displayName = pid === viewerId ? "You" : pl?.name ?? pid;
+            const isSpeaking = voiceSpeakingIds.includes(pid);
+            const voiceState = resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds);
 
             return (
               <div
@@ -950,7 +970,7 @@ export function SnakesBoard({
                     ? `0 0 16px ${goti.fill}55, inset 0 1px 1px rgba(255,255,255,0.22)`
                     : "inset 0 1px 1px rgba(255,255,255,0.1)"
                 }}
-                className={`relative flex flex-col items-center rounded-[14px] border-[1.5px] bg-[#29104E]/80 px-1 py-1.5 text-center transition-[opacity,transform] duration-200 ${
+                className={`relative flex flex-col items-center rounded-[14px] border-[1.5px] bg-[#29104E]/80 px-1 py-1.5 text-center transition-[opacity,transform,box-shadow] duration-500 ease-out ${
                   isTurn
                     ? "scale-[1.03] opacity-100"
                     : isOffline
@@ -962,11 +982,32 @@ export function SnakesBoard({
                   <img
                     src={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
                     alt={displayName}
-                    style={{ borderColor: goti.fill }}
-                    className={`h-9 w-9 rounded-full border-2 object-cover shadow ${
-                      isWinner || isTurn ? "ring-2 ring-[#FFD43B]/80" : ""
+                    style={{ borderColor: isSpeaking ? "#19E58B" : goti.fill }}
+                    className={`h-9 w-9 rounded-full border-2 object-cover shadow transition-shadow ${
+                      isSpeaking
+                        ? "ring-2 ring-[#19E58B] shadow-[0_0_12px_rgba(25,229,139,0.85)]"
+                        : isWinner || isTurn
+                          ? "ring-2 ring-[#FFD43B]/80"
+                          : ""
                     }`}
                   />
+                  {voiceState && (
+                    <span
+                      className={`absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#170B2B] ${
+                        voiceState === "muted"
+                          ? "bg-[#FF304D] text-white"
+                          : isSpeaking
+                            ? "animate-pulse bg-[#19E58B] text-[#052918]"
+                            : "bg-[#19E58B]/85 text-[#052918]"
+                      }`}
+                    >
+                      {voiceState === "muted" ? (
+                        <MicOff className="h-2.5 w-2.5" />
+                      ) : (
+                        <Mic className="h-2.5 w-2.5" />
+                      )}
+                    </span>
+                  )}
                   {sp.hasShield && (
                     <span className="absolute -bottom-1 -right-1 rounded-full bg-[#170B2B] px-1 text-[9px]">
                       🛡
@@ -1018,8 +1059,8 @@ export function SnakesBoard({
         <Dice3D
           value={state.diceValue}
           rollSeq={state.rollSeq}
-          canRoll={isMyTurn}
-          isBusy={isAnimating}
+          canRoll={isMyTurn && !handoffPending}
+          isBusy={isAnimating || handoffPending}
           playerColor={activeGotiColor}
           onRoll={handleRoll}
         />
@@ -1028,6 +1069,7 @@ export function SnakesBoard({
           send={send}
           unreadChat={unreadChat}
           onOpenChat={onOpenChat}
+          voice={voice}
           boardThemeId={boardThemeId}
           onChangeBoardTheme={onChangeBoardTheme}
         />

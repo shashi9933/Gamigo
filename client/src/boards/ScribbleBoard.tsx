@@ -4,6 +4,7 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { ScribblePublicState, ScribbleStroke } from "@shared/games/scribble/types";
 import { cryptoRandomId } from "@shared/random";
+import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
@@ -21,6 +22,7 @@ interface ScribbleBoardProps {
   onChangeBoardTheme?: (id: BoardThemeId) => void;
   unreadChat?: boolean;
   onOpenChat?: () => void;
+  voice?: VoiceChatController;
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -48,6 +50,7 @@ export function ScribbleBoard({
   onChangeBoardTheme,
   unreadChat = false,
   onOpenChat,
+  voice,
   sendGameAction,
   send
 }: ScribbleBoardProps) {
@@ -313,6 +316,7 @@ export function ScribbleBoard({
           send={send}
           unreadChat={unreadChat}
           onOpenChat={onOpenChat}
+          voice={voice}
           boardThemeId={boardThemeId}
           onChangeBoardTheme={onChangeBoardTheme}
         />

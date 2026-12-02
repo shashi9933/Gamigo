@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Crown, Star } from "lucide-react";
+import { Crown, Mic, MicOff, Star } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { LudoPublicState } from "@shared/games/ludo/types";
+import type { VoiceChatController } from "../hooks/useVoiceChat";
+import { useSmoothTurnHandoff } from "../hooks/useSmoothTurnHandoff";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
@@ -12,6 +14,7 @@ import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
+import { resolveAvatarVoiceState } from "../components/gameplay/shared/GamePlayerAvatar";
 
 interface LudoBoardProps {
   state: LudoPublicState;
@@ -24,6 +27,10 @@ interface LudoBoardProps {
   turnTimerSeconds?: number;
   unreadChat?: boolean;
   onOpenChat?: () => void;
+  voice?: VoiceChatController;
+  voicePeerIds?: string[];
+  voiceMutedIds?: string[];
+  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -126,6 +133,10 @@ export function LudoBoard({
   turnTimerSeconds = 0,
   unreadChat = false,
   onOpenChat,
+  voice,
+  voicePeerIds = [],
+  voiceMutedIds = [],
+  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: LudoBoardProps) {
@@ -141,12 +152,24 @@ export function LudoBoard({
   const [flashingCells, setFlashingCells] = useState<Set<string>>(() => new Set());
   const [poppingStars, setPoppingStars] = useState<Set<number>>(() => new Set());
   const [boardShake, setBoardShake] = useState(false);
+  const [hoveredTokenIndex, setHoveredTokenIndex] = useState<number | null>(null);
 
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
   const roundRef = useRef<number>(state.roundNumber);
   const timersRef = useRef<number[]>([]);
   const autoMovedRollSeqRef = useRef<number>(-1);
   const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
+
+  const { visualTurnId, handoffPending } = useSmoothTurnHandoff({
+    currentTurnId,
+    rollSeq: state.rollSeq,
+    moveSeq: state.lastMove?.seq ?? 0,
+    isPlaying: state.phase === "playing"
+  });
+
+  useEffect(() => {
+    setHoveredTokenIndex(null);
+  }, [state.rollSeq, state.turnStep, currentTurnId]);
 
   const metaRef = useRef({
     players,
@@ -175,7 +198,7 @@ export function LudoBoard({
     sendGameAction({ type: "roll_dice" });
   }, [sendGameAction]);
 
-  const activePlayerObj = currentTurnId ? state.players[currentTurnId] : undefined;
+  const activePlayerObj = visualTurnId ? state.players[visualTurnId] : undefined;
   const activeGotiColor = activePlayerObj
     ? getGotiStyle(activePlayerObj.slotIndex).fill
     : "#FFD43B";
@@ -189,8 +212,8 @@ export function LudoBoard({
   } = useDiceLifecycle({
     value: state.diceValue,
     rollSeq: state.rollSeq,
-    canRoll: isMyTurn && state.turnStep === "awaiting_roll" && !isAnimating,
-    isBusy: isAnimating,
+    canRoll: isMyTurn && !handoffPending && state.turnStep === "awaiting_roll" && !isAnimating,
+    isBusy: isAnimating || handoffPending,
     onRoll: triggerRollAction
   });
 
@@ -556,17 +579,90 @@ export function LudoBoard({
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
 
   const canTapRollNow =
-    isMyTurn && state.turnStep === "awaiting_roll" && !isAnimating && !diceIsRolling;
+    isMyTurn &&
+    !handoffPending &&
+    state.turnStep === "awaiting_roll" &&
+    !isAnimating &&
+    !diceIsRolling;
+
+  // Target landing preview cells when player can pick a legal goti
+  const landingTargets: {
+    tokenIndex: number;
+    x: number;
+    y: number;
+    isCapture: boolean;
+    isFinish: boolean;
+    emphasized: boolean;
+  }[] = [];
+
+  if (
+    isMyTurn &&
+    !handoffPending &&
+    !isAnimating &&
+    !diceIsRolling &&
+    state.turnStep === "awaiting_move" &&
+    state.diceValue !== null &&
+    viewerLudoPlayer
+  ) {
+    const showIndices =
+      hoveredTokenIndex !== null && state.legalTokenIndices.includes(hoveredTokenIndex)
+        ? [hoveredTokenIndex]
+        : state.legalTokenIndices;
+
+    for (const tokIdx of showIndices) {
+      const tok = viewerLudoPlayer.tokens[tokIdx];
+      if (!tok) continue;
+      const targetProg =
+        tok.progress === -1
+          ? 0
+          : Math.min(state.homeFinishProgress, tok.progress + state.diceValue);
+      const [tx, ty] = getTokenPositionPct(viewerLudoPlayer.armIndex, targetProg, tokIdx);
+      let isCapture = false;
+
+      if (targetProg >= 0 && targetProg <= state.outerLength - 2) {
+        const landedOuter = (viewerLudoPlayer.armIndex * 13 + targetProg) % state.outerLength;
+        if (!state.safeOuterIndices.includes(landedOuter)) {
+          for (const oppId of state.playerOrder) {
+            if (oppId === viewerId) continue;
+            const opp = state.players[oppId];
+            if (!opp) continue;
+            const oppCount = opp.tokens.filter(
+              (ot) =>
+                ot.progress >= 0 &&
+                ot.progress <= state.outerLength - 2 &&
+                (opp.armIndex * 13 + ot.progress) % state.outerLength === landedOuter
+            ).length;
+            if (oppCount === 1 || (!state.config.blockPairs && oppCount >= 1)) {
+              isCapture = true;
+              break;
+            }
+          }
+        }
+      }
+
+      landingTargets.push({
+        tokenIndex: tokIdx,
+        x: tx,
+        y: ty,
+        isCapture,
+        isFinish: targetProg >= state.homeFinishProgress,
+        emphasized: hoveredTokenIndex === tokIdx || state.legalTokenIndices.length === 1
+      });
+    }
+  }
 
   const renderCornerPod = (pid: string | undefined, side: "left" | "right", compact = false) => {
     if (!pid) return <div key={`empty_${side}_${compact}`} />;
     const pl = players.find((p) => p.id === pid);
     const lp = state.players[pid]!;
     const goti = getGotiStyle(lp.slotIndex);
-    const isTurn = state.phase === "playing" && currentTurnId === pid;
+    const isTurn = state.phase === "playing" && visualTurnId === pid;
     const isOffline = Boolean(pl && !pl.connected && !pl.isBot);
     const displayName = pid === viewerId ? "You" : pl?.name ?? pid;
-    const isInteractivePod = isTurn && canTapRollNow && pid === viewerId;
+    const isInteractivePod =
+      isTurn && pid === viewerId && canTapRollNow;
+    const isSpeaking = voiceSpeakingIds.includes(pid);
+    const voiceState = resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds);
 
     return (
       <div
@@ -598,7 +694,7 @@ export function LudoBoard({
             willChange: "transform"
           } as React.CSSProperties
         }
-        className={`flex items-center gap-2 rounded-2xl px-1.5 py-1 transition-[opacity,transform] duration-200 ${
+        className={`flex items-center gap-2 rounded-2xl px-1.5 py-1 transition-[opacity,transform,box-shadow] duration-500 ease-out ${
           side === "right" ? "flex-row-reverse justify-self-end" : "justify-self-start"
         } ${
           isTurn
@@ -614,11 +710,28 @@ export function LudoBoard({
             <img
               src={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
               alt={displayName}
-              style={{ borderColor: goti.fill }}
-              className={`rounded-[11px] border-2 object-cover shadow-md ${
+              style={{ borderColor: isSpeaking ? "#19E58B" : goti.fill }}
+              className={`rounded-[11px] border-2 object-cover shadow-md transition-shadow ${
                 compact ? "h-10 w-10" : "h-11 w-11"
-              }`}
+              } ${isSpeaking ? "ring-2 ring-[#19E58B]/80 shadow-[0_0_12px_rgba(25,229,139,0.85)]" : ""}`}
             />
+            {voiceState && (
+              <span
+                className={`absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#170B2B] ${
+                  voiceState === "muted"
+                    ? "bg-[#FF304D] text-white"
+                    : isSpeaking
+                      ? "animate-pulse bg-[#19E58B] text-[#052918]"
+                      : "bg-[#19E58B]/85 text-[#052918]"
+                }`}
+              >
+                {voiceState === "muted" ? (
+                  <MicOff className="h-2.5 w-2.5" />
+                ) : (
+                  <Mic className="h-2.5 w-2.5" />
+                )}
+              </span>
+            )}
             <span
               style={{
                 backgroundColor: goti.fill,
@@ -1037,6 +1150,44 @@ export function LudoBoard({
             </svg>
           )}
 
+          {/* Target Destination Preview Rings */}
+          {landingTargets.map((target) => (
+            <div
+              key={`target_${target.tokenIndex}`}
+              style={{
+                transform: `translate3d(${target.x}%, ${target.y}%, 0)`,
+                zIndex: 12
+              }}
+              className="pointer-events-none absolute inset-0"
+            >
+              <button
+                type="button"
+                aria-label={`Move token ${target.tokenIndex + 1} to highlighted square`}
+                onClick={() => handleMoveToken(target.tokenIndex)}
+                style={{ transform: "translate(-50%, -50%)" }}
+                className={`pointer-events-auto absolute left-0 top-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-95 ${
+                  target.isCapture
+                    ? "animate-pulse border-2 border-[#FF304D] bg-[#FF304D]/25 shadow-[0_0_12px_rgba(255,48,77,0.85)]"
+                    : target.isFinish
+                      ? "animate-pulse border-2 border-[#19E58B] bg-[#19E58B]/25 shadow-[0_0_12px_rgba(25,229,139,0.85)]"
+                      : "animate-pulse border-2 border-dashed border-[#FFD43B] bg-[#FFD43B]/20 shadow-[0_0_10px_rgba(255,212,59,0.75)]"
+                } ${target.emphasized ? "scale-110" : "scale-95 opacity-90"}`}
+              >
+                <span
+                  className={`rounded-full px-1 text-[8px] font-black leading-none ${
+                    target.isCapture
+                      ? "bg-[#FF304D] text-white"
+                      : target.isFinish
+                        ? "bg-[#19E58B] text-[#052918]"
+                        : "bg-[#FFD43B] text-[#170B2B]"
+                  }`}
+                >
+                  {target.isCapture ? "HIT" : target.isFinish ? "WIN" : `#${target.tokenIndex + 1}`}
+                </span>
+              </button>
+            </div>
+          ))}
+
           {/* GPU-Composited 3D Goti Layer (translate3d only — zero top/left thrash) */}
           {allTokens.map((t) => {
             const sameSpot = allTokens.filter(
@@ -1062,6 +1213,8 @@ export function LudoBoard({
               >
                 <div
                   style={{ transform: "translate(-50%, -52%)" }}
+                  onMouseEnter={t.legal ? () => setHoveredTokenIndex(t.tokenIndex) : undefined}
+                  onMouseLeave={t.legal ? () => setHoveredTokenIndex(null) : undefined}
                   className="pointer-events-auto absolute left-0 top-0"
                 >
                   <GotiToken
@@ -1117,6 +1270,8 @@ export function LudoBoard({
                 <button
                   key={tokIdx}
                   type="button"
+                  onMouseEnter={() => setHoveredTokenIndex(tokIdx)}
+                  onMouseLeave={() => setHoveredTokenIndex(null)}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     handleMoveToken(tokIdx);
@@ -1149,6 +1304,7 @@ export function LudoBoard({
           send={send}
           unreadChat={unreadChat}
           onOpenChat={onOpenChat}
+          voice={voice}
           boardThemeId={boardThemeId}
           onChangeBoardTheme={onChangeBoardTheme}
         />

@@ -3,6 +3,7 @@ interface PokerCardProps {
   size?: "xs" | "sm" | "md" | "lg";
   highlighted?: boolean;
   rabbit?: boolean;
+  showdownReveal?: boolean;
   angleClass?: string;
   dealDelayMs?: number;
 }
@@ -19,6 +20,7 @@ export function PokerCard({
   size = "md",
   highlighted = false,
   rabbit = false,
+  showdownReveal = false,
   angleClass = "",
   dealDelayMs = 0
 }: PokerCardProps) {
@@ -48,7 +50,9 @@ export function PokerCard({
   return (
     <div
       style={{ animationDelay: `${dealDelayMs}ms` }}
-      className={`poker-card-face animate-poker-card-deal relative flex flex-col items-center justify-center border font-black select-none ${dims} ${angleClass} ${
+      className={`poker-card-face ${
+        showdownReveal ? "animate-poker-card-flip" : "animate-poker-card-deal"
+      } relative flex flex-col items-center justify-center border font-black select-none ${dims} ${angleClass} ${
         suit.red ? "text-[#E11D48]" : "text-slate-900"
       } ${
         highlighted

@@ -40,7 +40,7 @@ export function UnoPlayerHand({
 
   if (state.myHand.length === 0) {
     return (
-      <div className="py-5 text-center text-xs font-semibold text-[#D8C9EA]">
+      <div className="py-4 text-center text-xs font-semibold text-[#D8C9EA]">
         Spectating table
       </div>
     );
@@ -58,9 +58,9 @@ export function UnoPlayerHand({
   };
 
   return (
-    <div className="px-2">
-      {/* Always visible Hand Color Inventory + Active Table Colour */}
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5 px-1.5 text-[10.5px] font-bold text-[#D8C9EA]">
+    <div className="min-w-0 flex-1">
+      {/* Compact Color Inventory + Slide Prompt */}
+      <div className="mb-0.5 flex flex-wrap items-center justify-between gap-1.5 px-2 text-[10px] font-bold text-[#D8C9EA]">
         <div className="flex items-center gap-1">
           {COLOR_BADGES.map(({ color, label, hex }) => {
             const count = colorCounts[color];
@@ -70,16 +70,16 @@ export function UnoPlayerHand({
                 key={color}
                 style={{
                   borderColor: isActive ? "#FFFFFF" : `${hex}66`,
-                  boxShadow: isActive ? `0 0 12px ${hex}` : undefined
+                  boxShadow: isActive ? `0 0 10px ${hex}` : undefined
                 }}
                 className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 transition-all ${
-                  isActive ? "bg-white/15 scale-105 text-white" : "bg-black/35 opacity-80"
+                  isActive ? "bg-white/15 text-white" : "bg-black/35 opacity-80"
                 }`}
                 title={`${label}: ${count} card${count === 1 ? "" : "s"}`}
               >
                 <span
                   style={{ backgroundColor: hex }}
-                  className="h-2.5 w-2.5 rounded-full border border-white/70"
+                  className="h-2 w-2 rounded-full border border-white/70"
                 />
                 <span>{count}</span>
               </span>
@@ -92,25 +92,23 @@ export function UnoPlayerHand({
           )}
         </div>
 
-        <div className="flex items-center gap-1">
-          {selectedCardId ? (
-            <span className="text-[#FFD43B]">Tap again or slide up!</span>
-          ) : isMyTurn ? (
-            <span className="text-[#19E58B]">Tap or slide card up</span>
-          ) : (
-            <span className="text-[#D8C9EA]/80">Hand ({state.myHand.length})</span>
-          )}
-        </div>
+        <span className={selectedCardId ? "text-[#FFD43B]" : isMyTurn ? "text-[#19E58B]" : "opacity-75"}>
+          {selectedCardId
+            ? "Tap again or slide up!"
+            : isMyTurn
+              ? "Tap or slide card up"
+              : `Hand (${state.myHand.length})`}
+        </span>
       </div>
 
-      {/* Horizontal Slideable Card Rack */}
+      {/* Horizontal Uniform Slideable Hand Tray */}
       <div className="relative flex items-center">
         {state.myHand.length > 5 && (
           <button
             type="button"
             onClick={() => slideRail(-1)}
             aria-label="Slide cards left"
-            className="z-20 mr-0.5 flex h-9 w-6 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 active:scale-90"
+            className="z-20 mr-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 active:scale-90"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -118,7 +116,7 @@ export function UnoPlayerHand({
 
         <div
           ref={railRef}
-          className="no-scrollbar flex flex-1 snap-x items-end gap-1.5 overflow-x-auto scroll-smooth px-2 pb-2 pt-7"
+          className="no-scrollbar flex flex-1 snap-x items-end justify-start gap-2 overflow-x-auto scroll-smooth px-3 pb-1 pt-5 sm:justify-center landscape:justify-center"
         >
           {state.myHand.map((card) => {
             const jumpIn = canJumpInCard(card);
@@ -128,14 +126,14 @@ export function UnoPlayerHand({
               card.value === state.topCard.value ||
               card.color === "wild";
             const isDragging = dragState?.cardId === card.id;
-            const liftY = isDragging ? Math.max(-56, Math.min(6, dragState.offsetY)) : 0;
+            const liftY = isDragging ? Math.max(-52, Math.min(6, dragState.offsetY)) : 0;
 
             return (
               <div
                 key={card.id}
                 style={{
                   transform: liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : undefined,
-                  transition: isDragging ? "none" : "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)"
+                  transition: isDragging ? "none" : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)"
                 }}
                 onPointerDown={
                   playable
@@ -156,7 +154,7 @@ export function UnoPlayerHand({
                     : undefined
                 }
                 onPointerUp={() => {
-                  if (isDragging && dragState.offsetY <= -34 && playable) {
+                  if (isDragging && dragState.offsetY <= -32 && playable) {
                     setDragState(null);
                     if (onSlidePlay) {
                       onSlidePlay(card);
@@ -195,7 +193,7 @@ export function UnoPlayerHand({
             type="button"
             onClick={() => slideRail(1)}
             aria-label="Slide cards right"
-            className="z-20 ml-0.5 flex h-9 w-6 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 active:scale-90"
+            className="z-20 ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 active:scale-90"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

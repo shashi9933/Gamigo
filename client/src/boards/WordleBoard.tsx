@@ -4,6 +4,7 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { TileMark, WordlePublicState } from "@shared/games/wordle/types";
 import type { ThemeId } from "../utils/profile";
+import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
@@ -26,6 +27,7 @@ interface WordleBoardProps {
   onChangeBoardTheme?: (id: BoardThemeId) => void;
   unreadChat?: boolean;
   onOpenChat?: () => void;
+  voice?: VoiceChatController;
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -46,6 +48,7 @@ export function WordleBoard({
   onChangeBoardTheme,
   unreadChat = false,
   onOpenChat,
+  voice,
   sendGameAction,
   send
 }: WordleBoardProps) {
@@ -270,6 +273,7 @@ export function WordleBoard({
           send={send}
           unreadChat={unreadChat}
           onOpenChat={onOpenChat}
+          voice={voice}
           boardThemeId={boardThemeId}
           onChangeBoardTheme={onChangeBoardTheme}
         />

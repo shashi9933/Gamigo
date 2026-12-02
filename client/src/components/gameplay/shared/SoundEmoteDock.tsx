@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { MessageCircle, Sparkles, X } from "lucide-react";
+import { MessageCircle, Mic, MicOff, Sparkles, X } from "lucide-react";
 import type { ClientMessage } from "@shared/protocol";
+import type { VoiceChatController } from "../../../hooks/useVoiceChat";
 import { SOUND_EMOTES, type SoundEmoteSpec } from "../../../utils/soundEmotes";
 import { triggerHaptic } from "../../../utils/sound";
 import type { BoardThemeId } from "../../../utils/boardThemes";
@@ -10,6 +11,7 @@ interface SoundEmoteDockProps {
   send: (msg: ClientMessage) => void;
   unreadChat?: boolean;
   onOpenChat?: () => void;
+  voice?: VoiceChatController;
   boardThemeId?: BoardThemeId;
   onChangeBoardTheme?: (id: BoardThemeId) => void;
 }
@@ -18,6 +20,7 @@ export function SoundEmoteDock({
   send,
   unreadChat = false,
   onOpenChat,
+  voice,
   boardThemeId,
   onChangeBoardTheme
 }: SoundEmoteDockProps) {
@@ -78,6 +81,46 @@ export function SoundEmoteDock({
           onSelectTheme={onChangeBoardTheme}
           compact
         />
+      )}
+
+      {voice && (
+        <button
+          type="button"
+          disabled={voice.connecting}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            triggerHaptic(10);
+            if (voice.inVoice) {
+              voice.toggleMute();
+            } else {
+              void voice.joinVoice();
+            }
+          }}
+          className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-95 ${
+            voice.inVoice
+              ? voice.muted
+                ? "border-[#FF304D]/60 bg-[#FF304D]/25 text-[#FFD5DD]"
+                : "border-[#19E58B]/65 bg-[#19E58B]/20 text-[#86F9C3]"
+              : "border-white/20 bg-white/10 text-white hover:bg-white/15"
+          }`}
+          title={
+            voice.inVoice
+              ? voice.muted
+                ? "Unmute mic"
+                : "Mute mic"
+              : "Join live voice"
+          }
+          aria-label="Toggle voice mic"
+        >
+          {voice.inVoice && voice.muted ? (
+            <MicOff className="h-3.5 w-3.5" />
+          ) : (
+            <Mic className="h-3.5 w-3.5 text-[#19E58B]" />
+          )}
+          <span className="hidden sm:inline">
+            {voice.inVoice ? (voice.muted ? "Muted" : "Mic On") : "Voice"}
+          </span>
+        </button>
       )}
 
       {onOpenChat && (

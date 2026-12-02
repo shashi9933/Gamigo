@@ -1,4 +1,5 @@
-import { MessageCircle, QrCode } from "lucide-react";
+import { MessageCircle, Mic, MicOff, QrCode } from "lucide-react";
+import type { VoiceChatController } from "../../../hooks/useVoiceChat";
 import { ConnectionIndicator } from "./ConnectionIndicator";
 import { TurnTimer } from "./TurnTimer";
 
@@ -12,6 +13,7 @@ interface RoomInfoBarProps {
   pausedRemainingMs: number | null;
   isPlaying: boolean;
   unreadChat?: boolean;
+  voice?: VoiceChatController;
   onOpenInvite: () => void;
   onOpenChat: () => void;
 }
@@ -26,11 +28,12 @@ export function RoomInfoBar({
   pausedRemainingMs,
   isPlaying,
   unreadChat = false,
+  voice,
   onOpenInvite,
   onOpenChat
 }: RoomInfoBarProps) {
   return (
-    <div className="relative z-20 flex items-center justify-between gap-2 bg-[#170B2B]/75 px-3 py-1.5 text-[11px] backdrop-blur-sm">
+    <div className="gm-hud-infobar relative z-20 flex items-center justify-between gap-2 bg-[#170B2B]/75 px-3 py-1.5 text-[11px] backdrop-blur-sm">
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -55,13 +58,52 @@ export function RoomInfoBar({
           pausedRemainingMs={pausedRemainingMs}
           isPlaying={isPlaying}
         />
+        {voice && (
+          <button
+            type="button"
+            onClick={() => {
+              if (voice.inVoice) {
+                voice.toggleMute();
+              } else {
+                void voice.joinVoice();
+              }
+            }}
+            disabled={voice.connecting}
+            className={`relative flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-extrabold transition active:scale-90 ${
+              voice.inVoice
+                ? voice.muted
+                  ? "bg-[#FF304D]/25 text-[#FF8A9E] ring-1 ring-[#FF304D]/50"
+                  : "bg-[#19E58B]/20 text-[#19E58B] ring-1 ring-[#19E58B]/50"
+                : "bg-[#34145B] text-[#D8C9EA]"
+            }`}
+            title={
+              voice.inVoice
+                ? voice.muted
+                  ? "Unmute mic"
+                  : "Mute mic"
+                : "Join live voice"
+            }
+            aria-label={voice.inVoice ? (voice.muted ? "Unmute mic" : "Mute mic") : "Join live voice"}
+          >
+            {voice.inVoice && voice.muted ? (
+              <MicOff className="h-3 w-3" />
+            ) : (
+              <Mic className="h-3 w-3" />
+            )}
+            <span className="hidden sm:inline">
+              {voice.connecting ? "..." : voice.inVoice ? (voice.muted ? "Muted" : "Live") : "Voice"}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenChat}
-          className="relative flex h-6 w-6 items-center justify-center rounded-full bg-[#34145B] text-[#BD83FF] active:scale-90"
-          aria-label="Open room chat"
+          className="relative flex h-6 items-center gap-1 rounded-full bg-[#34145B] px-2 text-[#BD83FF] active:scale-90"
+          aria-label="Open chat and voice room"
         >
           <MessageCircle className="h-3.5 w-3.5" />
+          <span className="hidden text-[10px] font-extrabold text-white sm:inline">Chat</span>
           {unreadChat && (
             <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#FF304D]" />
           )}
