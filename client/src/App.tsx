@@ -240,6 +240,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          turnDeadline={snapshot.turnDeadline}
+          turnTimerSeconds={snapshot.settings.turnTimerSeconds}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}
@@ -251,6 +253,8 @@ export function App() {
           players={snapshot.players}
           viewerId={snapshot.viewerId}
           viewerAvatarUrl={profile.avatarUrl}
+          turnDeadline={snapshot.turnDeadline}
+          turnTimerSeconds={snapshot.settings.turnTimerSeconds}
           unreadChat={unreadChat}
           onOpenChat={() => setShowChat(true)}
           sendGameAction={sendGameAction}

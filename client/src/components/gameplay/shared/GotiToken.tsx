@@ -5,6 +5,7 @@ interface GotiTokenProps {
   slotIndex: number;
   size?: "xs" | "sm" | "md";
   highlight?: boolean;
+  hopping?: boolean;
   activeGlow?: boolean;
   variant?: "pawn" | "badge";
   onClick?: () => void;
@@ -19,6 +20,7 @@ export function GotiToken({
   slotIndex,
   size = "sm",
   highlight = false,
+  hopping = false,
   activeGlow = false,
   variant = "pawn",
   onClick,
@@ -67,13 +69,21 @@ export function GotiToken({
     <span
       title={title ?? `${style.name} (${style.patternLabel})`}
       style={{
-        filter:
-          highlight || activeGlow
+        filter: highlight
+          ? `drop-shadow(0 0 8px #FFFFFF) drop-shadow(0 3px 6px rgba(0,0,0,0.7))`
+          : activeGlow
             ? `drop-shadow(0 0 8px #FFD43B) drop-shadow(0 3px 5px rgba(0,0,0,0.65))`
-            : `drop-shadow(0 3px 4px rgba(0,0,0,0.65))`
+            : `drop-shadow(0 3px 4px rgba(0,0,0,0.65))`,
+        willChange: "transform"
       }}
-      className={`relative inline-flex -translate-y-0.5 items-center justify-center select-none transition-transform duration-150 ${
-        highlight ? "scale-125 animate-bounce" : activeGlow ? "scale-110" : ""
+      className={`relative inline-flex -translate-y-0.5 items-center justify-center select-none ${
+        hopping
+          ? "gm-goti-hopping"
+          : highlight
+            ? "gm-goti-playable"
+            : activeGlow
+              ? "scale-110 transition-transform duration-150"
+              : ""
       }`}
     >
       <svg
@@ -197,8 +207,17 @@ export function GotiToken({
     return (
       <button
         type="button"
-        onClick={onClick}
-        className="flex items-center justify-center focus:outline-none active:scale-90"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          onClick();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        className="flex cursor-pointer touch-manipulation items-center justify-center p-1 focus:outline-none active:scale-90"
       >
         {inner}
       </button>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crown, MessageCircle } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -15,6 +15,8 @@ interface SnakesBoardProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  turnDeadline?: number | null;
+  turnTimerSeconds?: number;
   unreadChat?: boolean;
   onOpenChat?: () => void;
   sendGameAction: (action: Record<string, unknown>) => void;
@@ -103,6 +105,8 @@ export function SnakesBoard({
   players,
   viewerId,
   viewerAvatarUrl,
+  turnDeadline = null,
+  turnTimerSeconds = 0,
   unreadChat = false,
   onOpenChat,
   sendGameAction,
@@ -119,10 +123,14 @@ export function SnakesBoard({
   const [overrides, setOverrides] = useState<Record<string, SnakesAnimOverride>>({});
   const [isAnimating, setIsAnimating] = useState(false);
   const [animBanner, setAnimBanner] = useState<string | null>(null);
+  const [flashingSquares, setFlashingSquares] = useState<Set<number>>(() => new Set());
+  const [boardShake, setBoardShake] = useState(false);
+
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
   const roundRef = useRef<number>(state.roundNumber);
   const timersRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
+  const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
   const metaRef = useRef({
     players,
     viewerId,
@@ -137,6 +145,39 @@ export function SnakesBoard({
     side,
     lastMove: state.lastMove
   };
+
+  // GPU scaleX timer countdown on active player card
+  useEffect(() => {
+    const bar = activeTimerBarRef.current;
+    if (!bar) return;
+
+    if (
+      state.phase !== "playing" ||
+      !turnDeadline ||
+      !turnTimerSeconds ||
+      turnTimerSeconds <= 0
+    ) {
+      bar.style.transform = "scaleX(1)";
+      return;
+    }
+
+    const totalMs = turnTimerSeconds * 1000;
+    let rafId = 0;
+
+    const tick = () => {
+      const rem = Math.max(0, turnDeadline - Date.now());
+      const ratio = Math.min(1, rem / totalMs);
+      if (activeTimerBarRef.current) {
+        activeTimerBarRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+      if (rem > 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [currentTurnId, turnDeadline, turnTimerSeconds, state.phase, state.rollSeq]);
 
   const lastMoveSeq = state.lastMove?.seq ?? 0;
 
@@ -154,6 +195,8 @@ export function SnakesBoard({
       setOverrides({});
       setIsAnimating(false);
       setAnimBanner(null);
+      setFlashingSquares(new Set());
+      setBoardShake(false);
       return;
     }
 
@@ -208,14 +251,26 @@ export function SnakesBoard({
       timersRef.current.push(id);
     };
 
-    const STEP_MS = 230;
-    let cursor = 35;
+    const flashSquare = (sq: number) => {
+      setFlashingSquares((prev) => new Set(prev).add(sq));
+      sched(() => {
+        setFlashingSquares((prev) => {
+          const next = new Set(prev);
+          next.delete(sq);
+          return next;
+        });
+      }, 200);
+    };
+
+    const STEP_MS = 165;
+    let cursor = 240; // Brief beat to appreciate dice settle before stepping
 
     // Phase 1: Walk dice steps square-by-square
     move.steps.forEach((sq) => {
       const at = cursor;
       sched(() => {
         playSound("tile");
+        flashSquare(sq);
         const [tx, ty] = squareToPct(sq, curSide);
         setOverrides((prev) => ({
           ...prev,
@@ -236,7 +291,7 @@ export function SnakesBoard({
               [move.playerId]: { ...cur, hopping: false }
             };
           });
-        }, 135);
+        }, 115);
       }, at);
       cursor += STEP_MS;
     });
@@ -247,14 +302,15 @@ export function SnakesBoard({
       sched(() => {
         playSound("turn");
         setAnimBanner(`Power Boost! ${boost.from} -> ${boost.to}`);
-      }, cursor + 60);
-      cursor += 240;
+      }, cursor + 50);
+      cursor += 200;
 
       for (let sq = boost.from + 1; sq <= boost.to; sq++) {
         const at = cursor;
         const targetSq = sq;
         sched(() => {
           playSound("tile");
+          flashSquare(targetSq);
           const [tx, ty] = squareToPct(targetSq, curSide);
           setOverrides((prev) => ({
             ...prev,
@@ -275,9 +331,9 @@ export function SnakesBoard({
                 [move.playerId]: { ...cur, hopping: false }
               };
             });
-          }, 115);
+          }, 110);
         }, at);
-        cursor += 185;
+        cursor += 155;
       }
     }
 
@@ -285,7 +341,10 @@ export function SnakesBoard({
       if (move.bumpedPlayers.length > 0) {
         sched(() => {
           playSound("error");
+          triggerHaptic(22);
           setAnimBanner("Bumped opponent back!");
+          setBoardShake(true);
+          sched(() => setBoardShake(false), 130);
           setOverrides((prev) => {
             const next = { ...prev };
             for (const b of move.bumpedPlayers) {
@@ -307,7 +366,7 @@ export function SnakesBoard({
           setOverrides({});
           setIsAnimating(false);
           setAnimBanner(null);
-        }, afterMs + 520);
+        }, afterMs + 400);
       } else {
         sched(() => {
           finished = true;
@@ -315,16 +374,16 @@ export function SnakesBoard({
           setOverrides({});
           setIsAnimating(false);
           setAnimBanner(null);
-        }, afterMs + 110);
+        }, afterMs + 80);
       }
     };
 
     // Phase 3: Ladder climb or Bezier Snake slide
     if (move.jump) {
       const jump = move.jump;
-      const pauseAt = cursor + 90;
-      const glideStart = pauseAt + 280;
-      const duration = jump.kind === "ladder" ? 760 : 880;
+      const pauseAt = cursor + 80;
+      const glideStart = pauseAt + 240;
+      const duration = jump.kind === "ladder" ? 700 : 820;
       const [jx1, jy1] = squareToPct(jump.from, curSide);
       const [jx2, jy2] = squareToPct(jump.to, curSide);
       const snakesList = metaRef.current.jumps.filter((j) => j.kind === "snake");
@@ -335,6 +394,11 @@ export function SnakesBoard({
 
       sched(() => {
         playSound(jump.kind === "ladder" ? "win" : "error");
+        if (jump.kind === "snake") {
+          triggerHaptic(24);
+          setBoardShake(true);
+          sched(() => setBoardShake(false), 130);
+        }
         setAnimBanner(
           jump.kind === "ladder"
             ? `Ladder! ${jump.from} -> ${jump.to}`
@@ -372,9 +436,9 @@ export function SnakesBoard({
         rafRef.current = window.requestAnimationFrame(stepFrame);
       }, glideStart);
 
-      triggerBumpAndFinish(glideStart + duration + 60);
+      triggerBumpAndFinish(glideStart + duration + 50);
     } else {
-      triggerBumpAndFinish(cursor + 80);
+      triggerBumpAndFinish(cursor + 60);
     }
 
     return () => {
@@ -415,11 +479,16 @@ export function SnakesBoard({
 
   const onBoardPlayers = displayPlayers.filter((d) => d.showOnBoard);
 
-  const handleRoll = () => {
+  const handleRoll = useCallback(() => {
     playSound("tile");
-    triggerHaptic(16);
+    triggerHaptic(10);
     sendGameAction({ type: "roll_dice" });
-  };
+  }, [sendGameAction]);
+
+  const activePlayerObj = currentTurnId ? state.players[currentTurnId] : undefined;
+  const activeGotiColor = activePlayerObj
+    ? getGotiStyle(activePlayerObj.slotIndex).fill
+    : "#FFD43B";
 
   const winnerId = state.roundWinnerId ?? state.matchWinnerId;
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
@@ -446,7 +515,9 @@ export function SnakesBoard({
             boxShadow:
               "0 20px 46px rgba(0,0,0,0.75), 0 0 30px rgba(148, 46, 255, 0.25), inset 0 1.5px 2px rgba(255,255,255,0.25)"
           }}
-          className="relative shrink-0 overflow-hidden rounded-[24px] border-2 border-[#BD83FF]/50 bg-[#16072C]/95 p-[5px]"
+          className={`relative shrink-0 overflow-hidden rounded-[24px] border-2 border-[#BD83FF]/50 bg-[#16072C]/95 p-[5px] ${
+            boardShake ? "gm-board-shake" : ""
+          }`}
         >
           {animBanner && (
             <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3.5 py-1 text-[11px] font-extrabold text-[#FFD43B] shadow-lg backdrop-blur-md">
@@ -467,6 +538,7 @@ export function SnakesBoard({
               const isFinish = sq === totalCells;
               const isStart = sq === 1;
               const alt = (sq + Math.floor((sq - 1) / side)) % 2 === 0;
+              const isFlashing = flashingSquares.has(sq);
               return (
                 <div
                   key={sq}
@@ -482,7 +554,9 @@ export function SnakesBoard({
                       ? "inset 0 2px 2px rgba(255,255,255,0.75), 0 0 14px rgba(255,212,59,0.55)"
                       : "inset 0 1.5px 1px rgba(255,255,255,0.26), inset 0 -2px 2px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.45)"
                   }}
-                  className="relative flex flex-col items-center justify-center rounded-[5px] border border-white/15"
+                  className={`relative flex flex-col items-center justify-center rounded-[5px] border border-white/15 ${
+                    isFlashing ? "gm-tile-flash" : ""
+                  }`}
                 >
                   {isFinish ? (
                     <div className="flex flex-col items-center justify-center leading-none">
@@ -654,7 +728,7 @@ export function SnakesBoard({
               })}
           </svg>
 
-          {/* Goti Tokens on Board */}
+          {/* GPU-Composited Goti Tokens on Board (translate3d only) */}
           {onBoardPlayers.map(({ sp, ov, visualPosition }) => {
             const [baseX, baseY] = ov
               ? [ov.x, ov.y]
@@ -679,34 +753,35 @@ export function SnakesBoard({
               <div
                 key={sp.playerId}
                 style={{
-                  left: `${baseX + dx}%`,
-                  top: `${baseY + dy}%`,
-                  transform: isHopping
-                    ? "translate(-50%, -70%) scale(1.28)"
-                    : isActiveAnim
-                      ? "translate(-50%, -52%) scale(1.14)"
-                      : "translate(-50%, -52%) scale(1)",
+                  transform: `translate3d(${baseX + dx}%, ${baseY + dy}%, 0)`,
                   zIndex: isActiveAnim ? 35 : isBumped ? 25 : 20,
-                  transitionProperty: isGliding ? "none" : "left, top, transform",
-                  transitionDuration: isGliding ? "0ms" : isBumped ? "460ms" : "210ms",
-                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)"
+                  transition: isGliding
+                    ? "none"
+                    : `transform ${isBumped ? "380ms" : "155ms"} cubic-bezier(0.25, 0.8, 0.25, 1)`,
+                  willChange: "transform"
                 }}
-                className="absolute will-change-[left,top,transform]"
+                className="pointer-events-none absolute inset-0"
               >
-                <GotiToken
-                  slotIndex={sp.slotIndex}
-                  size={side >= 11 ? "xs" : "sm"}
-                  activeGlow={
-                    isActiveAnim || (state.phase === "playing" && currentTurnId === sp.playerId)
-                  }
-                />
+                <div
+                  style={{ transform: "translate(-50%, -52%)" }}
+                  className="pointer-events-auto absolute left-0 top-0"
+                >
+                  <GotiToken
+                    slotIndex={sp.slotIndex}
+                    size={side >= 11 ? "xs" : "sm"}
+                    hopping={isHopping}
+                    activeGlow={
+                      isActiveAnim || (state.phase === "playing" && currentTurnId === sp.playerId)
+                    }
+                  />
+                </div>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Bottom Glassy Player Cards Dock (Image 3 style) */}
+      {/* Bottom Glassy Player Cards Dock (with GPU scaleX turn timer) */}
       <div className="relative z-20 mx-auto w-full max-w-[560px] px-2 pt-0.5">
         <div
           style={{
@@ -728,24 +803,26 @@ export function SnakesBoard({
               <div
                 key={pid}
                 style={{
-                  borderColor: isTurn ? "#FFD43B" : `${goti.fill}CC`,
+                  borderColor: isTurn ? goti.fill : `${goti.fill}55`,
                   boxShadow: isTurn
-                    ? "0 0 14px rgba(255, 212, 59, 0.45), inset 0 1px 1px rgba(255,255,255,0.22)"
-                    : `inset 0 1px 1px rgba(255,255,255,0.14), 0 0 8px ${goti.fill}28`
+                    ? `0 0 16px ${goti.fill}55, inset 0 1px 1px rgba(255,255,255,0.22)`
+                    : "inset 0 1px 1px rgba(255,255,255,0.1)"
                 }}
-                className={`relative flex flex-col items-center rounded-[14px] border-[1.5px] bg-[#29104E]/80 px-1 py-1.5 text-center transition-all ${
-                  isOffline ? "opacity-50 grayscale" : ""
+                className={`relative flex flex-col items-center rounded-[14px] border-[1.5px] bg-[#29104E]/80 px-1 py-1.5 text-center transition-[opacity,transform] duration-200 ${
+                  isTurn
+                    ? "scale-[1.03] opacity-100"
+                    : isOffline
+                      ? "opacity-35 grayscale"
+                      : "opacity-55"
                 }`}
               >
-                {isTurn && (
-                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 animate-ping rounded-full bg-[#FFD43B]" />
-                )}
                 <div className="relative">
                   <img
                     src={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
                     alt={displayName}
+                    style={{ borderColor: goti.fill }}
                     className={`h-9 w-9 rounded-full border-2 object-cover shadow ${
-                      isWinner || isTurn ? "border-[#FFD43B]" : "border-white/30"
+                      isWinner || isTurn ? "ring-2 ring-[#FFD43B]/80" : ""
                     }`}
                   />
                   {sp.hasShield && (
@@ -757,16 +834,31 @@ export function SnakesBoard({
                 <p className="mt-1 w-full truncate text-[10px] font-extrabold leading-tight text-white">
                   {displayName}
                 </p>
-                <span
-                  style={{
-                    backgroundColor: goti.fill,
-                    color: goti.textOnFill
-                  }}
-                  className="mt-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[8.5px] font-black leading-none shadow"
-                >
-                  <span>{goti.symbol}</span>
-                  <span>{displaySq === 0 ? "Gate" : `Tile ${displaySq}`}</span>
-                </span>
+                <div className="relative mt-0.5 grid h-[16px] w-full max-w-[74px] place-items-center overflow-hidden rounded-full bg-black/45 ring-1 ring-white/15">
+                  {isTurn ? (
+                    <div
+                      ref={activeTimerBarRef}
+                      style={{
+                        backgroundColor: goti.fill,
+                        transformOrigin: "left center",
+                        willChange: "transform"
+                      }}
+                      className="absolute inset-0"
+                    />
+                  ) : (
+                    <div
+                      style={{ backgroundColor: goti.fill, opacity: 0.78 }}
+                      className="absolute inset-0"
+                    />
+                  )}
+                  <span
+                    style={{ color: goti.textOnFill }}
+                    className="relative z-10 inline-flex items-center gap-0.5 px-1 text-[8.5px] font-black leading-none"
+                  >
+                    <span>{goti.symbol}</span>
+                    <span>{displaySq === 0 ? "Gate" : `Tile ${displaySq}`}</span>
+                  </span>
+                </div>
               </div>
             );
           })}
@@ -784,8 +876,12 @@ export function SnakesBoard({
         <div className="flex w-full max-w-[540px] items-center justify-center gap-2">
           <button
             type="button"
-            onClick={() => send({ type: "reaction", emoji: "😂" })}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#BD83FF]/35 bg-[#29104E]/90 text-base shadow active:scale-90"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              triggerHaptic(10);
+              send({ type: "reaction", emoji: "😂" });
+            }}
+            className="flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#BD83FF]/35 bg-[#29104E]/90 text-base shadow active:scale-90"
             aria-label="Laugh reaction"
           >
             😂
@@ -796,13 +892,18 @@ export function SnakesBoard({
             rollSeq={state.rollSeq}
             canRoll={isMyTurn}
             isBusy={isAnimating}
+            playerColor={activeGotiColor}
             onRoll={handleRoll}
           />
 
           <button
             type="button"
-            onClick={() => send({ type: "reaction", emoji: "🔥" })}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#BD83FF]/35 bg-[#29104E]/90 text-base shadow active:scale-90"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              triggerHaptic(10);
+              send({ type: "reaction", emoji: "🔥" });
+            }}
+            className="flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#BD83FF]/35 bg-[#29104E]/90 text-base shadow active:scale-90"
             aria-label="Fire reaction"
           >
             🔥
@@ -811,8 +912,12 @@ export function SnakesBoard({
           {onOpenChat && (
             <button
               type="button"
-              onClick={onOpenChat}
-              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#BD83FF]/45 bg-[#3D1A6E] text-white shadow active:scale-90"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                triggerHaptic(10);
+                onOpenChat();
+              }}
+              className="relative flex h-9 w-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#BD83FF]/45 bg-[#3D1A6E] text-white shadow active:scale-90"
               aria-label="Open chat"
             >
               <MessageCircle className="h-4 w-4 text-[#BD83FF]" />

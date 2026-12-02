@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crown, MessageCircle, Star } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -6,7 +6,7 @@ import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { LudoPublicState } from "@shared/games/ludo/types";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
-import { Dice3D, MiniDie3D } from "../components/gameplay/shared/Dice3D";
+import { MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 
@@ -15,6 +15,8 @@ interface LudoBoardProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  turnDeadline?: number | null;
+  turnTimerSeconds?: number;
   unreadChat?: boolean;
   onOpenChat?: () => void;
   sendGameAction: (action: Record<string, unknown>) => void;
@@ -70,7 +72,6 @@ function build5ArmGeometry() {
     const nextAngle = baseAngle + 72;
     const midAngle = baseAngle + 36;
 
-    // 5 cells along arm a's outgoing side + 6 up next arm + tip + corner = 13 steps
     for (let s = 0; s < 5; s++) {
       const r = 42 - s * 5.2;
       outer.push(polarToPct(baseAngle + 14, r));
@@ -82,14 +83,12 @@ function build5ArmGeometry() {
     outer.push(polarToPct(nextAngle, 46));
     outer.push(polarToPct(nextAngle + 10, 44.5));
 
-    // Home column (5 steps inward into center)
     const hCol: [number, number][] = [];
     for (let h = 0; h < 5; h++) {
       hCol.push(polarToPct(baseAngle, 39 - h * 6));
     }
     homeCols.push(hCol);
 
-    // Yard token slots between arms
     const [cx, cy] = polarToPct(midAngle, 35);
     yards.push([
       [cx - 3.2, cy - 3.2],
@@ -116,6 +115,8 @@ export function LudoBoard({
   players,
   viewerId,
   viewerAvatarUrl,
+  turnDeadline = null,
+  turnTimerSeconds = 0,
   unreadChat = false,
   onOpenChat,
   sendGameAction,
@@ -129,14 +130,134 @@ export function LudoBoard({
   const [overrides, setOverrides] = useState<Record<string, TokenAnimOverride>>({});
   const [isAnimating, setIsAnimating] = useState(false);
   const [animBanner, setAnimBanner] = useState<string | null>(null);
+  const [flashingCells, setFlashingCells] = useState<Set<string>>(() => new Set());
+  const [poppingStars, setPoppingStars] = useState<Set<number>>(() => new Set());
+  const [boardShake, setBoardShake] = useState(false);
+
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
   const roundRef = useRef<number>(state.roundNumber);
   const timersRef = useRef<number[]>([]);
-  const metaRef = useRef({ players, viewerId, lastMove: state.lastMove });
-  metaRef.current = { players, viewerId, lastMove: state.lastMove };
+  const autoMovedRollSeqRef = useRef<number>(-1);
+  const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
+
+  const metaRef = useRef({
+    players,
+    viewerId,
+    lastMove: state.lastMove,
+    armCount: state.armCount,
+    outerLength: state.outerLength,
+    homeFinishProgress: state.homeFinishProgress,
+    safeOuterIndices: state.safeOuterIndices,
+    ludoPlayers: state.players
+  });
+  metaRef.current = {
+    players,
+    viewerId,
+    lastMove: state.lastMove,
+    armCount: state.armCount,
+    outerLength: state.outerLength,
+    homeFinishProgress: state.homeFinishProgress,
+    safeOuterIndices: state.safeOuterIndices,
+    ludoPlayers: state.players
+  };
+
+  const triggerRollAction = useCallback(() => {
+    playSound("tile");
+    triggerHaptic(10);
+    sendGameAction({ type: "roll_dice" });
+  }, [sendGameAction]);
+
+  const activePlayerObj = currentTurnId ? state.players[currentTurnId] : undefined;
+  const activeGotiColor = activePlayerObj
+    ? getGotiStyle(activePlayerObj.slotIndex).fill
+    : "#FFD43B";
+
+  const {
+    lifecycle: diceLifecycle,
+    displayFace: diceDisplayFace,
+    isRolling: diceIsRolling,
+    triggerRoll
+  } = useDiceLifecycle({
+    value: state.diceValue,
+    rollSeq: state.rollSeq,
+    canRoll: isMyTurn && state.turnStep === "awaiting_roll" && !isAnimating,
+    isBusy: isAnimating,
+    onRoll: triggerRollAction
+  });
+
+  // GPU scaleX timer countdown on the active player's integrated color nameplate
+  useEffect(() => {
+    const bar = activeTimerBarRef.current;
+    if (!bar) return;
+
+    if (
+      state.phase !== "playing" ||
+      !turnDeadline ||
+      !turnTimerSeconds ||
+      turnTimerSeconds <= 0
+    ) {
+      bar.style.transform = "scaleX(1)";
+      return;
+    }
+
+    const totalMs = turnTimerSeconds * 1000;
+    let rafId = 0;
+
+    const tick = () => {
+      const rem = Math.max(0, turnDeadline - Date.now());
+      const ratio = Math.min(1, rem / totalMs);
+      if (activeTimerBarRef.current) {
+        activeTimerBarRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+      if (rem > 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [currentTurnId, turnDeadline, turnTimerSeconds, state.phase, state.rollSeq]);
+
+  const handleMoveToken = useCallback(
+    (tokenIndex: number) => {
+      playSound("card");
+      triggerHaptic(10);
+      sendGameAction({ type: "move_token", tokenIndex });
+    },
+    [sendGameAction]
+  );
+
+  // Auto-move single legal token after a 150ms beat once dice settles
+  useEffect(() => {
+    if (
+      !isMyTurn ||
+      state.turnStep !== "awaiting_move" ||
+      isAnimating ||
+      diceIsRolling ||
+      state.legalTokenIndices.length !== 1
+    ) {
+      return;
+    }
+    if (autoMovedRollSeqRef.current === state.rollSeq) return;
+    const onlyTok = state.legalTokenIndices[0]!;
+    const id = window.setTimeout(() => {
+      autoMovedRollSeqRef.current = state.rollSeq;
+      handleMoveToken(onlyTok);
+    }, 150);
+    return () => window.clearTimeout(id);
+  }, [
+    isMyTurn,
+    state.turnStep,
+    state.rollSeq,
+    state.legalTokenIndices,
+    isAnimating,
+    diceIsRolling,
+    handleMoveToken
+  ]);
 
   const lastMoveSeq = state.lastMove?.seq ?? 0;
 
+  // Snappy 135ms cell-by-cell hop + tile trail flash + safe star pop + capture micro-shake
   useLayoutEffect(() => {
     const move = metaRef.current.lastMove;
     if (roundRef.current !== state.roundNumber || !move) {
@@ -147,6 +268,9 @@ export function LudoBoard({
       setOverrides({});
       setIsAnimating(false);
       setAnimBanner(null);
+      setFlashingCells(new Set());
+      setPoppingStars(new Set());
+      setBoardShake(false);
       return;
     }
 
@@ -159,6 +283,7 @@ export function LudoBoard({
     const path =
       move.pathProgresses.length > 0 ? move.pathProgresses : [move.toProgress];
     const moverKey = `${move.playerId}_${move.tokenIndex}`;
+    const moverLP = metaRef.current.ludoPlayers[move.playerId];
     const moverPlayer = metaRef.current.players.find((p) => p.id === move.playerId);
     const moverName =
       move.playerId === metaRef.current.viewerId ? "You" : moverPlayer?.name ?? "Player";
@@ -177,20 +302,62 @@ export function LudoBoard({
     setIsAnimating(true);
     setAnimBanner(
       move.fromProgress === -1
-        ? `${moverName} entered the board`
-        : `${moverName} moving ${path.length} step${path.length > 1 ? "s" : ""}`
+        ? `${moverName} entered!`
+        : `${moverName} +${path.length}`
     );
 
-    const STEP_MS = 230;
+    const STEP_MS = 135;
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
     };
 
+    const flashCellForProgress = (prog: number, isLanding: boolean) => {
+      if (!moverLP) return;
+      const { outerLength, homeFinishProgress, safeOuterIndices } = metaRef.current;
+      if (prog < 0 || prog >= homeFinishProgress) return;
+      if (prog <= outerLength - 2) {
+        const outerIdx = (moverLP.armIndex * 13 + prog) % outerLength;
+        const key = `o:${outerIdx}`;
+        setFlashingCells((prev) => new Set(prev).add(key));
+        sched(() => {
+          setFlashingCells((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+        }, 200);
+
+        if (isLanding && safeOuterIndices.includes(outerIdx)) {
+          setPoppingStars((prev) => new Set(prev).add(outerIdx));
+          sched(() => {
+            setPoppingStars((prev) => {
+              const next = new Set(prev);
+              next.delete(outerIdx);
+              return next;
+            });
+          }, 260);
+        }
+      } else {
+        const homeIdx = prog - (outerLength - 1);
+        const key = `h:${moverLP.armIndex}:${homeIdx}`;
+        setFlashingCells((prev) => new Set(prev).add(key));
+        sched(() => {
+          setFlashingCells((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+        }, 200);
+      }
+    };
+
     path.forEach((prog, stepIdx) => {
-      const at = 35 + stepIdx * STEP_MS;
+      const at = 15 + stepIdx * STEP_MS;
+      const isLast = stepIdx === path.length - 1;
       sched(() => {
         playSound("tile");
+        flashCellForProgress(prog, isLast);
         setOverrides((prev) => ({
           ...prev,
           [moverKey]: { progress: prog, hopping: true, active: true }
@@ -204,30 +371,20 @@ export function LudoBoard({
               [moverKey]: { ...cur, hopping: false }
             };
           });
-        }, 135);
+        }, 100);
       }, at);
     });
 
-    const landTime = 35 + path.length * STEP_MS + 110;
+    const landTime = 15 + path.length * STEP_MS + 40;
 
     if (move.captures.length > 0) {
       sched(() => {
         playSound("uno");
-        setAnimBanner(`Captured opponent goti!`);
-        setOverrides((prev) => {
-          const next = { ...prev };
-          for (const cap of move.captures) {
-            next[`${cap.playerId}_${cap.tokenIndex}`] = {
-              progress: cap.fromProgress,
-              hopping: true,
-              returning: true
-            };
-          }
-          return next;
-        });
-      }, landTime);
+        triggerHaptic(24);
+        setAnimBanner("Cut! +Bonus Roll");
+        setBoardShake(true);
+        sched(() => setBoardShake(false), 130);
 
-      sched(() => {
         setOverrides((prev) => {
           const next = { ...prev };
           for (const cap of move.captures) {
@@ -239,7 +396,7 @@ export function LudoBoard({
           }
           return next;
         });
-      }, landTime + 170);
+      }, landTime);
 
       sched(() => {
         finished = true;
@@ -247,7 +404,7 @@ export function LudoBoard({
         setOverrides({});
         setIsAnimating(false);
         setAnimBanner(null);
-      }, landTime + 680);
+      }, landTime + 340);
     } else {
       sched(() => {
         finished = true;
@@ -255,7 +412,7 @@ export function LudoBoard({
         setOverrides({});
         setIsAnimating(false);
         setAnimBanner(null);
-      }, landTime + 90);
+      }, landTime + 60);
     }
 
     return () => {
@@ -268,9 +425,11 @@ export function LudoBoard({
   }, [lastMoveSeq, state.roundNumber]);
 
   const armToSlot = new Map<number, number>();
+  const armToPlayer = new Map<number, string>();
   for (const pid of state.playerOrder) {
     const lp = state.players[pid]!;
     armToSlot.set(lp.armIndex, lp.slotIndex);
+    armToPlayer.set(lp.armIndex, pid);
   }
 
   const getTokenPositionPct = (
@@ -318,7 +477,6 @@ export function LudoBoard({
     return GEOM_5ARM.outer[outer] ?? [50, 50];
   };
 
-  // Group tokens sharing exact coordinates so they fan slightly without overlapping
   const allTokens: {
     playerId: string;
     slotIndex: number;
@@ -339,6 +497,7 @@ export function LudoBoard({
       const [x, y] = getTokenPositionPct(lp.armIndex, effectiveProgress, tok.index);
       const legal =
         !isAnimating &&
+        !diceIsRolling &&
         isMyTurn &&
         pid === viewerId &&
         state.turnStep === "awaiting_move" &&
@@ -357,96 +516,135 @@ export function LudoBoard({
     });
   }
 
-  const handleRoll = () => {
-    playSound("tile");
-    triggerHaptic(16);
-    sendGameAction({ type: "roll_dice" });
-  };
-
-  const handleMoveToken = (tokenIndex: number) => {
-    playSound("card");
-    triggerHaptic(18);
-    sendGameAction({ type: "move_token", tokenIndex });
-  };
-
   const winnerId = state.roundWinnerId ?? state.matchWinnerId;
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
 
-  const topSeats = state.playerOrder.slice(0, 2);
-  const bottomSeats = state.playerOrder.slice(2);
+  const canTapRollNow =
+    isMyTurn && state.turnStep === "awaiting_roll" && !isAnimating && !diceIsRolling;
 
-  const renderPlayerCard = (pid: string, compact = false) => {
+  const renderCornerPod = (pid: string | undefined, side: "left" | "right", compact = false) => {
+    if (!pid) return <div key={`empty_${side}_${compact}`} />;
     const pl = players.find((p) => p.id === pid);
     const lp = state.players[pid]!;
     const goti = getGotiStyle(lp.slotIndex);
     const isTurn = state.phase === "playing" && currentTurnId === pid;
-    const isWinner = winnerId === pid;
     const isOffline = Boolean(pl && !pl.connected && !pl.isBot);
     const displayName = pid === viewerId ? "You" : pl?.name ?? pid;
+    const isInteractivePod = isTurn && canTapRollNow && pid === viewerId;
 
     return (
       <div
         key={pid}
-        style={{
-          borderColor: isTurn ? "#FFD43B" : `${goti.fill}CC`,
-          boxShadow: isTurn
-            ? "0 0 18px rgba(255, 212, 59, 0.42), inset 0 1px 1px rgba(255,255,255,0.22)"
-            : `0 6px 14px rgba(0,0,0,0.45), 0 0 10px ${goti.fill}33, inset 0 1px 1px rgba(255,255,255,0.16)`
-        }}
-        className={`relative flex items-center justify-between gap-2 overflow-hidden rounded-[18px] border-[1.5px] bg-[#210D3E]/85 backdrop-blur-md transition-all ${
-          compact ? "px-2 py-1.5" : "px-2.5 py-1.5"
-        } ${isOffline ? "opacity-55 grayscale" : ""}`}
+        role={isInteractivePod ? "button" : undefined}
+        tabIndex={isInteractivePod ? 0 : undefined}
+        aria-label={isInteractivePod ? "Tap pod to roll dice" : undefined}
+        onPointerDown={
+          isInteractivePod
+            ? (e) => {
+                e.preventDefault();
+                triggerRoll();
+              }
+            : undefined
+        }
+        onKeyDown={
+          isInteractivePod
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  triggerRoll();
+                }
+              }
+            : undefined
+        }
+        style={
+          {
+            "--player-color": goti.fill,
+            willChange: "transform"
+          } as React.CSSProperties
+        }
+        className={`flex items-center gap-2 rounded-2xl px-1.5 py-1 transition-[opacity,transform] duration-200 ${
+          side === "right" ? "flex-row-reverse justify-self-end" : "justify-self-start"
+        } ${
+          isTurn
+            ? "scale-[1.04] opacity-100"
+            : isOffline
+              ? "opacity-30 grayscale"
+              : "opacity-45"
+        } ${isInteractivePod ? "cursor-pointer touch-manipulation active:scale-95" : ""}`}
       >
-        {/* Subtle team gradient glow */}
-        <span
-          aria-hidden="true"
-          style={{
-            background: `linear-gradient(125deg, ${goti.fill}2A 0%, transparent 65%)`
-          }}
-          className="pointer-events-none absolute inset-0"
-        />
-
-        <div className="relative z-10 flex min-w-0 items-center gap-2">
-          <div className="relative shrink-0">
+        {/* Profile Column: Avatar + Integrated Color Nameplate & Timer Bar */}
+        <div className="flex flex-col items-center gap-1">
+          <div className="relative">
             <img
               src={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
               alt={displayName}
-              style={{
-                borderColor: isWinner || isTurn ? "#FFD43B" : goti.fill
-              }}
-              className={`rounded-xl border-2 object-cover shadow ${
-                compact ? "h-8 w-8" : "h-9 w-9"
+              style={{ borderColor: goti.fill }}
+              className={`rounded-[11px] border-2 object-cover shadow-md ${
+                compact ? "h-10 w-10" : "h-11 w-11"
               }`}
             />
-            {isTurn && (
-              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 animate-ping rounded-full bg-[#FFD43B]" />
-            )}
+            <span
+              style={{
+                backgroundColor: goti.fill,
+                color: goti.textOnFill
+              }}
+              className="absolute -bottom-1 -right-1 rounded-full border border-white/60 px-1 text-[8px] font-black leading-tight shadow"
+            >
+              {goti.symbol}
+              {lp.finishedCount}/{state.config.tokensPerPlayer}
+            </span>
           </div>
-          <div className="min-w-0">
-            <p className="truncate font-display text-[11px] font-extrabold leading-tight text-white">
-              {displayName}
-            </p>
-            <div className="mt-0.5 flex items-center gap-1">
-              <span
+
+          {/* Integrated Solid/Timer Color Pill */}
+          <div className="relative grid h-[18px] w-[62px] place-items-center overflow-hidden rounded-full bg-black/45 shadow-inner ring-1 ring-white/15">
+            {isTurn ? (
+              <div
+                ref={activeTimerBarRef}
                 style={{
                   backgroundColor: goti.fill,
-                  color: goti.textOnFill
+                  transformOrigin: "left center",
+                  willChange: "transform"
                 }}
-                className="rounded-full px-1.5 py-[0.5px] text-[8.5px] font-black leading-tight shadow"
-              >
-                {goti.symbol} {lp.finishedCount}/{state.config.tokensPerPlayer}
-              </span>
-            </div>
+                className="absolute inset-0"
+              />
+            ) : (
+              <div
+                style={{ backgroundColor: goti.fill, opacity: 0.78 }}
+                className="absolute inset-0"
+              />
+            )}
+            <span
+              style={{ color: goti.textOnFill }}
+              className="relative z-10 max-w-[54px] truncate px-1 text-[10px] font-extrabold leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]"
+            >
+              {displayName}
+            </span>
           </div>
         </div>
 
-        <div className="relative z-10 shrink-0">
-          <MiniDie3D
-            value={isTurn && state.diceValue ? state.diceValue : ((lp.slotIndex % 6) + 1)}
-            tintHex={isTurn && state.diceValue ? undefined : goti.fill}
-            size="sm"
-            glow={isTurn}
-          />
+        {/* Recessed Dice Slot — active dice renders ONLY inside the active player's slot */}
+        <div
+          style={{
+            boxShadow: isTurn
+              ? `inset 0 2px 5px rgba(0,0,0,0.45), 0 0 12px ${goti.fill}55`
+              : "inset 0 2px 6px rgba(0,0,0,0.5)"
+          }}
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-[13px] border border-white/10 bg-black/30"
+        >
+          {isTurn ? (
+            <MiniDie3D
+              value={diceDisplayFace}
+              size="md"
+              playerColor={activeGotiColor}
+              lifecycle={diceLifecycle}
+              glow={isInteractivePod || diceLifecycle === "rolled-six"}
+            />
+          ) : (
+            <span
+              style={{ borderColor: `${goti.fill}44` }}
+              className="h-5 w-5 rounded-md border border-dashed opacity-35"
+            />
+          )}
         </div>
       </div>
     );
@@ -472,36 +670,46 @@ export function LudoBoard({
         src="/assets/backgrounds/uno-lounge-bg.jpg"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26"
       />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(148,46,255,0.22),transparent_60%),linear-gradient(to_bottom,rgba(23,11,43,0.88),rgba(20,7,36,0.96))]"
       />
 
-      {/* Top Glassy Player Row */}
-      <div className="relative z-20 mx-auto grid w-full max-w-[540px] grid-cols-2 gap-2 px-2 pt-1.5">
-        {topSeats.map((pid) => renderPlayerCard(pid))}
+      {/* Top Mirrored Corner Pods */}
+      <div className="relative z-20 mx-auto grid w-full max-w-[540px] grid-cols-2 items-center px-2 pt-1">
+        {state.armCount === 4 ? (
+          <>
+            {renderCornerPod(armToPlayer.get(0), "left")}
+            {renderCornerPod(armToPlayer.get(1), "right")}
+          </>
+        ) : (
+          <>
+            {renderCornerPod(state.playerOrder[0], "left")}
+            {renderCornerPod(state.playerOrder[1], "right")}
+          </>
+        )}
       </div>
 
       {/* Center 3D Glassy Ludo Board */}
-      <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 py-1">
+      <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 py-0.5">
         <div
           style={{
-            width:
-              bottomSeats.length > 0
-                ? "min(96vw, 540px, 53dvh)"
-                : "min(96vw, 560px, 60dvh)",
+            width: "min(96vw, 540px, 55dvh)",
             boxShadow:
               "0 18px 44px rgba(0,0,0,0.72), 0 0 28px rgba(148, 46, 255, 0.25), inset 0 1.5px 2px rgba(255,255,255,0.22)"
           }}
-          className="relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 border-[#BD83FF]/50 bg-[#1B0936]/95 p-1"
+          className={`relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 border-[#BD83FF]/50 bg-[#1B0936]/95 p-1 ${
+            boardShake ? "gm-board-shake" : ""
+          }`}
         >
           {animBanner && (
-            <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3.5 py-1 text-[11px] font-extrabold text-[#FFD43B] shadow-lg backdrop-blur-md">
+            <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3 py-0.5 text-[11px] font-extrabold text-[#FFD43B] shadow-lg backdrop-blur-md">
               {animBanner}
             </div>
           )}
+
           {state.armCount === 4 ? (
             <div className="relative h-full w-full overflow-hidden rounded-[20px]">
               {/* 15x15 3D Beveled Track & Home Grid */}
@@ -510,7 +718,6 @@ export function LudoBoard({
                   const row = Math.floor(idx / 15);
                   const col = idx % 15;
 
-                  // Yard Quadrants & Center 3x3 rendered by dedicated 3D beveled overlays below
                   if (
                     (col < 6 && row < 6) ||
                     (col > 8 && row < 6) ||
@@ -521,14 +728,19 @@ export function LudoBoard({
                     return <div key={idx} className="pointer-events-none" />;
                   }
 
-                  // Check Home Columns
                   let homeArm: number | null = null;
+                  let homeCellIdx = -1;
                   HOME_COLS_15X15.forEach((cells, armIdx) => {
-                    if (cells.some(([c, r]) => c === col && r === row)) homeArm = armIdx;
+                    const found = cells.findIndex(([c, r]) => c === col && r === row);
+                    if (found !== -1) {
+                      homeArm = armIdx;
+                      homeCellIdx = found;
+                    }
                   });
                   if (homeArm !== null) {
                     const slot = armToSlot.get(homeArm);
                     const style = slot !== undefined ? getGotiStyle(slot) : null;
+                    const isFlashing = flashingCells.has(`h:${homeArm}:${homeCellIdx}`);
                     return (
                       <div
                         key={idx}
@@ -539,12 +751,13 @@ export function LudoBoard({
                           boxShadow:
                             "inset 0 1px 1px rgba(255,255,255,0.45), 0 1px 2px rgba(0,0,0,0.45)"
                         }}
-                        className="rounded-[4px] border border-white/25"
+                        className={`relative rounded-[4px] border border-white/25 ${
+                          isFlashing ? "gm-tile-flash" : ""
+                        }`}
                       />
                     );
                   }
 
-                  // Outer Track + Start/Safe Stars
                   const outerIdx = OUTER_15X15.findIndex(
                     ([c, r]) => c === col && r === row
                   );
@@ -555,6 +768,8 @@ export function LudoBoard({
                     startSlot !== undefined ? getGotiStyle(startSlot) : null;
                   const isSafe =
                     outerIdx !== -1 && state.safeOuterIndices.includes(outerIdx);
+                  const isFlashing = outerIdx !== -1 && flashingCells.has(`o:${outerIdx}`);
+                  const isStarPopping = outerIdx !== -1 && poppingStars.has(outerIdx);
 
                   return (
                     <div
@@ -566,14 +781,18 @@ export function LudoBoard({
                         boxShadow:
                           "inset 0 1px 1px rgba(255,255,255,0.28), 0 1px 3px rgba(0,0,0,0.45)"
                       }}
-                      className="flex items-center justify-center rounded-[4px] border border-white/15"
+                      className={`relative flex items-center justify-center rounded-[4px] border border-white/15 ${
+                        isFlashing ? "gm-tile-flash" : ""
+                      }`}
                     >
                       {isSafe && (
                         <Star
                           style={{
                             filter: "drop-shadow(0 0 5px rgba(255, 212, 59, 0.95))"
                           }}
-                          className="h-3 w-3 fill-[#FFD43B] text-[#FFE885]"
+                          className={`h-3 w-3 fill-[#FFD43B] text-[#FFE885] ${
+                            isStarPopping ? "gm-star-pop" : ""
+                          }`}
                         />
                       )}
                     </div>
@@ -592,32 +811,27 @@ export function LudoBoard({
                 return (
                   <div
                     key={`yard_${arm}`}
-                    style={{
-                      left,
-                      top,
-                      width: "40%",
-                      height: "40%"
-                    }}
+                    style={{ left, top, width: "40%", height: "40%" }}
                     className="pointer-events-none absolute p-[2.5%]"
                   >
                     <div
                       style={{
                         background: `linear-gradient(145deg, ${border}77 0%, ${fill} 38%, #15072A 135%)`,
-                        boxShadow: `inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -3px 6px rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.55)`
+                        boxShadow:
+                          "inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -3px 6px rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.55)"
                       }}
                       className="relative h-full w-full rounded-[16px] border border-white/35 p-[11%]"
                     >
-                      {/* Inner recessed glassy tray */}
                       <div
                         style={{
-                          background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16), rgba(16,6,34,0.52))`,
+                          background:
+                            "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16), rgba(16,6,34,0.52))",
                           boxShadow:
                             "inset 0 4px 10px rgba(0,0,0,0.55), 0 1px 1px rgba(255,255,255,0.28)"
                         }}
                         className="relative h-full w-full rounded-[12px] border border-white/20"
                       />
 
-                      {/* 4 Sunken Circular Goti Sockets aligned exactly with YARD_CENTERS_15X15 */}
                       {slots.map(([cx, cy], sIdx) => {
                         const lx = ((cx - qx + 0.5) / 6) * 100;
                         const ly = ((cy - qy + 0.5) / 6) * 100;
@@ -731,17 +945,20 @@ export function LudoBoard({
               {GEOM_5ARM.homeCols.map((cells, armIdx) => {
                 const slot = armToSlot.get(armIdx) ?? armIdx;
                 const style = getGotiStyle(slot);
-                return cells.map(([x, y], hIdx) => (
-                  <circle
-                    key={`h_${armIdx}_${hIdx}`}
-                    cx={x}
-                    cy={y}
-                    r="2.45"
-                    fill={style.fill}
-                    stroke="#FFFFFF"
-                    strokeWidth="0.45"
-                  />
-                ));
+                return cells.map(([x, y], hIdx) => {
+                  const flash = flashingCells.has(`h:${armIdx}:${hIdx}`);
+                  return (
+                    <circle
+                      key={`h_${armIdx}_${hIdx}`}
+                      cx={x}
+                      cy={y}
+                      r="2.45"
+                      fill={flash ? "#FFFFFF" : style.fill}
+                      stroke="#FFFFFF"
+                      strokeWidth="0.45"
+                    />
+                  );
+                });
               })}
 
               {GEOM_5ARM.outer.map(([x, y], oIdx) => {
@@ -751,17 +968,17 @@ export function LudoBoard({
                   ? getGotiStyle(armToSlot.get(armIdx) ?? armIdx)
                   : null;
                 const isSafe = state.safeOuterIndices.includes(oIdx);
+                const flash = flashingCells.has(`o:${oIdx}`);
                 return (
-                  <g key={`o_${oIdx}`}>
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r="2.45"
-                      fill={style ? style.fill : "#3D186E"}
-                      stroke={isSafe ? "#FFD43B" : "rgba(255,255,255,0.4)"}
-                      strokeWidth={isSafe ? "0.7" : "0.35"}
-                    />
-                  </g>
+                  <circle
+                    key={`o_${oIdx}`}
+                    cx={x}
+                    cy={y}
+                    r="2.45"
+                    fill={flash ? "#FFFFFF" : style ? style.fill : "#3D186E"}
+                    stroke={isSafe ? "#FFD43B" : "rgba(255,255,255,0.4)"}
+                    strokeWidth={isSafe ? "0.7" : "0.35"}
+                  />
                 );
               })}
 
@@ -779,7 +996,7 @@ export function LudoBoard({
             </svg>
           )}
 
-          {/* Render Interactive 3D Sculpted Goti Tokens */}
+          {/* GPU-Composited 3D Goti Layer (translate3d only — zero top/left thrash) */}
           {allTokens.map((t) => {
             const sameSpot = allTokens.filter(
               (other) => Math.abs(other.x - t.x) < 1 && Math.abs(other.y - t.y) < 1
@@ -793,55 +1010,63 @@ export function LudoBoard({
               <div
                 key={`${t.playerId}_${t.tokenIndex}`}
                 style={{
-                  left: `${t.x + dx}%`,
-                  top: `${t.y + dy}%`,
-                  transform: t.hopping
-                    ? "translate(-50%, -70%) scale(1.26)"
-                    : t.activeAnim
-                      ? "translate(-50%, -52%) scale(1.1)"
-                      : "translate(-50%, -52%) scale(1)",
+                  transform: `translate3d(${t.x + dx}%, ${t.y + dy}%, 0)`,
                   zIndex: t.activeAnim ? 36 : t.legal ? 30 : t.returning ? 25 : 15,
-                  transitionProperty: "left, top, transform",
-                  transitionDuration: t.returning ? "460ms" : "210ms",
-                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)"
+                  transition: `transform ${
+                    t.returning ? "320ms" : "135ms"
+                  } cubic-bezier(0.25, 0.8, 0.25, 1)`,
+                  willChange: "transform"
                 }}
-                className="absolute will-change-[left,top,transform]"
+                className="pointer-events-none absolute inset-0"
               >
-                <GotiToken
-                  slotIndex={t.slotIndex}
-                  size={state.armCount === 5 ? "xs" : "sm"}
-                  highlight={t.legal}
-                  activeGlow={t.activeAnim}
-                  onClick={t.legal ? () => handleMoveToken(t.tokenIndex) : undefined}
-                />
+                <div
+                  style={{ transform: "translate(-50%, -52%)" }}
+                  className="pointer-events-auto absolute left-0 top-0"
+                >
+                  <GotiToken
+                    slotIndex={t.slotIndex}
+                    size={state.armCount === 5 ? "xs" : "sm"}
+                    highlight={t.legal}
+                    hopping={t.hopping}
+                    activeGlow={t.activeAnim}
+                    onClick={t.legal ? () => handleMoveToken(t.tokenIndex) : undefined}
+                  />
+                </div>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Bottom Glassy Player Row (for 3–5 players) */}
-      {bottomSeats.length > 0 && (
-        <div
-          className={`relative z-20 mx-auto grid w-full max-w-[540px] gap-2 px-2 pb-1 ${
-            bottomSeats.length >= 3 ? "grid-cols-3" : "grid-cols-2"
-          }`}
-        >
-          {bottomSeats.map((pid) => renderPlayerCard(pid, bottomSeats.length >= 3))}
-        </div>
-      )}
-
-      {/* Bottom Roll / Pick Controls + Glassy Reaction/Chat Dock */}
-      <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#120624] via-[#120624]/92 to-transparent px-3 pb-2.5 pt-1">
-        {(animBanner || state.lastEvent) && (
-          <p className="rounded-full bg-[#34145B]/85 px-3 py-0.5 text-center text-[10.5px] font-bold text-[#D8C9EA]">
-            {animBanner ?? state.lastEvent}
-          </p>
+      {/* Bottom Mirrored Corner Pods */}
+      <div
+        className={`relative z-20 mx-auto grid w-full max-w-[540px] items-center px-2 pb-1 ${
+          state.armCount === 5 ? "grid-cols-3" : "grid-cols-2"
+        }`}
+      >
+        {state.armCount === 4 ? (
+          <>
+            {renderCornerPod(armToPlayer.get(3), "left")}
+            {renderCornerPod(armToPlayer.get(2), "right")}
+          </>
+        ) : (
+          <>
+            {renderCornerPod(state.playerOrder[2], "left", true)}
+            {renderCornerPod(state.playerOrder[3], "left", true)}
+            {renderCornerPod(state.playerOrder[4], "right", true)}
+          </>
         )}
+      </div>
 
-        {!isAnimating && isMyTurn && state.turnStep === "awaiting_move" ? (
+      {/* Compact Footer Dock: Status / Choice Pills + Reactions + Chat */}
+      <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#120624] via-[#120624]/92 to-transparent px-3 pb-2.5 pt-0.5">
+        {!isAnimating &&
+        !diceIsRolling &&
+        isMyTurn &&
+        state.turnStep === "awaiting_move" &&
+        state.legalTokenIndices.length > 1 ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <span className="rounded-full bg-[#FFD43B] px-3 py-1.5 font-display text-xs font-black text-[#170B2B] shadow">
+            <span className="rounded-full bg-[#FFD43B] px-2.5 py-1 font-display text-[11px] font-black text-[#170B2B] shadow">
               Rolled {state.diceValue}
             </span>
             {state.legalTokenIndices.map((tokIdx) => {
@@ -851,8 +1076,17 @@ export function LudoBoard({
                 <button
                   key={tokIdx}
                   type="button"
-                  onClick={() => handleMoveToken(tokIdx)}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#FFD43B] bg-[#34145B]/90 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-md backdrop-blur active:scale-95"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleMoveToken(tokIdx);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleMoveToken(tokIdx);
+                    }
+                  }}
+                  className="inline-flex cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#FFD43B] bg-[#34145B]/90 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-md backdrop-blur active:scale-95"
                 >
                   <GotiToken slotIndex={myLP.slotIndex} size="xs" variant="badge" />
                   <span>
@@ -863,23 +1097,24 @@ export function LudoBoard({
             })}
           </div>
         ) : (
-          <Dice3D
-            value={state.diceValue}
-            rollSeq={state.rollSeq}
-            canRoll={isMyTurn && state.turnStep === "awaiting_roll"}
-            isBusy={isAnimating}
-            onRoll={handleRoll}
-          />
+          (animBanner || state.lastEvent) && (
+            <p className="rounded-full bg-[#34145B]/80 px-3 py-0.5 text-center text-[10.5px] font-bold text-[#D8C9EA]">
+              {animBanner ?? state.lastEvent}
+            </p>
+          )
         )}
 
-        {/* Quick Reaction & Chat Pill Bar */}
         <div className="flex items-center gap-1.5 rounded-full border border-[#BD83FF]/30 bg-[#230E44]/85 px-2.5 py-1 shadow-lg backdrop-blur-md">
           {["😎", "🦊", "🔥", "😂"].map((emoji) => (
             <button
               key={emoji}
               type="button"
-              onClick={() => send({ type: "reaction", emoji })}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-sm transition hover:bg-white/20 active:scale-90"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                triggerHaptic(10);
+                send({ type: "reaction", emoji });
+              }}
+              className="flex h-7 w-7 cursor-pointer touch-manipulation items-center justify-center rounded-full bg-white/10 text-sm transition hover:bg-white/20 active:scale-90"
               aria-label={`React ${emoji}`}
             >
               {emoji}
@@ -888,8 +1123,12 @@ export function LudoBoard({
           {onOpenChat && (
             <button
               type="button"
-              onClick={onOpenChat}
-              className="relative ml-1 inline-flex items-center gap-1 rounded-full border border-[#BD83FF]/45 bg-[#3D1A6E] px-2.5 py-1 text-[11px] font-extrabold text-white active:scale-95"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                triggerHaptic(10);
+                onOpenChat();
+              }}
+              className="relative ml-1 inline-flex cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#BD83FF]/45 bg-[#3D1A6E] px-2.5 py-1 text-[11px] font-extrabold text-white active:scale-95"
             >
               <MessageCircle className="h-3.5 w-3.5 text-[#BD83FF]" />
               <span>Chat</span>
