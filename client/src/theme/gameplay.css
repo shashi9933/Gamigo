@@ -28,15 +28,19 @@
 
 @keyframes gmActiveTurnGlow {
   0%, 100% {
-    box-shadow: 0 0 0 2px #FFD43B, 0 0 16px rgba(255, 212, 59, 0.7), 0 0 28px rgba(148, 46, 255, 0.5);
+    transform: scale(1);
+    opacity: 0.92;
   }
   50% {
-    box-shadow: 0 0 0 3px #FF9E24, 0 0 24px rgba(255, 158, 36, 0.9), 0 0 36px rgba(148, 46, 255, 0.7);
+    transform: scale(1.04);
+    opacity: 1;
   }
 }
 
 .animate-gm-active-avatar {
+  box-shadow: 0 0 0 2px #FFD43B, 0 0 14px rgba(255, 212, 59, 0.65);
   animation: gmActiveTurnGlow 1.8s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes gmConfettiDrop {
@@ -67,10 +71,10 @@
 
 @keyframes gmDiceInvite {
   0%, 100% {
-    box-shadow: 0 4px 0 #BAC4DC, 0 0 0 0 var(--player-color, #FFD43B);
+    transform: scale(1);
   }
   50% {
-    box-shadow: 0 4px 0 #BAC4DC, 0 0 0 9px rgba(255, 255, 255, 0);
+    transform: scale(1.055);
   }
 }
 
@@ -121,11 +125,17 @@
 
 @keyframes gmSixGlow {
   0% {
-    box-shadow: 0 4px 0 #BAC4DC, 0 0 0 0 rgba(255, 200, 0, 0.92);
+    transform: scale(1.08);
+    opacity: 0.9;
   }
   100% {
-    box-shadow: 0 4px 0 #BAC4DC, 0 0 0 18px rgba(255, 200, 0, 0);
+    transform: scale(1);
+    opacity: 1;
   }
+}
+
+.gm-board-contain {
+  contain: layout paint;
 }
 
 @keyframes gmPlayableBounce {

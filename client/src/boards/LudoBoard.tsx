@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Crown, Mic, MicOff, Star } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -154,6 +154,289 @@ interface TokenAnimOverride {
   active?: boolean;
 }
 
+function easeInOutQuad(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+const HOME_TRIANGLES_4 = [
+  { arm: 0, points: "0,0 50,50 0,100" },
+  { arm: 1, points: "0,0 100,0 50,50" },
+  { arm: 2, points: "100,0 100,100 50,50" },
+  { arm: 3, points: "0,100 100,100 50,50" }
+];
+
+const YARD_QUADRANTS_4: { arm: number; left: string; top: string; qx: number; qy: number }[] = [
+  { arm: 0, left: "0%", top: "0%", qx: 0, qy: 0 },
+  { arm: 1, left: "60%", top: "0%", qx: 9, qy: 0 },
+  { arm: 2, left: "60%", top: "60%", qx: 9, qy: 9 },
+  { arm: 3, left: "0%", top: "60%", qx: 0, qy: 9 }
+];
+
+interface LudoStaticBoardProps {
+  armCount: number;
+  armShift: number;
+  outerLength: number;
+  safeOuterIndices: number[];
+  quadSlots: (number | undefined)[];
+  armToSlotEntries: Array<[number, number]>;
+  boardTheme: ReturnType<typeof getBoardTheme>;
+}
+
+const LudoStaticBoard = memo(function LudoStaticBoard({
+  armCount,
+  armShift,
+  outerLength,
+  safeOuterIndices,
+  quadSlots,
+  armToSlotEntries,
+  boardTheme
+}: LudoStaticBoardProps) {
+  const safeSet = new Set(safeOuterIndices);
+  const armToSlot = new Map(armToSlotEntries);
+
+  const toLogicalOuter = (visualOuterIdx: number) =>
+    (visualOuterIdx - armShift * 13 + outerLength * 2) % outerLength;
+
+  if (armCount === 4) {
+    return (
+      <div className="relative h-full w-full overflow-hidden rounded-[20px]">
+        <div
+          style={{ backgroundColor: boardTheme.boardGridBg }}
+          className="grid h-full w-full grid-cols-15 grid-rows-15 gap-[1.5px] p-[1px]"
+        >
+          {CELL_15X15_META.map((cell, idx) => {
+            if (cell.isDead) {
+              return <div key={idx} className="pointer-events-none" />;
+            }
+
+            const { homeArm, outerIdx, isStartArm } = cell;
+            if (homeArm !== null) {
+              const slot = quadSlots[homeArm];
+              const style = slot !== undefined ? getGotiStyle(slot) : null;
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    background: style
+                      ? `linear-gradient(155deg, ${style.border}55 0%, ${style.fill} 45%, #14072488 125%)`
+                      : "linear-gradient(160deg, #5A2899, #2D1055)"
+                  }}
+                  className="relative rounded-[4px] border border-white/25"
+                />
+              );
+            }
+
+            const logicalOuterIdx = outerIdx !== -1 ? toLogicalOuter(outerIdx) : -1;
+            const startSlot = isStartArm !== null ? quadSlots[isStartArm] : undefined;
+            const startStyle = startSlot !== undefined ? getGotiStyle(startSlot) : null;
+            const isSafe = logicalOuterIdx !== -1 && safeSet.has(logicalOuterIdx);
+
+            return (
+              <div
+                key={idx}
+                style={{
+                  background: startStyle
+                    ? `linear-gradient(155deg, ${startStyle.border}55 0%, ${startStyle.fill} 48%, #14072488 125%)`
+                    : boardTheme.ludoTrackBg,
+                  borderColor: boardTheme.ludoTrackBorder
+                }}
+                className="relative flex items-center justify-center rounded-[4px] border"
+              >
+                {isSafe && <Star className="h-3 w-3 fill-[#FFD43B] text-[#FFE885]" />}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 4 Sculpted Yard Dishes */}
+        {YARD_QUADRANTS_4.map(({ arm, left, top, qx, qy }) => {
+          const slot = quadSlots[arm];
+          const style = slot !== undefined ? getGotiStyle(slot) : null;
+          const fill = style?.fill ?? "#4A237E";
+          const border = style?.border ?? "#BD83FF";
+          const slots = YARD_CENTERS_15X15[arm] ?? [];
+
+          return (
+            <div
+              key={`yard_${arm}`}
+              style={{ left, top, width: "40%", height: "40%" }}
+              className="pointer-events-none absolute p-[2.5%]"
+            >
+              <div
+                style={{
+                  background: `linear-gradient(145deg, ${border}77 0%, ${fill} 38%, #15072A 135%)`,
+                  boxShadow: "inset 0 2px 3px rgba(255,255,255,0.4), 0 4px 10px rgba(0,0,0,0.45)"
+                }}
+                className="relative h-full w-full rounded-[16px] border border-white/35 p-[11%]"
+              >
+                <div
+                  style={{
+                    background:
+                      "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16), rgba(16,6,34,0.52))"
+                  }}
+                  className="relative h-full w-full rounded-[12px] border border-white/20"
+                />
+
+                {slots.map(([cx, cy], sIdx) => {
+                  const lx = ((cx - qx + 0.5) / 6) * 100;
+                  const ly = ((cy - qy + 0.5) / 6) * 100;
+                  return (
+                    <span
+                      key={sIdx}
+                      style={{
+                        left: `${lx}%`,
+                        top: `${ly}%`,
+                        transform: "translate(-50%, -50%)",
+                        borderColor: `${border}99`,
+                        background:
+                          "radial-gradient(circle at 50% 60%, rgba(15,6,30,0.88), rgba(0,0,0,0.55))"
+                      }}
+                      className="absolute h-[23%] w-[23%] rounded-full border-[1.5px]"
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Center Crown Goal */}
+        <div
+          style={{
+            left: "40%",
+            top: "40%",
+            width: "20%",
+            height: "20%"
+          }}
+          className="pointer-events-none absolute overflow-hidden rounded-[12px] border-2 border-white/55"
+        >
+          <svg viewBox="0 0 100 100" className="h-full w-full">
+            {HOME_TRIANGLES_4.map((tri) => {
+              const slot = quadSlots[tri.arm];
+              const style = slot !== undefined ? getGotiStyle(slot) : null;
+              return (
+                <polygon
+                  key={tri.arm}
+                  points={tri.points}
+                  fill={style ? style.fill : "#421B70"}
+                  stroke="rgba(255,255,255,0.55)"
+                  strokeWidth="1.5"
+                />
+              );
+            })}
+            <polygon points="0,0 100,0 100,48 0,25" fill="rgba(255,255,255,0.18)" />
+            <circle
+              cx="50"
+              cy="50"
+              r="23"
+              fill={boardTheme.ludoCenterBg}
+              stroke="#FFD43B"
+              strokeWidth="3"
+            />
+          </svg>
+          <Crown className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 fill-[#FFD43B] text-[#FFE885]" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 100 100" className="h-full w-full">
+      <defs>
+        <radialGradient id="ludo5Bg" cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stopColor="#3B186E" />
+          <stop offset="100%" stopColor="#16072C" />
+        </radialGradient>
+      </defs>
+      <circle
+        cx="50"
+        cy="50"
+        r="48.2"
+        fill="url(#ludo5Bg)"
+        stroke="#BD83FF"
+        strokeWidth="0.9"
+      />
+      {GEOM_5ARM.yards.map((slots, armIdx) => {
+        const slot = armToSlot.get(armIdx) ?? armIdx;
+        const style = getGotiStyle(slot);
+        const [cx, cy] = polarToPct(-90 + armIdx * 72 + 36, 35);
+        return (
+          <g key={`y_${armIdx}`}>
+            <circle
+              cx={cx}
+              cy={cy}
+              r="9.8"
+              fill={`${style.fill}55`}
+              stroke={style.border}
+              strokeWidth="0.95"
+            />
+            {slots.map(([sx, sy], i) => (
+              <circle
+                key={i}
+                cx={sx}
+                cy={sy}
+                r="2.05"
+                fill="#120624"
+                stroke={style.border}
+                strokeWidth="0.45"
+              />
+            ))}
+          </g>
+        );
+      })}
+
+      {GEOM_5ARM.homeCols.map((cells, armIdx) => {
+        const slot = armToSlot.get(armIdx) ?? armIdx;
+        const style = getGotiStyle(slot);
+        return cells.map(([x, y], hIdx) => (
+          <circle
+            key={`h_${armIdx}_${hIdx}`}
+            cx={x}
+            cy={y}
+            r="2.45"
+            fill={style.fill}
+            stroke="#FFFFFF"
+            strokeWidth="0.45"
+          />
+        ));
+      })}
+
+      {GEOM_5ARM.outer.map(([x, y], oIdx) => {
+        const isStart = oIdx % 13 === 0;
+        const armIdx = Math.floor(oIdx / 13);
+        const logicalOuter = toLogicalOuter(oIdx);
+        const style = isStart
+          ? getGotiStyle(armToSlot.get(armIdx) ?? armIdx)
+          : null;
+        const isSafe = safeSet.has(logicalOuter);
+        return (
+          <circle
+            key={`o_${oIdx}`}
+            cx={x}
+            cy={y}
+            r="2.45"
+            fill={style ? style.fill : "#3D186E"}
+            stroke={isSafe ? "#FFD43B" : "rgba(255,255,255,0.4)"}
+            strokeWidth={isSafe ? "0.7" : "0.35"}
+          />
+        );
+      })}
+
+      <circle
+        cx="50"
+        cy="50"
+        r="7.8"
+        fill={boardTheme.ludoCenterBg}
+        stroke="#FFD43B"
+        strokeWidth="0.9"
+      />
+      <text x="50" y="52.4" textAnchor="middle" fontSize="6" fill="#FFD43B">
+        👑
+      </text>
+    </svg>
+  );
+});
+
 export function LudoBoard({
   state,
   players,
@@ -181,8 +464,6 @@ export function LudoBoard({
   const [overrides, setOverrides] = useState<Record<string, TokenAnimOverride>>({});
   const [isAnimating, setIsAnimating] = useState(false);
   const [animBanner, setAnimBanner] = useState<string | null>(null);
-  const [flashingCells, setFlashingCells] = useState<Set<string>>(() => new Set());
-  const [poppingStars, setPoppingStars] = useState<Set<number>>(() => new Set());
   const [boardShake, setBoardShake] = useState(false);
   const [hoveredTokenIndex, setHoveredTokenIndex] = useState<number | null>(null);
   const [rollSpotlightId, setRollSpotlightId] = useState<string | null>(null);
@@ -190,6 +471,10 @@ export function LudoBoard({
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
   const roundRef = useRef<number>(state.roundNumber);
   const timersRef = useRef<number[]>([]);
+  const rafRef = useRef<number | null>(null);
+  const tokenElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const tokenHopElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const flashElRef = useRef<HTMLDivElement | null>(null);
   const autoMovedRollSeqRef = useRef<number>(-1);
   const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
   const lastRollAtRef = useRef<number>(0);
@@ -357,7 +642,7 @@ export function LudoBoard({
 
   const lastMoveSeq = state.lastMove?.seq ?? 0;
 
-  // Snappy 135ms cell-by-cell hop + tile trail flash + safe star pop + capture micro-shake
+  // Continuous 60/120fps rAF hop loop (zero per-tile React state re-renders)
   useLayoutEffect(() => {
     const move = metaRef.current.lastMove;
     if (roundRef.current !== state.roundNumber || !move) {
@@ -365,11 +650,14 @@ export function LudoBoard({
       completedSeqRef.current = move?.seq ?? 0;
       timersRef.current.forEach((t) => window.clearTimeout(t));
       timersRef.current = [];
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      if (flashElRef.current) flashElRef.current.style.opacity = "0";
       setOverrides({});
       setIsAnimating(false);
       setAnimBanner(null);
-      setFlashingCells(new Set());
-      setPoppingStars(new Set());
       setBoardShake(false);
       return;
     }
@@ -379,6 +667,10 @@ export function LudoBoard({
     let finished = false;
     timersRef.current.forEach((t) => window.clearTimeout(t));
     timersRef.current = [];
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
 
     const path =
       move.pathProgresses.length > 0 ? move.pathProgresses : [move.toProgress];
@@ -406,70 +698,61 @@ export function LudoBoard({
         : `${moverName} +${path.length}`
     );
 
-    const STEP_MS = 165;
+    const { armCount, outerLength, homeFinishProgress } = metaRef.current;
+    const armShiftLocal = moverLP
+      ? 0
+      : 0;
+    void armShiftLocal;
+    const viewerLP = metaRef.current.ludoPlayers[metaRef.current.viewerId];
+    const shift = viewerLP ? (2 - viewerLP.armIndex + armCount) % armCount : 0;
+
+    const posForProgress = (prog: number): [number, number] => {
+      if (!moverLP) return [50, 50];
+      const vArm = (moverLP.armIndex + shift) % armCount;
+      if (armCount === 4) {
+        if (prog === -1) {
+          const pt = YARD_CENTERS_15X15[vArm]?.[move.tokenIndex] ?? [2, 2];
+          return [((pt[0] + 0.5) / 15) * 100, ((pt[1] + 0.5) / 15) * 100];
+        }
+        if (prog >= homeFinishProgress) {
+          const offsets = [[-2.2, -2.2], [2.2, -2.2], [2.2, 2.2], [-2.2, 2.2]];
+          const off = offsets[vArm] ?? [0, 0];
+          return [50 + off[0]!, 50 + off[1]!];
+        }
+        if (prog > outerLength - 2) {
+          const homeIdx = prog - (outerLength - 1);
+          const pt = HOME_COLS_15X15[vArm]?.[homeIdx] ?? [7, 7];
+          return [((pt[0] + 0.5) / 15) * 100, ((pt[1] + 0.5) / 15) * 100];
+        }
+        const outer = (vArm * 13 + prog) % outerLength;
+        const pt = OUTER_15X15[outer] ?? [7, 7];
+        return [((pt[0] + 0.5) / 15) * 100, ((pt[1] + 0.5) / 15) * 100];
+      }
+      if (prog === -1) return GEOM_5ARM.yards[vArm]?.[move.tokenIndex] ?? [50, 50];
+      if (prog >= homeFinishProgress) return polarToPct(-90 + vArm * 72, 6);
+      if (prog > outerLength - 2) {
+        return GEOM_5ARM.homeCols[vArm]?.[prog - (outerLength - 1)] ?? [50, 50];
+      }
+      return GEOM_5ARM.outer[(vArm * 13 + prog) % outerLength] ?? [50, 50];
+    };
+
+    const STEP_MS = 148;
     const rollWaitMs = Math.max(0, 720 - (performance.now() - lastRollAtRef.current));
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
     };
 
-    const flashCellForProgress = (prog: number, isLanding: boolean) => {
-      if (!moverLP) return;
-      const { outerLength, homeFinishProgress, safeOuterIndices } = metaRef.current;
-      if (prog < 0 || prog >= homeFinishProgress) return;
-      if (prog <= outerLength - 2) {
-        const outerIdx = (moverLP.armIndex * 13 + prog) % outerLength;
-        const key = `o:${outerIdx}`;
-        setFlashingCells((prev) => new Set(prev).add(key));
-        sched(() => {
-          setFlashingCells((prev) => {
-            const next = new Set(prev);
-            next.delete(key);
-            return next;
-          });
-        }, 180);
+    const waypoints = [posForProgress(move.fromProgress), ...path.map((p) => posForProgress(p))];
+    const totalSegs = Math.max(1, waypoints.length - 1);
+    const totalHopMs = totalSegs * STEP_MS;
 
-        if (isLanding && safeOuterIndices.includes(outerIdx)) {
-          setPoppingStars((prev) => new Set(prev).add(outerIdx));
-          sched(() => {
-            setPoppingStars((prev) => {
-              const next = new Set(prev);
-              next.delete(outerIdx);
-              return next;
-            });
-          }, 240);
-        }
-      } else {
-        const homeIdx = prog - (outerLength - 1);
-        const key = `h:${moverLP.armIndex}:${homeIdx}`;
-        setFlashingCells((prev) => new Set(prev).add(key));
-        sched(() => {
-          setFlashingCells((prev) => {
-            const next = new Set(prev);
-            next.delete(key);
-            return next;
-          });
-        }, 180);
-      }
-    };
+    const finishMove = () => {
+      if (flashElRef.current) flashElRef.current.style.opacity = "0";
+      const hopInner = tokenHopElsRef.current.get(moverKey);
+      if (hopInner) hopInner.style.transform = "translate3d(-50%, -52%, 0)";
 
-    path.forEach((prog, stepIdx) => {
-      const at = rollWaitMs + 15 + stepIdx * STEP_MS;
-      const isLast = stepIdx === path.length - 1;
-      sched(() => {
-        playSound("tile");
-        flashCellForProgress(prog, isLast);
-        setOverrides((prev) => ({
-          ...prev,
-          [moverKey]: { progress: prog, hopping: true, active: true }
-        }));
-      }, at);
-    });
-
-    const landTime = rollWaitMs + 15 + path.length * STEP_MS + 30;
-
-    if (move.captures.length > 0) {
-      sched(() => {
+      if (move.captures.length > 0) {
         playSound("uno");
         triggerHaptic(24);
         setAnimBanner("Cut! +Bonus Roll");
@@ -487,28 +770,81 @@ export function LudoBoard({
           }
           return next;
         });
-      }, landTime);
 
-      sched(() => {
-        finished = true;
-        completedSeqRef.current = move.seq;
-        setOverrides({});
-        setIsAnimating(false);
-        setAnimBanner(null);
-      }, landTime + 340);
-    } else {
-      sched(() => {
-        finished = true;
-        completedSeqRef.current = move.seq;
-        setOverrides({});
-        setIsAnimating(false);
-        setAnimBanner(null);
-      }, landTime + 60);
-    }
+        sched(() => {
+          finished = true;
+          completedSeqRef.current = move.seq;
+          setOverrides({});
+          setIsAnimating(false);
+          setAnimBanner(null);
+        }, 340);
+      } else {
+        sched(() => {
+          finished = true;
+          completedSeqRef.current = move.seq;
+          setOverrides({});
+          setIsAnimating(false);
+          setAnimBanner(null);
+        }, 55);
+      }
+    };
+
+    sched(() => {
+      const startedAt = performance.now();
+      let lastSeg = -1;
+
+      const stepFrame = (now: number) => {
+        const elapsed = now - startedAt;
+        const clamped = Math.min(elapsed, totalHopMs);
+        const rawSeg = Math.min(totalSegs - 1, Math.floor(clamped / STEP_MS));
+        const segT = Math.min(1, (clamped - rawSeg * STEP_MS) / STEP_MS);
+
+        const [x0, y0] = waypoints[rawSeg]!;
+        const [x1, y1] = waypoints[rawSeg + 1]!;
+
+        if (rawSeg !== lastSeg) {
+          lastSeg = rawSeg;
+          playSound("tile");
+          const flashEl = flashElRef.current;
+          if (flashEl) {
+            flashEl.style.transform = `translate3d(${(x1 * 15 - 50).toFixed(2)}%, ${(y1 * 15 - 50).toFixed(2)}%, 0)`;
+            flashEl.style.opacity = "0.4";
+          }
+        }
+
+        const eased = easeInOutQuad(segT);
+        const gx = x0 + (x1 - x0) * eased;
+        const gy = y0 + (y1 - y0) * eased;
+        const hopArc = Math.sin(Math.PI * segT);
+
+        const el = tokenElsRef.current.get(moverKey);
+        const hopInner = tokenHopElsRef.current.get(moverKey);
+        if (el) el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
+        if (hopInner) {
+          hopInner.style.transform = `translate3d(-50%, calc(-52% - ${(hopArc * 10).toFixed(1)}px), 0) scale(${(1 + hopArc * 0.14).toFixed(3)})`;
+        }
+        if (flashElRef.current) {
+          flashElRef.current.style.opacity = String(Math.max(0, 0.4 * (1 - segT)));
+        }
+
+        if (elapsed < totalHopMs) {
+          rafRef.current = window.requestAnimationFrame(stepFrame);
+        } else {
+          rafRef.current = null;
+          finishMove();
+        }
+      };
+
+      rafRef.current = window.requestAnimationFrame(stepFrame);
+    }, rollWaitMs + 15);
 
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       timersRef.current = [];
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       if (!finished && metaRef.current.lastMove && metaRef.current.lastMove.seq !== move.seq) {
         completedSeqRef.current = move.seq;
       }
@@ -524,8 +860,6 @@ export function LudoBoard({
     (logicalArm + armShift) % state.armCount;
   const toLogicalArm = (visualArm: number) =>
     (visualArm - armShift + state.armCount * 2) % state.armCount;
-  const toLogicalOuter = (visualOuterIdx: number) =>
-    (visualOuterIdx - armShift * 13 + state.outerLength * 2) % state.outerLength;
 
   const armToSlot = new Map<number, number>();
   const armToPlayer = new Map<number, string>();
@@ -548,6 +882,17 @@ export function LudoBoard({
       ? unusedClassicSlots[emptyIdx] ?? (toLogicalArm(vArm) % 4)
       : toLogicalArm(vArm) % 4;
   };
+
+  const slotKey = state.playerOrder
+    .map((pid) => `${pid}:${state.players[pid]?.slotIndex}:${state.players[pid]?.armIndex}`)
+    .join(",");
+  const { quadSlots, armToSlotEntries } = useMemo(() => {
+    const q: (number | undefined)[] = [0, 1, 2, 3].map((a) => getQuadSlot(a));
+    return {
+      quadSlots: q,
+      armToSlotEntries: Array.from(armToSlot.entries())
+    };
+  }, [state.armCount, armShift, slotKey]);
 
   const getTokenPositionPct = (
     armIndex: number,
@@ -859,20 +1204,6 @@ export function LudoBoard({
     );
   };
 
-  const yardQuadrants: { arm: number; left: string; top: string; qx: number; qy: number }[] = [
-    { arm: 0, left: "0%", top: "0%", qx: 0, qy: 0 },
-    { arm: 1, left: "60%", top: "0%", qx: 9, qy: 0 },
-    { arm: 2, left: "60%", top: "60%", qx: 9, qy: 9 },
-    { arm: 3, left: "0%", top: "60%", qx: 0, qy: 9 }
-  ];
-
-  const homeTriangles = [
-    { arm: 0, points: "0,0 50,50 0,100" },
-    { arm: 1, points: "0,0 100,0 50,50" },
-    { arm: 2, points: "100,0 100,100 50,50" },
-    { arm: 3, points: "0,100 100,100 50,50" }
-  ];
-
   return (
     <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
@@ -901,7 +1232,7 @@ export function LudoBoard({
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 transition-[background-color,border-color] duration-300 ${
+          className={`gm-board-contain relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 transition-[background-color,border-color] duration-300 ${
             boardShake ? "gm-board-shake" : ""
           }`}
         >
@@ -940,282 +1271,29 @@ export function LudoBoard({
               </div>
             )}
 
-          {state.armCount === 4 ? (
-            <div className="relative h-full w-full overflow-hidden rounded-[20px]">
-              {/* 15x15 3D Beveled Track & Home Grid */}
-              <div
-                style={{ backgroundColor: boardTheme.boardGridBg }}
-                className="grid h-full w-full grid-cols-15 grid-rows-15 gap-[1.5px] p-[1px]"
-              >
-                {CELL_15X15_META.map((cell, idx) => {
-                  if (cell.isDead) {
-                    return <div key={idx} className="pointer-events-none" />;
-                  }
+          <LudoStaticBoard
+            armCount={state.armCount}
+            armShift={armShift}
+            outerLength={state.outerLength}
+            safeOuterIndices={state.safeOuterIndices}
+            quadSlots={quadSlots}
+            armToSlotEntries={armToSlotEntries}
+            boardTheme={boardTheme}
+          />
 
-                  const { homeArm, homeCellIdx, outerIdx, isStartArm } = cell;
-                  if (homeArm !== null) {
-                    const slot = getQuadSlot(homeArm);
-                    const style = slot !== undefined ? getGotiStyle(slot) : null;
-                    const logicalHomeArm = toLogicalArm(homeArm);
-                    const isFlashing = flashingCells.has(`h:${logicalHomeArm}:${homeCellIdx}`);
-                    return (
-                      <div
-                        key={idx}
-                        style={{
-                          background: style
-                            ? `linear-gradient(155deg, ${style.border}55 0%, ${style.fill} 45%, #14072488 125%)`
-                            : "linear-gradient(160deg, #5A2899, #2D1055)",
-                          boxShadow:
-                            "inset 0 1px 1px rgba(255,255,255,0.45), 0 1px 2px rgba(0,0,0,0.45)"
-                        }}
-                        className={`relative rounded-[4px] border border-white/25 ${
-                          isFlashing ? "gm-tile-flash" : ""
-                        }`}
-                      />
-                    );
-                  }
-
-                  const logicalOuterIdx =
-                    outerIdx !== -1 ? toLogicalOuter(outerIdx) : -1;
-                  const startSlot =
-                    isStartArm !== null ? getQuadSlot(isStartArm) : undefined;
-                  const startStyle =
-                    startSlot !== undefined ? getGotiStyle(startSlot) : null;
-                  const isSafe =
-                    logicalOuterIdx !== -1 &&
-                    state.safeOuterIndices.includes(logicalOuterIdx);
-                  const isFlashing =
-                    logicalOuterIdx !== -1 && flashingCells.has(`o:${logicalOuterIdx}`);
-                  const isStarPopping =
-                    logicalOuterIdx !== -1 && poppingStars.has(logicalOuterIdx);
-
-                  return (
-                    <div
-                      key={idx}
-                      style={{
-                        background: startStyle
-                          ? `linear-gradient(155deg, ${startStyle.border}55 0%, ${startStyle.fill} 48%, #14072488 125%)`
-                          : boardTheme.ludoTrackBg,
-                        borderColor: boardTheme.ludoTrackBorder,
-                        boxShadow:
-                          "inset 0 1px 1px rgba(255,255,255,0.28), 0 1px 3px rgba(0,0,0,0.35)"
-                      }}
-                      className={`relative flex items-center justify-center rounded-[4px] border ${
-                        isFlashing ? "gm-tile-flash" : ""
-                      }`}
-                    >
-                      {isSafe && (
-                        <Star
-                          style={{
-                            filter: "drop-shadow(0 0 5px rgba(255, 212, 59, 0.95))"
-                          }}
-                          className={`h-3 w-3 fill-[#FFD43B] text-[#FFE885] ${
-                            isStarPopping ? "gm-star-pop" : ""
-                          }`}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* 4 Sculpted 3D Glassy Beveled Yard Dishes */}
-              {yardQuadrants.map(({ arm, left, top, qx, qy }) => {
-                const slot = getQuadSlot(arm);
-                const style = slot !== undefined ? getGotiStyle(slot) : null;
-                const fill = style?.fill ?? "#4A237E";
-                const border = style?.border ?? "#BD83FF";
-                const slots = YARD_CENTERS_15X15[arm] ?? [];
-
-                return (
-                  <div
-                    key={`yard_${arm}`}
-                    style={{ left, top, width: "40%", height: "40%" }}
-                    className="pointer-events-none absolute p-[2.5%]"
-                  >
-                    <div
-                      style={{
-                        background: `linear-gradient(145deg, ${border}77 0%, ${fill} 38%, #15072A 135%)`,
-                        boxShadow:
-                          "inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -3px 6px rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.55)"
-                      }}
-                      className="relative h-full w-full rounded-[16px] border border-white/35 p-[11%]"
-                    >
-                      <div
-                        style={{
-                          background:
-                            "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16), rgba(16,6,34,0.52))",
-                          boxShadow:
-                            "inset 0 4px 10px rgba(0,0,0,0.55), 0 1px 1px rgba(255,255,255,0.28)"
-                        }}
-                        className="relative h-full w-full rounded-[12px] border border-white/20"
-                      />
-
-                      {slots.map(([cx, cy], sIdx) => {
-                        const lx = ((cx - qx + 0.5) / 6) * 100;
-                        const ly = ((cy - qy + 0.5) / 6) * 100;
-                        return (
-                          <span
-                            key={sIdx}
-                            style={{
-                              left: `${lx}%`,
-                              top: `${ly}%`,
-                              transform: "translate(-50%, -50%)",
-                              borderColor: `${border}99`,
-                              background:
-                                "radial-gradient(circle at 50% 60%, rgba(15,6,30,0.88), rgba(0,0,0,0.55))",
-                              boxShadow:
-                                "inset 0 3px 6px rgba(0,0,0,0.75), 0 1px 2px rgba(255,255,255,0.25)"
-                            }}
-                            className="absolute h-[23%] w-[23%] rounded-full border-[1.5px]"
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* 3D Glossy Diagonal Center Crown Goal */}
-              <div
-                style={{
-                  left: "40%",
-                  top: "40%",
-                  width: "20%",
-                  height: "20%",
-                  boxShadow:
-                    "0 0 18px rgba(255, 212, 59, 0.42), inset 0 1.5px 2px rgba(255,255,255,0.65)"
-                }}
-                className="pointer-events-none absolute overflow-hidden rounded-[12px] border-2 border-white/55"
-              >
-                <svg viewBox="0 0 100 100" className="h-full w-full">
-                  {homeTriangles.map((tri) => {
-                    const slot = getQuadSlot(tri.arm);
-                    const style = slot !== undefined ? getGotiStyle(slot) : null;
-                    return (
-                      <polygon
-                        key={tri.arm}
-                        points={tri.points}
-                        fill={style ? style.fill : "#421B70"}
-                        stroke="rgba(255,255,255,0.55)"
-                        strokeWidth="1.5"
-                      />
-                    );
-                  })}
-                  <polygon points="0,0 100,0 100,48 0,25" fill="rgba(255,255,255,0.18)" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="23"
-                    fill={boardTheme.ludoCenterBg}
-                    stroke="#FFD43B"
-                    strokeWidth="3"
-                  />
-                </svg>
-                <Crown className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 fill-[#FFD43B] text-[#FFE885] drop-shadow-[0_0_6px_rgba(255,212,59,0.9)]" />
-              </div>
-            </div>
-          ) : (
-            /* 5-Arm 3D Glassy Star Board for 5 Players */
-            <svg viewBox="0 0 100 100" className="h-full w-full">
-              <defs>
-                <radialGradient id="ludo5Bg" cx="50%" cy="45%" r="55%">
-                  <stop offset="0%" stopColor="#3B186E" />
-                  <stop offset="100%" stopColor="#16072C" />
-                </radialGradient>
-              </defs>
-              <circle
-                cx="50"
-                cy="50"
-                r="48.2"
-                fill="url(#ludo5Bg)"
-                stroke="#BD83FF"
-                strokeWidth="0.9"
-              />
-              {GEOM_5ARM.yards.map((slots, armIdx) => {
-                const slot = armToSlot.get(armIdx) ?? armIdx;
-                const style = getGotiStyle(slot);
-                const [cx, cy] = polarToPct(-90 + armIdx * 72 + 36, 35);
-                return (
-                  <g key={`y_${armIdx}`}>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r="9.8"
-                      fill={`${style.fill}55`}
-                      stroke={style.border}
-                      strokeWidth="0.95"
-                    />
-                    {slots.map(([sx, sy], i) => (
-                      <circle
-                        key={i}
-                        cx={sx}
-                        cy={sy}
-                        r="2.05"
-                        fill="#120624"
-                        stroke={style.border}
-                        strokeWidth="0.45"
-                      />
-                    ))}
-                  </g>
-                );
-              })}
-
-              {GEOM_5ARM.homeCols.map((cells, armIdx) => {
-                const slot = armToSlot.get(armIdx) ?? armIdx;
-                const style = getGotiStyle(slot);
-                const logicalHomeArm = toLogicalArm(armIdx);
-                return cells.map(([x, y], hIdx) => {
-                  const flash = flashingCells.has(`h:${logicalHomeArm}:${hIdx}`);
-                  return (
-                    <circle
-                      key={`h_${armIdx}_${hIdx}`}
-                      cx={x}
-                      cy={y}
-                      r="2.45"
-                      fill={flash ? "#FFFFFF" : style.fill}
-                      stroke="#FFFFFF"
-                      strokeWidth="0.45"
-                    />
-                  );
-                });
-              })}
-
-              {GEOM_5ARM.outer.map(([x, y], oIdx) => {
-                const isStart = oIdx % 13 === 0;
-                const armIdx = Math.floor(oIdx / 13);
-                const logicalOuter = toLogicalOuter(oIdx);
-                const style = isStart
-                  ? getGotiStyle(armToSlot.get(armIdx) ?? armIdx)
-                  : null;
-                const isSafe = state.safeOuterIndices.includes(logicalOuter);
-                const flash = flashingCells.has(`o:${logicalOuter}`);
-                return (
-                  <circle
-                    key={`o_${oIdx}`}
-                    cx={x}
-                    cy={y}
-                    r="2.45"
-                    fill={flash ? "#FFFFFF" : style ? style.fill : "#3D186E"}
-                    stroke={isSafe ? "#FFD43B" : "rgba(255,255,255,0.4)"}
-                    strokeWidth={isSafe ? "0.7" : "0.35"}
-                  />
-                );
-              })}
-
-              <circle
-                cx="50"
-                cy="50"
-                r="7.8"
-                fill={boardTheme.ludoCenterBg}
-                stroke="#FFD43B"
-                strokeWidth="0.9"
-              />
-              <text x="50" y="52.4" textAnchor="middle" fontSize="6" fill="#FFD43B">
-                👑
-              </text>
-            </svg>
-          )}
+          {/* Single GPU Step Flash Overlay (zero per-step state updates) */}
+          <div className="pointer-events-none absolute inset-1 overflow-hidden rounded-[20px]">
+            <div
+              ref={flashElRef}
+              style={{
+                width: `${100 / 15}%`,
+                height: `${100 / 15}%`,
+                opacity: 0,
+                willChange: "transform, opacity"
+              }}
+              className="rounded-md bg-white"
+            />
+          </div>
 
           {/* Target Destination Preview Rings */}
           {landingTargets.map((target) => (
@@ -1265,21 +1343,32 @@ export function LudoBoard({
             const dy =
               !t.activeAnim && sameSpot.length > 1 ? (Math.floor(posIdx / 2) - 0.5) * 2.8 : 0;
 
+            const tokenKey = `${t.playerId}_${t.tokenIndex}`;
             return (
               <div
-                key={`${t.playerId}_${t.tokenIndex}`}
+                key={tokenKey}
+                ref={(el) => {
+                  if (el) tokenElsRef.current.set(tokenKey, el);
+                  else tokenElsRef.current.delete(tokenKey);
+                }}
                 style={{
                   transform: `translate3d(${t.x + dx}%, ${t.y + dy}%, 0)`,
                   zIndex: t.activeAnim ? 36 : t.legal ? 30 : t.returning ? 25 : 15,
-                  transition: t.returning
-                    ? "transform 360ms ease-out"
-                    : "transform 165ms linear",
+                  transition: t.activeAnim
+                    ? "none"
+                    : t.returning
+                      ? "transform 340ms ease-out"
+                      : "transform 160ms ease-out",
                   willChange: "transform"
                 }}
                 className="pointer-events-none absolute inset-0"
               >
                 <div
-                  style={{ transform: "translate(-50%, -52%)" }}
+                  ref={(el) => {
+                    if (el) tokenHopElsRef.current.set(tokenKey, el);
+                    else tokenHopElsRef.current.delete(tokenKey);
+                  }}
+                  style={{ transform: "translate3d(-50%, -52%, 0)" }}
                   onMouseEnter={t.legal ? () => setHoveredTokenIndex(t.tokenIndex) : undefined}
                   onMouseLeave={t.legal ? () => setHoveredTokenIndex(null) : undefined}
                   className="pointer-events-auto absolute left-0 top-0"
@@ -1288,7 +1377,6 @@ export function LudoBoard({
                     slotIndex={t.slotIndex}
                     size={state.armCount === 5 ? "xs" : "sm"}
                     highlight={t.legal}
-                    hopping={t.hopping}
                     activeGlow={t.activeAnim}
                     onClick={t.legal ? () => handleMoveToken(t.tokenIndex) : undefined}
                   />

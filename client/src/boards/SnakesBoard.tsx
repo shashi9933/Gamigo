@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Crown, Mic, MicOff } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -175,12 +175,285 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
+function easeInOutQuad(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+interface StaticLadderShape {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  dx: number;
+  dy: number;
+  nx: number;
+  ny: number;
+  rungs: number;
+}
+
+interface StaticSnakeShape {
+  x1: number;
+  y1: number;
+  bodyPoints: string;
+  ridgePath: string;
+  diamonds: string[];
+  headAngleDeg: number;
+  pal: (typeof VIPER_PALETTES)[number];
+}
+
+interface SnakesStaticLayerProps {
+  side: number;
+  totalCells: number;
+  cells: number[];
+  powerMap: Map<number, "boost" | "shield">;
+  staticJumpShapes: { ladders: StaticLadderShape[]; snakes: StaticSnakeShape[] };
+  boardTheme: ReturnType<typeof getBoardTheme>;
+}
+
+const SnakesStaticLayer = memo(function SnakesStaticLayer({
+  side,
+  totalCells,
+  cells,
+  powerMap,
+  staticJumpShapes,
+  boardTheme
+}: SnakesStaticLayerProps) {
+  return (
+    <>
+      {/* 3D Glossy Beveled Tile Grid (isolated from animation ticks) */}
+      <div
+        style={{
+          gridTemplateColumns: `repeat(${side}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${side}, minmax(0, 1fr))`
+        }}
+        className="grid h-full w-full gap-[2.5px] overflow-hidden rounded-[18px]"
+      >
+        {cells.map((sq) => {
+          const pwr = powerMap.get(sq);
+          const isFinish = sq === totalCells;
+          const isStart = sq === 1;
+          const alt = (sq + Math.floor((sq - 1) / side)) % 2 === 0;
+          return (
+            <div
+              key={sq}
+              style={{
+                background: isFinish
+                  ? "linear-gradient(145deg, #FFF2A6 0%, #FFD43B 42%, #DF7F00 100%)"
+                  : isStart
+                    ? "linear-gradient(155deg, #3BA4E6 0%, #0072B2 60%, #00436B 100%)"
+                    : alt
+                      ? boardTheme.snakeTileA
+                      : boardTheme.snakeTileB,
+                boxShadow: isFinish
+                  ? "inset 0 2px 2px rgba(255,255,255,0.75), 0 0 10px rgba(255,212,59,0.45)"
+                  : "inset 0 1px 1px rgba(255,255,255,0.22)"
+              }}
+              className="relative flex flex-col items-center justify-center rounded-[5px] border border-white/15"
+            >
+              {isFinish ? (
+                <div className="flex flex-col items-center justify-center leading-none">
+                  <Crown className="h-3.5 w-3.5 fill-[#4A2300] text-[#FFF8CC]" />
+                  <span className="mt-0.5 text-[7px] font-black uppercase tracking-tight text-[#3A1900]">
+                    Finish
+                  </span>
+                </div>
+              ) : (
+                <span
+                  style={{
+                    color: alt && !isStart ? boardTheme.snakeTileText : "#FFFFFF"
+                  }}
+                  className={`font-display font-black leading-none ${
+                    side >= 11
+                      ? "text-[8.5px]"
+                      : side === 10
+                        ? "text-[10.5px]"
+                        : "text-[12.5px]"
+                  }`}
+                >
+                  {sq}
+                </span>
+              )}
+              {pwr && (
+                <span
+                  className={`absolute bottom-0 right-0.5 leading-none ${
+                    side >= 10 ? "text-[8px]" : "text-[10px]"
+                  }`}
+                >
+                  {pwr === "boost" ? "⚡" : "🛡"}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 3D Glossy SVG Overlay for Ladders & Realistic 3D Scaled Vipers */}
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)]"
+      >
+        <defs>
+          <linearGradient id="ladGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFE873" />
+            <stop offset="50%" stopColor="#FF9E24" />
+            <stop offset="100%" stopColor="#C25E00" />
+          </linearGradient>
+          <linearGradient id="viperEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#34A876" />
+            <stop offset="48%" stopColor="#1B5E42" />
+            <stop offset="100%" stopColor="#082418" />
+          </linearGradient>
+          <linearGradient id="viperCrimson" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#D62839" />
+            <stop offset="50%" stopColor="#7A0B1E" />
+            <stop offset="100%" stopColor="#2B0309" />
+          </linearGradient>
+          <linearGradient id="viperShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#6D3BD6" />
+            <stop offset="50%" stopColor="#2E1663" />
+            <stop offset="100%" stopColor="#0E0721" />
+          </linearGradient>
+        </defs>
+
+        {staticJumpShapes.ladders.map((lad, idx) => (
+          <g key={`lad_${idx}`}>
+            {Array.from({ length: lad.rungs }).map((_, rIdx) => {
+              const frac = (rIdx + 1) / (lad.rungs + 1);
+              const rx = lad.x1 + lad.dx * frac;
+              const ry = lad.y1 + lad.dy * frac;
+              return (
+                <line
+                  key={rIdx}
+                  x1={rx - lad.nx}
+                  y1={ry - lad.ny}
+                  x2={rx + lad.nx}
+                  y2={ry + lad.ny}
+                  stroke="url(#ladGold)"
+                  strokeWidth="1.05"
+                  strokeLinecap="round"
+                />
+              );
+            })}
+            <line
+              x1={lad.x1 + lad.nx}
+              y1={lad.y1 + lad.ny}
+              x2={lad.x2 + lad.nx}
+              y2={lad.y2 + lad.ny}
+              stroke="url(#ladGold)"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+            />
+            <line
+              x1={lad.x1 - lad.nx}
+              y1={lad.y1 - lad.ny}
+              x2={lad.x2 - lad.nx}
+              y2={lad.y2 - lad.ny}
+              stroke="url(#ladGold)"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+            />
+            <line
+              x1={lad.x1 + lad.nx}
+              y1={lad.y1 + lad.ny}
+              x2={lad.x2 + lad.nx}
+              y2={lad.y2 + lad.ny}
+              stroke="rgba(255,255,255,0.55)"
+              strokeWidth="0.35"
+              strokeLinecap="round"
+            />
+            <line
+              x1={lad.x1 - lad.nx}
+              y1={lad.y1 - lad.ny}
+              x2={lad.x2 - lad.nx}
+              y2={lad.y2 - lad.ny}
+              stroke="rgba(255,255,255,0.55)"
+              strokeWidth="0.35"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+
+        {staticJumpShapes.snakes.map((snk, idx) => (
+          <g key={`snk_${idx}`}>
+            <polygon
+              points={snk.bodyPoints}
+              fill={`url(#${snk.pal.bodyGradId})`}
+              stroke="#080212"
+              strokeWidth="0.45"
+              strokeLinejoin="round"
+            />
+
+            {snk.diamonds.map((pts, dIdx) => (
+              <polygon
+                key={dIdx}
+                points={pts}
+                fill={snk.pal.diamond}
+                opacity="0.58"
+                stroke="#080212"
+                strokeWidth="0.18"
+              />
+            ))}
+
+            <path
+              d={snk.ridgePath}
+              fill="none"
+              stroke="rgba(255,255,255,0.34)"
+              strokeWidth="0.5"
+              strokeLinecap="round"
+            />
+
+            <g transform={`translate(${snk.x1}, ${snk.y1}) rotate(${snk.headAngleDeg})`}>
+              <path
+                d="M 2.8 0 L 4.8 0 L 5.75 -0.7 M 4.8 0 L 5.75 0.7"
+                fill="none"
+                stroke="#FF2A4B"
+                strokeWidth="0.45"
+                strokeLinecap="round"
+              />
+              <polygon points="2.1,-0.95 3.35,-0.55 2.1,-0.32" fill="#FFFFFF" />
+              <polygon points="2.1,0.95 3.35,0.55 2.1,0.32" fill="#FFFFFF" />
+              <polygon
+                points="-1.75,-1.55 0.25,-2.55 3.15,-0.92 3.45,0 3.15,0.92 0.25,2.55 -1.75,1.55"
+                fill={snk.pal.headLight}
+                stroke="#080212"
+                strokeWidth="0.36"
+                strokeLinejoin="round"
+              />
+              <ellipse
+                cx="1.25"
+                cy="-1.12"
+                rx="0.62"
+                ry="0.32"
+                transform="rotate(-18 1.25 -1.12)"
+                fill={snk.pal.eyeGlow}
+                stroke="#080212"
+                strokeWidth="0.16"
+              />
+              <ellipse
+                cx="1.25"
+                cy="1.12"
+                rx="0.62"
+                ry="0.32"
+                transform="rotate(18 1.25 1.12)"
+                fill={snk.pal.eyeGlow}
+                stroke="#080212"
+                strokeWidth="0.16"
+              />
+              <line x1="1.3" y1="-1.32" x2="1.3" y2="-0.92" stroke="#080212" strokeWidth="0.22" />
+              <line x1="1.3" y1="0.92" x2="1.3" y2="1.32" stroke="#080212" strokeWidth="0.22" />
+            </g>
+          </g>
+        ))}
+      </svg>
+    </>
+  );
+});
+
 interface SnakesAnimOverride {
   position: number;
   x: number;
   y: number;
-  hopping?: boolean;
-  gliding?: boolean;
   bumped?: boolean;
   active?: boolean;
 }
@@ -222,7 +495,6 @@ export function SnakesBoard({
   const [overrides, setOverrides] = useState<Record<string, SnakesAnimOverride>>({});
   const [isAnimating, setIsAnimating] = useState(false);
   const [animBanner, setAnimBanner] = useState<string | null>(null);
-  const [flashingSquares, setFlashingSquares] = useState<Set<number>>(() => new Set());
   const [boardShake, setBoardShake] = useState(false);
 
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
@@ -231,6 +503,8 @@ export function SnakesBoard({
   const rafRef = useRef<number | null>(null);
   const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
   const tokenElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const tokenHopElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const flashElRef = useRef<HTMLDivElement | null>(null);
   const metaRef = useRef({
     players,
     viewerId,
@@ -292,10 +566,10 @@ export function SnakesBoard({
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      if (flashElRef.current) flashElRef.current.style.opacity = "0";
       setOverrides({});
       setIsAnimating(false);
       setAnimBanner(null);
-      setFlashingSquares(new Set());
       setBoardShake(false);
       return;
     }
@@ -328,7 +602,6 @@ export function SnakesBoard({
         position: Math.max(1, move.from),
         x: startX,
         y: startY,
-        hopping: false,
         active: true
       }
     };
@@ -351,122 +624,98 @@ export function SnakesBoard({
       timersRef.current.push(id);
     };
 
-    const flashSquare = (sq: number) => {
-      setFlashingSquares((prev) => new Set(prev).add(sq));
-      sched(() => {
-        setFlashingSquares((prev) => {
-          const next = new Set(prev);
-          next.delete(sq);
-          return next;
-        });
-      }, 200);
-    };
+    // Build single continuous rAF timeline (hops + boost + jump glide) — zero per-step React re-renders
+    type TimelineSeg =
+      | {
+          kind: "hop";
+          startMs: number;
+          endMs: number;
+          x0: number;
+          y0: number;
+          x1: number;
+          y1: number;
+          targetSq: number;
+          onEnter?: () => void;
+        }
+      | {
+          kind: "pause";
+          startMs: number;
+          endMs: number;
+          x: number;
+          y: number;
+          onEnter?: () => void;
+        }
+      | {
+          kind: "glide";
+          startMs: number;
+          endMs: number;
+          jumpKind: "ladder" | "snake";
+          snakeIdx: number;
+          x0: number;
+          y0: number;
+          x1: number;
+          y1: number;
+          onEnter?: () => void;
+        };
 
-    const STEP_MS = 175;
-    let cursor = 1000; // Wait for the 940ms 3D cube dice tumble to settle before stepping
-    sched(() => {
-      setAnimBanner(`${moverName} rolled ${move.dice}`);
-    }, 950);
+    const segments: TimelineSeg[] = [];
+    let tCursor = 0;
+    let prevX = startX;
+    let prevY = startY;
 
-    // Phase 1: Walk dice steps square-by-square (single render per step, CSS handles hop)
+    const HOP_MS = 148;
     move.steps.forEach((sq) => {
-      const at = cursor;
-      sched(() => {
-        playSound("tile");
-        flashSquare(sq);
-        const [tx, ty] = squareToPct(sq, curSide);
-        setOverrides((prev) => ({
-          ...prev,
-          [move.playerId]: {
-            position: sq,
-            x: tx,
-            y: ty,
-            hopping: true,
-            active: true
-          }
-        }));
-      }, at);
-      cursor += STEP_MS;
+      const [nx, ny] = squareToPct(sq, curSide);
+      segments.push({
+        kind: "hop",
+        startMs: tCursor,
+        endMs: tCursor + HOP_MS,
+        x0: prevX,
+        y0: prevY,
+        x1: nx,
+        y1: ny,
+        targetSq: sq
+      });
+      prevX = nx;
+      prevY = ny;
+      tCursor += HOP_MS;
     });
 
-    // Phase 2: Power Boost (+3) steps if triggered
     if (move.boost) {
       const boost = move.boost;
-      sched(() => {
-        playSound("turn");
-        setAnimBanner(`Power Boost! ${boost.from} -> ${boost.to}`);
-      }, cursor + 50);
-      cursor += 180;
+      segments.push({
+        kind: "pause",
+        startMs: tCursor,
+        endMs: tCursor + 150,
+        x: prevX,
+        y: prevY,
+        onEnter: () => {
+          playSound("turn");
+          setAnimBanner(`Power Boost! ${boost.from} -> ${boost.to}`);
+        }
+      });
+      tCursor += 150;
 
       for (let sq = boost.from + 1; sq <= boost.to; sq++) {
-        const at = cursor;
-        const targetSq = sq;
-        sched(() => {
-          playSound("tile");
-          flashSquare(targetSq);
-          const [tx, ty] = squareToPct(targetSq, curSide);
-          setOverrides((prev) => ({
-            ...prev,
-            [move.playerId]: {
-              position: targetSq,
-              x: tx,
-              y: ty,
-              hopping: true,
-              active: true
-            }
-          }));
-        }, at);
-        cursor += 145;
+        const [nx, ny] = squareToPct(sq, curSide);
+        segments.push({
+          kind: "hop",
+          startMs: tCursor,
+          endMs: tCursor + 130,
+          x0: prevX,
+          y0: prevY,
+          x1: nx,
+          y1: ny,
+          targetSq: sq
+        });
+        prevX = nx;
+        prevY = ny;
+        tCursor += 130;
       }
     }
 
-    const triggerBumpAndFinish = (afterMs: number) => {
-      if (move.bumpedPlayers.length > 0) {
-        sched(() => {
-          playSound("error");
-          triggerHaptic(22);
-          setAnimBanner("Bumped opponent back!");
-          setBoardShake(true);
-          sched(() => setBoardShake(false), 130);
-          setOverrides((prev) => {
-            const next = { ...prev };
-            for (const b of move.bumpedPlayers) {
-              const [tx, ty] = squareToPct(b.to, curSide);
-              next[b.playerId] = {
-                position: b.to,
-                x: tx,
-                y: ty,
-                bumped: true
-              };
-            }
-            return next;
-          });
-        }, afterMs);
-
-        sched(() => {
-          finished = true;
-          completedSeqRef.current = move.seq;
-          setOverrides({});
-          setIsAnimating(false);
-          setAnimBanner(null);
-        }, afterMs + 400);
-      } else {
-        sched(() => {
-          finished = true;
-          completedSeqRef.current = move.seq;
-          setOverrides({});
-          setIsAnimating(false);
-          setAnimBanner(null);
-        }, afterMs + 80);
-      }
-    };
-
-    // Phase 3: Ladder climb or Bezier Snake slide
     if (move.jump) {
       const jump = move.jump;
-      const pauseAt = cursor + 80;
-      const glideStart = pauseAt + 240;
-      const duration = jump.kind === "ladder" ? 700 : 820;
       const [jx1, jy1] = squareToPct(jump.from, curSide);
       const [jx2, jy2] = squareToPct(jump.to, curSide);
       const snakesList = metaRef.current.jumps.filter((j) => j.kind === "snake");
@@ -474,70 +723,166 @@ export function SnakesBoard({
         0,
         snakesList.findIndex((s) => s.from === jump.from && s.to === jump.to)
       );
+      const glideDuration = jump.kind === "ladder" ? 680 : 800;
 
-      sched(() => {
-        playSound(jump.kind === "ladder" ? "win" : "error");
-        if (jump.kind === "snake") {
-          triggerHaptic(24);
-          setBoardShake(true);
-          sched(() => setBoardShake(false), 130);
-        }
-        setAnimBanner(
-          jump.kind === "ladder"
-            ? `Ladder! ${jump.from} -> ${jump.to}`
-            : `Snake bite! ${jump.from} -> ${jump.to}`
-        );
-      }, pauseAt);
-
-      sched(() => {
-        setOverrides((prev) => ({
-          ...prev,
-          [move.playerId]: {
-            position: jump.from,
-            x: jx1,
-            y: jy1,
-            gliding: true,
-            active: true
+      segments.push({
+        kind: "pause",
+        startMs: tCursor,
+        endMs: tCursor + 200,
+        x: jx1,
+        y: jy1,
+        onEnter: () => {
+          playSound(jump.kind === "ladder" ? "win" : "error");
+          if (jump.kind === "snake") {
+            triggerHaptic(24);
+            setBoardShake(true);
+            sched(() => setBoardShake(false), 130);
           }
-        }));
-        const startedAt = performance.now();
-        const stepFrame = (now: number) => {
-          const rawT = Math.min(1, (now - startedAt) / duration);
+          setAnimBanner(
+            jump.kind === "ladder"
+              ? `Ladder! ${jump.from} -> ${jump.to}`
+              : `Snake bite! ${jump.from} -> ${jump.to}`
+          );
+        }
+      });
+      tCursor += 200;
+
+      segments.push({
+        kind: "glide",
+        startMs: tCursor,
+        endMs: tCursor + glideDuration,
+        jumpKind: jump.kind,
+        snakeIdx,
+        x0: jx1,
+        y0: jy1,
+        x1: jx2,
+        y1: jy2
+      });
+      tCursor += glideDuration;
+    }
+
+    const totalWalkMs = tCursor;
+    const finishAnimation = () => {
+      if (flashElRef.current) flashElRef.current.style.opacity = "0";
+      const hopInner = tokenHopElsRef.current.get(move.playerId);
+      if (hopInner) hopInner.style.transform = "translate3d(-50%, -52%, 0)";
+
+      if (move.bumpedPlayers.length > 0) {
+        playSound("error");
+        triggerHaptic(22);
+        setAnimBanner("Bumped opponent back!");
+        setBoardShake(true);
+        sched(() => setBoardShake(false), 130);
+        setOverrides((prev) => {
+          const next = { ...prev };
+          for (const b of move.bumpedPlayers) {
+            const [tx, ty] = squareToPct(b.to, curSide);
+            next[b.playerId] = {
+              position: b.to,
+              x: tx,
+              y: ty,
+              bumped: true
+            };
+          }
+          return next;
+        });
+        sched(() => {
+          finished = true;
+          completedSeqRef.current = move.seq;
+          setOverrides({});
+          setIsAnimating(false);
+          setAnimBanner(null);
+        }, 380);
+      } else {
+        sched(() => {
+          finished = true;
+          completedSeqRef.current = move.seq;
+          setOverrides({});
+          setIsAnimating(false);
+          setAnimBanner(null);
+        }, 60);
+      }
+    };
+
+    sched(() => {
+      setAnimBanner(`${moverName} rolled ${move.dice}`);
+    }, 930);
+
+    // Start single smooth 60/120fps rAF loop after 3D dice settle
+    sched(() => {
+      const startedAt = performance.now();
+      let lastSegIdx = -1;
+
+      const stepFrame = (now: number) => {
+        const elapsed = now - startedAt;
+        const clamped = Math.min(elapsed, totalWalkMs);
+
+        let segIdx = segments.length - 1;
+        for (let i = 0; i < segments.length; i++) {
+          if (clamped <= segments[i]!.endMs) {
+            segIdx = i;
+            break;
+          }
+        }
+        const seg = segments[segIdx]!;
+
+        if (segIdx !== lastSegIdx) {
+          lastSegIdx = segIdx;
+          seg.onEnter?.();
+          if (seg.kind === "hop") {
+            playSound("tile");
+            const flashEl = flashElRef.current;
+            if (flashEl) {
+              const half = 50 / curSide;
+              flashEl.style.transform = `translate3d(${((seg.x1 - half) / 100) * curSide * 100}%, ${((seg.y1 - half) / 100) * curSide * 100}%, 0)`;
+              flashEl.style.opacity = "0.42";
+            }
+          }
+        }
+
+        const segLen = Math.max(1, seg.endMs - seg.startMs);
+        const rawT = Math.min(1, Math.max(0, (clamped - seg.startMs) / segLen));
+
+        const el = tokenElsRef.current.get(move.playerId);
+        const hopInner = tokenHopElsRef.current.get(move.playerId);
+
+        if (seg.kind === "hop") {
+          const eased = easeInOutQuad(rawT);
+          const gx = seg.x0 + (seg.x1 - seg.x0) * eased;
+          const gy = seg.y0 + (seg.y1 - seg.y0) * eased;
+          const hopArc = Math.sin(Math.PI * rawT);
+          if (el) el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
+          if (hopInner) {
+            hopInner.style.transform = `translate3d(-50%, calc(-52% - ${(hopArc * 10).toFixed(1)}px), 0) scale(${(1 + hopArc * 0.14).toFixed(3)})`;
+          }
+          if (flashElRef.current) {
+            flashElRef.current.style.opacity = String(Math.max(0, 0.42 * (1 - rawT)));
+          }
+        } else if (seg.kind === "pause") {
+          if (el) el.style.transform = `translate3d(${seg.x}%, ${seg.y}%, 0)`;
+          if (hopInner) hopInner.style.transform = "translate3d(-50%, -52%, 0)";
+          if (flashElRef.current) flashElRef.current.style.opacity = "0";
+        } else {
           const eased = easeInOutCubic(rawT);
           const [gx, gy] =
-            jump.kind === "ladder"
-              ? [jx1 + (jx2 - jx1) * eased, jy1 + (jy2 - jy1) * eased]
-              : sampleSnakeCurve(jx1, jy1, jx2, jy2, snakeIdx, eased);
+            seg.jumpKind === "ladder"
+              ? [seg.x0 + (seg.x1 - seg.x0) * eased, seg.y0 + (seg.y1 - seg.y0) * eased]
+              : sampleSnakeCurve(seg.x0, seg.y0, seg.x1, seg.y1, seg.snakeIdx, eased);
+          if (el) el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
+          if (hopInner) hopInner.style.transform = "translate3d(-50%, -52%, 0) scale(1.06)";
+          if (flashElRef.current) flashElRef.current.style.opacity = "0";
+        }
 
-          const el = tokenElsRef.current.get(move.playerId);
-          if (el) {
-            el.style.transition = "none";
-            el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
-          }
+        if (elapsed < totalWalkMs) {
+          rafRef.current = window.requestAnimationFrame(stepFrame);
+        } else {
+          rafRef.current = null;
+          finishAnimation();
+        }
+      };
 
-          if (rawT < 1) {
-            rafRef.current = window.requestAnimationFrame(stepFrame);
-          } else {
-            rafRef.current = null;
-            setOverrides((prev) => ({
-              ...prev,
-              [move.playerId]: {
-                position: jump.to,
-                x: jx2,
-                y: jy2,
-                gliding: true,
-                active: true
-              }
-            }));
-          }
-        };
-        rafRef.current = window.requestAnimationFrame(stepFrame);
-      }, glideStart);
-
-      triggerBumpAndFinish(glideStart + duration + 50);
-    } else {
-      triggerBumpAndFinish(cursor + 60);
-    }
+      rafRef.current = window.requestAnimationFrame(stepFrame);
+    }, 960);
 
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
@@ -552,17 +897,21 @@ export function SnakesBoard({
     };
   }, [lastMoveSeq, state.roundNumber]);
 
-  // Build cells in top-to-bottom DOM grid order
-  const cells: number[] = [];
-  for (let rowFromTop = 0; rowFromTop < side; rowFromTop++) {
-    const rowFromBottom = side - 1 - rowFromTop;
-    for (let col = 0; col < side; col++) {
-      const offset = rowFromBottom % 2 === 0 ? col : side - 1 - col;
-      cells.push(rowFromBottom * side + offset + 1);
+  // Memoize static 100-tile grid & vector ladders/vipers so hopping triggers ZERO board re-renders
+  const { cells, powerMap } = useMemo(() => {
+    const builtCells: number[] = [];
+    for (let rowFromTop = 0; rowFromTop < side; rowFromTop++) {
+      const rowFromBottom = side - 1 - rowFromTop;
+      for (let col = 0; col < side; col++) {
+        const offset = rowFromBottom % 2 === 0 ? col : side - 1 - col;
+        builtCells.push(rowFromBottom * side + offset + 1);
+      }
     }
-  }
-
-  const powerMap = new Map(state.powerTiles.map((pt) => [pt.square, pt.kind]));
+    return {
+      cells: builtCells,
+      powerMap: new Map(state.powerTiles.map((pt) => [pt.square, pt.kind]))
+    };
+  }, [side, state.powerTiles]);
 
   const displayPlayers = state.playerOrder.map((pid) => {
     const sp = state.players[pid]!;
@@ -651,7 +1000,7 @@ export function SnakesBoard({
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] transition-[background-color,border-color] duration-300 ${
+          className={`gm-board-contain relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] transition-[background-color,border-color] duration-300 ${
             boardShake ? "gm-board-shake" : ""
           }`}
         >
@@ -661,233 +1010,28 @@ export function SnakesBoard({
             </div>
           )}
 
-          {/* 3D Glossy Beveled Tile Grid */}
-          <div
-            style={{
-              gridTemplateColumns: `repeat(${side}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${side}, minmax(0, 1fr))`
-            }}
-            className="grid h-full w-full gap-[2.5px] overflow-hidden rounded-[18px]"
-          >
-            {cells.map((sq) => {
-              const pwr = powerMap.get(sq);
-              const isFinish = sq === totalCells;
-              const isStart = sq === 1;
-              const alt = (sq + Math.floor((sq - 1) / side)) % 2 === 0;
-              const isFlashing = flashingSquares.has(sq);
-              return (
-                <div
-                  key={sq}
-                  style={{
-                    background: isFinish
-                      ? "linear-gradient(145deg, #FFF2A6 0%, #FFD43B 42%, #DF7F00 100%)"
-                      : isStart
-                        ? "linear-gradient(155deg, #3BA4E6 0%, #0072B2 60%, #00436B 100%)"
-                        : alt
-                          ? boardTheme.snakeTileA
-                          : boardTheme.snakeTileB,
-                    boxShadow: isFinish
-                      ? "inset 0 2px 2px rgba(255,255,255,0.75), 0 0 14px rgba(255,212,59,0.55)"
-                      : "inset 0 1.5px 1px rgba(255,255,255,0.26), inset 0 -2px 2px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.35)"
-                  }}
-                  className={`relative flex flex-col items-center justify-center rounded-[5px] border border-white/15 ${
-                    isFlashing ? "gm-tile-flash" : ""
-                  }`}
-                >
-                  {isFinish ? (
-                    <div className="flex flex-col items-center justify-center leading-none">
-                      <Crown className="h-3.5 w-3.5 fill-[#4A2300] text-[#FFF8CC]" />
-                      <span className="mt-0.5 text-[7px] font-black uppercase tracking-tight text-[#3A1900]">
-                        Finish
-                      </span>
-                    </div>
-                  ) : (
-                    <span
-                      style={{
-                        color: alt && !isStart ? boardTheme.snakeTileText : "#FFFFFF"
-                      }}
-                      className={`font-display font-black leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] ${
-                        side >= 11
-                          ? "text-[8.5px]"
-                          : side === 10
-                            ? "text-[10.5px]"
-                            : "text-[12.5px]"
-                      }`}
-                    >
-                      {sq}
-                    </span>
-                  )}
-                  {pwr && (
-                    <span
-                      className={`absolute bottom-0 right-0.5 leading-none drop-shadow ${
-                        side >= 10 ? "text-[8px]" : "text-[10px]"
-                      }`}
-                    >
-                      {pwr === "boost" ? "⚡" : "🛡"}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+          <SnakesStaticLayer
+            side={side}
+            totalCells={totalCells}
+            cells={cells}
+            powerMap={powerMap}
+            staticJumpShapes={staticJumpShapes}
+            boardTheme={boardTheme}
+          />
+
+          {/* Single GPU-Composited Step Flash Overlay (zero state updates per hop) */}
+          <div className="pointer-events-none absolute inset-[5px] overflow-hidden rounded-[18px]">
+            <div
+              ref={flashElRef}
+              style={{
+                width: `${100 / side}%`,
+                height: `${100 / side}%`,
+                opacity: 0,
+                willChange: "transform, opacity"
+              }}
+              className="rounded-[5px] bg-white"
+            />
           </div>
-
-          {/* 3D Glossy SVG Overlay for Ladders & Realistic 3D Scaled Vipers */}
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)]"
-          >
-            <defs>
-              <linearGradient id="ladGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FFE873" />
-                <stop offset="50%" stopColor="#FF9E24" />
-                <stop offset="100%" stopColor="#C25E00" />
-              </linearGradient>
-              <linearGradient id="viperEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#34A876" />
-                <stop offset="48%" stopColor="#1B5E42" />
-                <stop offset="100%" stopColor="#082418" />
-              </linearGradient>
-              <linearGradient id="viperCrimson" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#D62839" />
-                <stop offset="50%" stopColor="#7A0B1E" />
-                <stop offset="100%" stopColor="#2B0309" />
-              </linearGradient>
-              <linearGradient id="viperShadow" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#6D3BD6" />
-                <stop offset="50%" stopColor="#2E1663" />
-                <stop offset="100%" stopColor="#0E0721" />
-              </linearGradient>
-            </defs>
-
-            {/* 3D Wooden-Gold Ladders */}
-            {staticJumpShapes.ladders.map((lad, idx) => (
-              <g key={`lad_${idx}`}>
-                {Array.from({ length: lad.rungs }).map((_, rIdx) => {
-                  const t = (rIdx + 1) / (lad.rungs + 1);
-                  const rx = lad.x1 + lad.dx * t;
-                  const ry = lad.y1 + lad.dy * t;
-                  return (
-                    <line
-                      key={rIdx}
-                      x1={rx - lad.nx}
-                      y1={ry - lad.ny}
-                      x2={rx + lad.nx}
-                      y2={ry + lad.ny}
-                      stroke="#FFA726"
-                      strokeWidth="1.05"
-                      strokeLinecap="round"
-                    />
-                  );
-                })}
-                <line
-                  x1={lad.x1 - lad.nx}
-                  y1={lad.y1 - lad.ny}
-                  x2={lad.x2 - lad.nx}
-                  y2={lad.y2 - lad.ny}
-                  stroke="url(#ladGold)"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1={lad.x1 + lad.nx}
-                  y1={lad.y1 + lad.ny}
-                  x2={lad.x2 + lad.nx}
-                  y2={lad.y2 + lad.ny}
-                  stroke="url(#ladGold)"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1={lad.x1 - lad.nx}
-                  y1={lad.y1 - lad.ny}
-                  x2={lad.x2 - lad.nx}
-                  y2={lad.y2 - lad.ny}
-                  stroke="rgba(255,255,255,0.55)"
-                  strokeWidth="0.35"
-                  strokeLinecap="round"
-                />
-              </g>
-            ))}
-
-            {/* Menacing 3D Tapered Scaled Vipers */}
-            {staticJumpShapes.snakes.map((snk, idx) => (
-              <g key={`snk_${idx}`}>
-                <polygon
-                  points={snk.bodyPoints}
-                  fill={`url(#${snk.pal.bodyGradId})`}
-                  stroke="#080212"
-                  strokeWidth="0.45"
-                  strokeLinejoin="round"
-                />
-
-                {snk.diamonds.map((pts, dIdx) => (
-                  <polygon
-                    key={dIdx}
-                    points={pts}
-                    fill={snk.pal.diamond}
-                    opacity="0.58"
-                    stroke="#080212"
-                    strokeWidth="0.18"
-                  />
-                ))}
-
-                <path
-                  d={snk.ridgePath}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.34)"
-                  strokeWidth="0.5"
-                  strokeLinecap="round"
-                />
-
-                <g transform={`translate(${snk.x1}, ${snk.y1}) rotate(${snk.headAngleDeg})`}>
-                  <path
-                    d="M 2.8 0 L 4.8 0 L 5.75 -0.7 M 4.8 0 L 5.75 0.7"
-                    fill="none"
-                    stroke="#FF2A4B"
-                    strokeWidth="0.45"
-                    strokeLinecap="round"
-                  />
-                  <polygon points="2.1,-0.95 3.35,-0.55 2.1,-0.32" fill="#FFFFFF" />
-                  <polygon points="2.1,0.95 3.35,0.55 2.1,0.32" fill="#FFFFFF" />
-                  <polygon
-                    points="-1.75,-1.55 0.25,-2.55 3.15,-0.92 3.45,0 3.15,0.92 0.25,2.55 -1.75,1.55"
-                    fill={snk.pal.headLight}
-                    stroke="#080212"
-                    strokeWidth="0.36"
-                    strokeLinejoin="round"
-                  />
-                  <polygon
-                    points="-0.9,0 0.55,-0.95 1.75,0 0.55,0.95"
-                    fill={snk.pal.headDark}
-                    opacity="0.88"
-                  />
-                  <ellipse
-                    cx="1.25"
-                    cy="-1.12"
-                    rx="0.62"
-                    ry="0.32"
-                    transform="rotate(-18 1.25 -1.12)"
-                    fill={snk.pal.eyeGlow}
-                    stroke="#080212"
-                    strokeWidth="0.16"
-                  />
-                  <ellipse
-                    cx="1.25"
-                    cy="1.12"
-                    rx="0.62"
-                    ry="0.32"
-                    transform="rotate(18 1.25 1.12)"
-                    fill={snk.pal.eyeGlow}
-                    stroke="#080212"
-                    strokeWidth="0.16"
-                  />
-                  <line x1="1.3" y1="-1.32" x2="1.3" y2="-0.92" stroke="#080212" strokeWidth="0.22" />
-                  <line x1="1.3" y1="0.92" x2="1.3" y2="1.32" stroke="#080212" strokeWidth="0.22" />
-                </g>
-              </g>
-            ))}
-          </svg>
 
           {/* GPU-Composited Goti Tokens on Board (translate3d only) */}
           {onBoardPlayers.map(({ sp, ov, visualPosition }) => {
@@ -905,8 +1049,6 @@ export function SnakesBoard({
             const dy =
               sameSquare.length > 1 && idx >= 0 ? (Math.floor(idx / 2) - 0.5) * 3.1 : 0;
 
-            const isGliding = Boolean(ov?.gliding);
-            const isHopping = Boolean(ov?.hopping);
             const isBumped = Boolean(ov?.bumped);
             const isActiveAnim = Boolean(ov?.active);
 
@@ -920,23 +1062,26 @@ export function SnakesBoard({
                 style={{
                   transform: `translate3d(${baseX + dx}%, ${baseY + dy}%, 0)`,
                   zIndex: isActiveAnim ? 35 : isBumped ? 25 : 20,
-                  transition: isGliding
+                  transition: isActiveAnim
                     ? "none"
                     : isBumped
                       ? "transform 340ms ease-out"
-                      : "transform 175ms linear",
+                      : "transform 160ms ease-out",
                   willChange: "transform"
                 }}
                 className="pointer-events-none absolute inset-0"
               >
                 <div
-                  style={{ transform: "translate(-50%, -52%)" }}
+                  ref={(el) => {
+                    if (el) tokenHopElsRef.current.set(sp.playerId, el);
+                    else tokenHopElsRef.current.delete(sp.playerId);
+                  }}
+                  style={{ transform: "translate3d(-50%, -52%, 0)" }}
                   className="pointer-events-auto absolute left-0 top-0"
                 >
                   <GotiToken
                     slotIndex={sp.slotIndex}
                     size={side >= 11 ? "xs" : "sm"}
-                    hopping={isHopping}
                     activeGlow={
                       isActiveAnim || (state.phase === "playing" && currentTurnId === sp.playerId)
                     }
@@ -954,7 +1099,7 @@ export function SnakesBoard({
           style={{
             gridTemplateColumns: `repeat(${state.playerOrder.length}, minmax(0, 1fr))`
           }}
-          className="grid gap-1.5 rounded-[20px] border border-[#BD83FF]/30 bg-[#200B3D]/85 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md"
+          className="grid gap-1.5 rounded-[20px] border border-[#BD83FF]/30 bg-[#200B3D]/94 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
         >
           {[
             ...state.playerOrder.filter((id) => id !== viewerId),
