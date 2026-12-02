@@ -7,7 +7,6 @@ import type { ThemeId } from "../utils/profile";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import {
   GamePlayerAvatar,
   resolveAvatarVoiceState
@@ -215,15 +214,6 @@ export function UnoTable({
             sendGameAction({ type, targetId })
           }
         />
-
-        <div className="mt-1">
-          <SoundEmoteDock
-            send={send}
-            voice={voice}
-            boardThemeId={boardThemeId}
-            onChangeBoardTheme={onChangeBoardTheme}
-          />
-        </div>
       </div>
 
       {/* 3-Column Horizontal Bottom Dock: Your Avatar | Uniform Slide Hand | 2x2 Action Cluster */}

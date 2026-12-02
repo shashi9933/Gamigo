@@ -25,6 +25,7 @@ import type { LudoConfig } from "@shared/games/ludo/types";
 import type { SnakesConfig } from "@shared/games/snakes/types";
 import type { ScribbleConfig } from "@shared/games/scribble/types";
 import type { CrosswordConfig } from "@shared/games/crossword/types";
+import type { CrossplayConfig } from "@shared/games/crossplay/types";
 import { GOTI_PALETTE } from "@shared/games/gotiPalette";
 
 interface LobbyProps {
@@ -40,7 +41,8 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "snakes", title: "Snakes & Ladders", icon: "🐍", subtitle: "Power tiles, bonus ladders & shield" },
   { id: "wordle", title: "Wordle Party", icon: "🟩", subtitle: "Race, Co-op, Custom Word & Royale" },
   { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Live drawing & fast guess sprints" },
-  { id: "crossword", title: "Crossword", icon: "🧩", subtitle: "Claim-the-Word, Race, Co-op & Duel" }
+  { id: "crossword", title: "Crossword", icon: "🧩", subtitle: "Claim-the-Word, Race, Co-op & Duel" },
+  { id: "crossplay", title: "NYT Crossplay", icon: "🔡", subtitle: "15×15 tile board, +40 Sweep & multipliers" }
 ];
 
 const GAME_PRESETS: Record<
@@ -162,6 +164,20 @@ const GAME_PRESETS: Record<
       timer: 30,
       patch: { mode: "duel", gridSize: 7, theme: "all", autoCheck: true, hintsAllowed: 3 }
     }
+  ],
+  crossplay: [
+    {
+      id: "nyt15",
+      label: "Authentic NYT (15×15)",
+      timer: 60,
+      patch: { boardSize: 15, dictionaryMode: "standard", sweepBonus: 40, showScorePreview: true }
+    },
+    {
+      id: "blitz11",
+      label: "Quick Blitz (11×11)",
+      timer: 30,
+      patch: { boardSize: 11, dictionaryMode: "standard", sweepBonus: 40, showScorePreview: true }
+    }
   ]
 };
 
@@ -187,6 +203,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const snakesCfg = snapshot.gameConfigs.snakes;
   const scribbleCfg = snapshot.gameConfigs.scribble;
   const crosswordCfg = snapshot.gameConfigs.crossword;
+  const crossplayCfg = snapshot.gameConfigs.crossplay;
 
   const updateWordle = (patch: Partial<WordleConfig>) =>
     send({ type: "update_game_config", game: "wordle", config: patch });
@@ -202,6 +219,8 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
     send({ type: "update_game_config", game: "scribble", config: patch });
   const updateCrossword = (patch: Partial<CrosswordConfig>) =>
     send({ type: "update_game_config", game: "crossword", config: patch });
+  const updateCrossplay = (patch: Partial<CrossplayConfig>) =>
+    send({ type: "update_game_config", game: "crossplay", config: patch });
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -1587,6 +1606,89 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       checked={crosswordCfg.autoCheck}
                       onChange={(e) =>
                         updateCrossword({ autoCheck: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* NYT Crossplay Customizations */}
+              {snapshot.selectedGame === "crossplay" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    NYT Crossplay Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Board Size</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { sz: 15 as const, label: "15×15 Authentic" },
+                        { sz: 11 as const, label: "11×11 Quick Blitz" }
+                      ].map((opt) => (
+                        <button
+                          key={opt.sz}
+                          disabled={!isHost}
+                          onClick={() => updateCrossplay({ boardSize: opt.sz })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            crossplayCfg.boardSize === opt.sz
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Dictionary</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { id: "standard" as const, label: "Standard Words" },
+                        { id: "casual" as const, label: "Casual (Any 2+)" }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          disabled={!isHost}
+                          onClick={() => updateCrossplay({ dictionaryMode: opt.id })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            crossplayCfg.dictionaryMode === opt.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">7-Tile Sweep Bonus</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {[40, 50].map((pts) => (
+                        <button
+                          key={pts}
+                          disabled={!isHost}
+                          onClick={() => updateCrossplay({ sweepBonus: pts })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            crossplayCfg.sweepBonus === pts
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          +{pts} pts {pts === 40 ? "(NYT)" : ""}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Show Live Word & Score Preview</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={crossplayCfg.showScorePreview}
+                      onChange={(e) =>
+                        updateCrossplay({ showScorePreview: e.target.checked })
                       }
                     />
                   </label>

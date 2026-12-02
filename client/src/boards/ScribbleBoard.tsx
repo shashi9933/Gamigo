@@ -8,7 +8,6 @@ import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GamePlayerAvatar } from "../components/gameplay/shared/GamePlayerAvatar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -310,16 +309,8 @@ export function ScribbleBoard({
         </div>
       </div>
 
-      {/* Bottom Controls + Sound Emotes */}
+      {/* Bottom Controls */}
       <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#140724] via-[#140724]/90 to-transparent px-3 pb-2.5 pt-1">
-        <SoundEmoteDock
-          send={send}
-          unreadChat={unreadChat}
-          onOpenChat={onOpenChat}
-          voice={voice}
-          boardThemeId={boardThemeId}
-          onChangeBoardTheme={onChangeBoardTheme}
-        />
         {canDraw ? (
           <div className="mx-auto w-full max-w-md space-y-2">
             <div className="no-scrollbar flex items-center justify-between gap-1.5 overflow-x-auto">

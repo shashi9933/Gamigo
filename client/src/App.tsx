@@ -17,6 +17,7 @@ import { Home } from "./views/Home";
 import { ChatDrawer, FloatingReactions, TopBar } from "./components/SocialLayer";
 import { GameHeader } from "./components/gameplay/shared/GameHeader";
 import { RoomInfoBar } from "./components/gameplay/shared/RoomInfoBar";
+import { SoundEmoteDock } from "./components/gameplay/shared/SoundEmoteDock";
 import { GameSettingsDrawer } from "./components/gameplay/shared/GameSettingsDrawer";
 import { SpectatorBar } from "./components/gameplay/shared/SpectatorBar";
 
@@ -44,6 +45,9 @@ const ScribbleBoard = lazy(() =>
 );
 const CrosswordBoard = lazy(() =>
   import("./boards/CrosswordBoard").then((m) => ({ default: m.CrosswordBoard }))
+);
+const CrossplayBoard = lazy(() =>
+  import("./boards/CrossplayBoard").then((m) => ({ default: m.CrossplayBoard }))
 );
 
 function getInitialRoomFromUrl(): string | null {
@@ -374,13 +378,41 @@ export function App() {
         </div>
       )}
 
-      <Suspense
-        fallback={
-          <div className="flex flex-1 items-center justify-center p-6">
-            <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#FFD43B] border-t-transparent" />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {inGameView && (
+          <div
+            className={
+              (activeGame === "poker" || activeGame === "uno") && seatedCount <= 4
+                ? "pointer-events-none absolute right-2 top-1.5 z-30 flex justify-end sm:right-3"
+                : "relative z-30 flex w-full shrink-0 items-center justify-end bg-[#170B2B]/55 px-2 pb-1 pt-0.5 backdrop-blur-sm sm:px-3"
+            }
+          >
+            <SoundEmoteDock
+              send={send}
+              unreadChat={unreadChat}
+              onOpenChat={() => setShowChat(true)}
+              voice={voice}
+              boardThemeId={currentBoardThemeId}
+              onChangeBoardTheme={(id) => handleSelectBoardTheme(activeGame, id)}
+              size={
+                activeGame === "ludo" ||
+                activeGame === "snakes" ||
+                activeGame === "crossplay"
+                  ? "mini"
+                  : "compact"
+              }
+              placement="top"
+            />
           </div>
-        }
-      >
+        )}
+
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center p-6">
+              <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#FFD43B] border-t-transparent" />
+            </div>
+          }
+        >
         {!inGameView || !snapshot.gameState ? (
           <Lobby
             snapshot={snapshot}
@@ -487,6 +519,20 @@ export function App() {
             sendGameAction={sendGameAction}
             send={send}
           />
+        ) : snapshot.gameState.game === "crossplay" ? (
+          <CrossplayBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("crossplay", id)}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
         ) : (
           <PokerTable
             state={snapshot.gameState.state}
@@ -505,7 +551,8 @@ export function App() {
             send={send}
           />
         )}
-      </Suspense>
+        </Suspense>
+      </div>
 
       {inGameView && me?.isSpectator && (
         <SpectatorBar

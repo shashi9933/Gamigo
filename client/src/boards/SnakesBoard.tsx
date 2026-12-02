@@ -9,7 +9,6 @@ import { useSmoothTurnHandoff } from "../hooks/useSmoothTurnHandoff";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { Dice3D } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
@@ -646,8 +645,8 @@ export function SnakesBoard({
       <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 pb-1 pt-1">
         <div
           style={{
-            width: "min(96vw, 540px, 54dvh)",
-            height: "min(104vw, 560px, 55dvh)",
+            width: "min(96vw, 540px, 51dvh)",
+            height: "min(104vw, 560px, 52dvh)",
             backgroundColor: boardTheme.boardFrameBg,
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
@@ -1082,15 +1081,6 @@ export function SnakesBoard({
               : `${activePlayerName} ${isAnimating ? `rolled ${state.diceValue ?? ""}` : "rolling..."}`
           }
           onRoll={handleRoll}
-        />
-
-        <SoundEmoteDock
-          send={send}
-          unreadChat={unreadChat}
-          onOpenChat={onOpenChat}
-          voice={voice}
-          boardThemeId={boardThemeId}
-          onChangeBoardTheme={onChangeBoardTheme}
         />
       </div>
 

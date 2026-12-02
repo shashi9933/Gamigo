@@ -14,12 +14,16 @@ interface SoundEmoteDockProps {
   voice?: VoiceChatController;
   boardThemeId?: BoardThemeId;
   onChangeBoardTheme?: (id: BoardThemeId) => void;
+  size?: "compact" | "mini";
+  placement?: "top" | "bottom";
 }
 
 export function SoundEmoteDock({
   send,
   boardThemeId,
-  onChangeBoardTheme
+  onChangeBoardTheme,
+  size = "compact",
+  placement = "top"
 }: SoundEmoteDockProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -34,8 +38,10 @@ export function SoundEmoteDock({
     setDrawerOpen(false);
   };
 
+  const isMini = size === "mini";
+
   return (
-    <div className="relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/85 px-1.5 py-1 shadow-lg backdrop-blur-md">
+    <div className="pointer-events-auto relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/88 px-1 py-0.5 shadow-lg backdrop-blur-md">
       <button
         type="button"
         onPointerDown={(e) => {
@@ -43,7 +49,9 @@ export function SoundEmoteDock({
           triggerHaptic(10);
           setDrawerOpen((v) => !v);
         }}
-        className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border px-2.5 text-sm font-extrabold transition active:scale-95 ${
+        className={`inline-flex h-7 cursor-pointer touch-manipulation items-center gap-1 rounded-full border text-xs font-extrabold transition active:scale-95 ${
+          isMini ? "px-2" : "px-2 sm:px-2.5"
+        } ${
           drawerOpen
             ? "border-[#FFD43B] bg-[#FFD43B] text-[#170B2B]"
             : "border-white/15 bg-white/10 text-white hover:bg-white/15"
@@ -51,8 +59,12 @@ export function SoundEmoteDock({
         aria-label="Open sound emotes"
         title="Send Emote"
       >
-        <span aria-hidden="true">😊</span>
-        <span className="text-[11px]">Emotes</span>
+        <span aria-hidden="true" className="text-sm leading-none">
+          😊
+        </span>
+        {!isMini && (
+          <span className="hidden text-[10.5px] min-[400px]:inline">Emotes</span>
+        )}
       </button>
 
       {boardThemeId && onChangeBoardTheme && (
@@ -60,6 +72,7 @@ export function SoundEmoteDock({
           currentThemeId={boardThemeId}
           onSelectTheme={onChangeBoardTheme}
           compact
+          placement={placement}
         />
       )}
 
@@ -71,7 +84,13 @@ export function SoundEmoteDock({
             className="fixed inset-0 z-40"
             aria-hidden="true"
           />
-          <div className="fixed bottom-20 left-1/2 z-50 w-[min(94vw,370px)] -translate-x-1/2 rounded-[24px] border border-white/25 bg-[#1B0B36]/95 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.78)] backdrop-blur-xl">
+          <div
+            className={`fixed z-50 w-[min(94vw,360px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/95 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.78)] backdrop-blur-xl ${
+              placement === "top"
+                ? "right-2 top-[92px] sm:right-3"
+                : "bottom-20 left-1/2 -translate-x-1/2"
+            }`}
+          >
             <div className="mb-2 flex items-center justify-between px-1">
               <p className="font-display text-xs font-black uppercase tracking-wider text-[#FFD43B]">
                 Live Sound Emotes

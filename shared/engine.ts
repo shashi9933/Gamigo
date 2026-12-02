@@ -5,7 +5,8 @@ export type GameId =
   | "ludo"
   | "snakes"
   | "scribble"
-  | "crossword";
+  | "crossword"
+  | "crossplay";
 
 export interface Player {
   id: string;

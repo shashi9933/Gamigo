@@ -7,7 +7,6 @@ import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import {
   GamePlayerAvatar,
   resolveAvatarVoiceState
@@ -141,8 +140,8 @@ export function PokerTable({
           </div>
         )}
 
-        {/* Inline On-Tap Raise Bar (replaces compact Emote toggle while raising — zero UI overlap) */}
-        {canBetOrRaise && betSliderOpen ? (
+        {/* Inline On-Tap Raise Bar (opens only when raising) */}
+        {canBetOrRaise && betSliderOpen && (
           <div className="z-30 mx-auto mt-1 w-full max-w-[440px] px-2">
             <PokerBetControls
               minRaiseTo={state.minRaiseTo}
@@ -153,14 +152,6 @@ export function PokerTable({
               value={raiseAmount}
               onChange={setRaiseAmount}
               onClose={() => setBetSliderOpen(false)}
-            />
-          </div>
-        ) : (
-          <div className="mt-1">
-            <SoundEmoteDock
-              send={send}
-              boardThemeId={boardThemeId}
-              onChangeBoardTheme={onChangeBoardTheme}
             />
           </div>
         )}

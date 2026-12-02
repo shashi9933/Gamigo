@@ -7,12 +7,14 @@ interface BoardThemePickerProps {
   currentThemeId: BoardThemeId;
   onSelectTheme: (id: BoardThemeId) => void;
   compact?: boolean;
+  placement?: "top" | "bottom";
 }
 
 export function BoardThemePicker({
   currentThemeId,
   onSelectTheme,
-  compact = false
+  compact = false,
+  placement = "top"
 }: BoardThemePickerProps) {
   const [open, setOpen] = useState(false);
 
@@ -25,8 +27,8 @@ export function BoardThemePicker({
           triggerHaptic(10);
           setOpen((v) => !v);
         }}
-        className={`flex cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-white/25 bg-black/30 text-white shadow backdrop-blur-md transition active:scale-90 ${
-          compact ? "h-8 w-8" : "h-8 px-2.5 text-[11px] font-extrabold"
+        className={`flex cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-white/25 bg-black/35 text-white shadow backdrop-blur-md transition active:scale-90 ${
+          compact ? "h-7 w-7" : "h-7 px-2 text-[10.5px] font-extrabold"
         }`}
         aria-label="Choose board & background theme"
         title="Board & Background Color"
@@ -42,7 +44,13 @@ export function BoardThemePicker({
             className="fixed inset-0 z-40"
             aria-hidden="true"
           />
-          <div className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,340px)] -translate-x-1/2 rounded-[24px] border border-white/25 bg-[#1B0B36]/95 p-3 shadow-[0_18px_46px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+          <div
+            className={`fixed z-50 w-[min(92vw,340px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/95 p-3 shadow-[0_18px_46px_rgba(0,0,0,0.75)] backdrop-blur-xl ${
+              placement === "top"
+                ? "right-2 top-[92px] sm:right-3"
+                : "bottom-20 left-1/2 -translate-x-1/2"
+            }`}
+          >
             <div className="mb-2.5 flex items-center justify-between px-1">
               <p className="font-display text-xs font-black uppercase tracking-wider text-[#FFD43B]">
                 Board &amp; Background Style

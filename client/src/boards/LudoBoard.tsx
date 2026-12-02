@@ -9,7 +9,6 @@ import { useSmoothTurnHandoff } from "../hooks/useSmoothTurnHandoff";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
@@ -897,7 +896,7 @@ export function LudoBoard({
       <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 py-0.5">
         <div
           style={{
-            width: "min(96vw, 540px, 55dvh)",
+            width: "min(96vw, 540px, 52dvh)",
             backgroundColor: boardTheme.boardFrameBg,
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
@@ -1367,15 +1366,6 @@ export function LudoBoard({
             </p>
           )
         )}
-
-        <SoundEmoteDock
-          send={send}
-          unreadChat={unreadChat}
-          onOpenChat={onOpenChat}
-          voice={voice}
-          boardThemeId={boardThemeId}
-          onChangeBoardTheme={onChangeBoardTheme}
-        />
       </div>
 
       <GameResultModal

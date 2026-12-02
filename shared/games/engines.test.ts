@@ -23,6 +23,8 @@ import {
   validateCrosswordPuzzle
 } from "./crossword/puzzles";
 import { crosswordModule, defaultCrosswordConfig } from "./crossword/engine";
+import { buildBonusGrid, buildCrossplayBag } from "./crossplay/board";
+import { crossplayModule, defaultCrossplayConfig } from "./crossplay/engine";
 
 function makePlayers(count: number): Player[] {
   return Array.from({ length: count }).map((_, i) => ({
@@ -471,5 +473,150 @@ describe("Crossword Engine & Puzzles", () => {
     }
     const coopView = crosswordModule.sanitizeForPlayer(coopState, "p2");
     expect(coopView.clues.find((c) => c.id === coopClue.id)?.solved).toBe(true);
+  });
+});
+
+describe("NYT Crossplay Engine", () => {
+  it("builds authentic 100-tile bag and 15x15 bonus grid layout", () => {
+    const bag = buildCrossplayBag();
+    expect(bag).toHaveLength(100);
+    expect(bag.filter((t) => t.letter === "?")).toHaveLength(3);
+
+    const grid = buildBonusGrid(15);
+    expect(grid).toHaveLength(225);
+    expect(grid[7 * 15 + 7]).toBe("START");
+    expect(grid[0]).toBe("TL");
+    expect(grid[3]).toBe("TW");
+    expect(grid.filter((b) => b === "TW")).toHaveLength(8);
+    expect(grid.filter((b) => b === "DW")).toHaveLength(8);
+    expect(grid.filter((b) => b === "TL")).toHaveLength(20);
+    expect(grid.filter((b) => b === "DL")).toHaveLength(20);
+  });
+
+  it("enforces center star start, multiplier math, +40 Sweep bonus, and equal final turns", () => {
+    const players = makePlayers(2);
+    let state = crossplayModule.init(players, defaultCrossplayConfig);
+
+    // Give p1 exact 7 tiles spelling QUARTZ + S (7-tile Sweep!)
+    state = {
+      ...state,
+      players: {
+        ...state.players,
+        p1: {
+          ...state.players["p1"]!,
+          rack: [
+            { id: "t1", letter: "Q", points: 10 },
+            { id: "t2", letter: "U", points: 2 },
+            { id: "t3", letter: "A", points: 1 },
+            { id: "t4", letter: "R", points: 1 },
+            { id: "t5", letter: "T", points: 1 },
+            { id: "t6", letter: "Z", points: 10 },
+            { id: "t7", letter: "S", points: 1 }
+          ]
+        }
+      }
+    };
+
+    // Placing off-center on empty board fails
+    const offCenter = crossplayModule.validateAction(state, "p1", {
+      type: "play_word",
+      placements: [
+        { row: 0, col: 0, tileId: "t1" },
+        { row: 0, col: 1, tileId: "t2" }
+      ]
+    });
+    expect(offCenter).not.toBeNull();
+
+    // Play 7-tile "QUARTZS" -> test "QUARTZ" across center (7,5..10) + S? Use "QUARTS" + wait: "QUARTZ" is 6, "QUARTS" (6), "STARING" (7)!
+    state = {
+      ...state,
+      players: {
+        ...state.players,
+        p1: {
+          ...state.players["p1"]!,
+          rack: [
+            { id: "s1", letter: "S", points: 1 },
+            { id: "s2", letter: "T", points: 1 },
+            { id: "s3", letter: "A", points: 1 },
+            { id: "s4", letter: "R", points: 1 },
+            { id: "s5", letter: "I", points: 1 },
+            { id: "s6", letter: "N", points: 1 },
+            { id: "s7", letter: "G", points: 4 }
+          ]
+        }
+      }
+    };
+
+    // Row 7, Cols 4..10 covers START (7,7) cleanly! Let's check DL at (7,14), TL at (7,3), so (7,4..10) has 0 bonus squares (all 1x)
+    const sweepPlacements = [
+      { row: 7, col: 4, tileId: "s1" },
+      { row: 7, col: 5, tileId: "s2" },
+      { row: 7, col: 6, tileId: "s3" },
+      { row: 7, col: 7, tileId: "s4" },
+      { row: 7, col: 8, tileId: "s5" },
+      { row: 7, col: 9, tileId: "s6" },
+      { row: 7, col: 10, tileId: "s7" }
+    ];
+    expect(
+      crossplayModule.validateAction(state, "p1", {
+        type: "play_word",
+        placements: sweepPlacements
+      })
+    ).toBeNull();
+
+    state = crossplayModule.applyAction(state, "p1", {
+      type: "play_word",
+      placements: sweepPlacements
+    });
+    // Base points = 1+1+1+1+1+1+4 = 10; neutral START (1x) + 40 Sweep = 50!
+    expect(state.players["p1"]!.score).toBe(50);
+    expect(state.players["p1"]!.sweeps).toBe(1);
+
+    // sanitizeForPlayer hides p2 rack
+    const p1View = crossplayModule.sanitizeForPlayer(state, "p1");
+    expect(p1View.myRack).toHaveLength(7);
+    expect(p1View.players["p2"]!.rackCount).toBe(7);
+    // @ts-expect-error rack must not leak on public player
+    expect(p1View.players["p2"]!.rack).toBeUndefined();
+
+    // Empty bag triggers 1 equal final turn for p2
+    state = { ...state, bag: [] };
+    state = crossplayModule.applyAction(state, "p2", { type: "pass_turn" });
+    // After p2 passes with bag already empty, bagEmptiedNow wasn't triggered yet unless bag went >0 -> 0.
+    // Simulate p2 drawing the last bag tile:
+    state = {
+      ...state,
+      phase: "playing",
+      finalRoundActive: false,
+      finalTurnsRemaining: 0,
+      turnIndex: 1,
+      bag: [{ id: "last", letter: "A", points: 1 }],
+      players: {
+        ...state.players,
+        p2: {
+          ...state.players["p2"]!,
+          rack: [
+            { id: "b1", letter: "O", points: 1 },
+            { id: "b2", letter: "N", points: 1 }
+          ]
+        }
+      }
+    };
+    // p2 plays "ON" vertically from (7,4) S -> (8,4) O (9,4) N ("SON") and draws last bag tile
+    state = crossplayModule.applyAction(state, "p2", {
+      type: "play_word",
+      placements: [
+        { row: 8, col: 4, tileId: "b1" },
+        { row: 9, col: 4, tileId: "b2" }
+      ]
+    });
+    expect(state.bag).toHaveLength(0);
+    expect(state.finalRoundActive).toBe(true);
+    expect(state.phase).toBe("playing");
+
+    // p1 gets 1 final turn, after which match ends cleanly
+    state = crossplayModule.applyAction(state, "p1", { type: "pass_turn" });
+    expect(state.phase).toBe("match_over");
+    expect(state.winnerIds).toEqual(["p1"]);
   });
 });

@@ -220,7 +220,8 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   poker: "emerald-jade",
   wordle: "violet-lounge",
   scribble: "sky-dream",
-  crossword: "cyber-cyan"
+  crossword: "cyber-cyan",
+  crossplay: "cyber-cyan"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

@@ -58,6 +58,14 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/crossword-card-art.svg",
     theme: "gm-crossword-card",
     buttonStyle: "bg-[#67E8F9] text-[#042130]"
+  },
+  {
+    id: "crossplay",
+    title: "NYT Crossplay",
+    subtitle: "Tiles & Multipliers",
+    image: "/assets/games/crossplay-card-art.svg",
+    theme: "gm-crossplay-card",
+    buttonStyle: "bg-[#FFE066] text-[#1E1B4B]"
   }
 ];
 

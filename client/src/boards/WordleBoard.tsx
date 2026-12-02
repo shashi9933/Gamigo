@@ -7,7 +7,6 @@ import type { ThemeId } from "../utils/profile";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { WordleArena } from "../components/gameplay/wordle/WordleArena";
@@ -267,16 +266,8 @@ export function WordleBoard({
         )}
       </div>
 
-      {/* Bottom Sound Emotes + Keyboard */}
+      {/* Bottom Co-op Hint + Keyboard */}
       <div className="relative z-20 flex flex-col items-center gap-1 bg-gradient-to-t from-[#140726] via-[#140726]/88 to-transparent pt-1">
-        <SoundEmoteDock
-          send={send}
-          unreadChat={unreadChat}
-          onOpenChat={onOpenChat}
-          voice={voice}
-          boardThemeId={boardThemeId}
-          onChangeBoardTheme={onChangeBoardTheme}
-        />
         {isCoop && state.phase === "playing" && (
           <div className="mb-1 flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#FFD43B]">
             <ShieldAlert className="h-3.5 w-3.5" />

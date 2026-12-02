@@ -11,7 +11,6 @@ import type { ThemeId } from "../utils/profile";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
-import { SoundEmoteDock } from "../components/gameplay/shared/SoundEmoteDock";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { WordleArena } from "../components/gameplay/wordle/WordleArena";
@@ -642,31 +641,17 @@ export function CrosswordBoard({
         )}
       </div>
 
-      {/* Bottom Dock: Clue Banner + Emote Dock + Responsive Keyboard */}
+      {/* Bottom Dock: Clue Banner + Responsive Keyboard */}
       <div className="relative z-20 flex flex-col items-center gap-1 bg-gradient-to-t from-[#140726] via-[#140726]/88 to-transparent pt-1">
-        <div className="flex w-full max-w-[min(98vw,510px)] items-center justify-center gap-1.5 px-1.5">
-          <div className="min-w-0 flex-1">
-            <CrosswordClueBar
-              clue={activeClue}
-              solvedCount={solvedCluesCount}
-              totalClues={state.clues.length}
-              onPrevClue={() => cycleClue(-1)}
-              onNextClue={() => cycleClue(1)}
-              onFlipDirection={flipDirection}
-              onOpenCluesList={() => setCluesOpen(true)}
-            />
-          </div>
-          <div className="shrink-0">
-            <SoundEmoteDock
-              send={send}
-              unreadChat={unreadChat}
-              onOpenChat={onOpenChat}
-              voice={voice}
-              boardThemeId={boardThemeId}
-              onChangeBoardTheme={onChangeBoardTheme}
-            />
-          </div>
-        </div>
+        <CrosswordClueBar
+          clue={activeClue}
+          solvedCount={solvedCluesCount}
+          totalClues={state.clues.length}
+          onPrevClue={() => cycleClue(-1)}
+          onNextClue={() => cycleClue(1)}
+          onFlipDirection={flipDirection}
+          onOpenCluesList={() => setCluesOpen(true)}
+        />
 
         <CrosswordKeyboard
           disabled={!canAct}

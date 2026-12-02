@@ -7,6 +7,7 @@ import type { LudoConfig, LudoPublicState } from "./games/ludo/types";
 import type { SnakesConfig, SnakesPublicState } from "./games/snakes/types";
 import type { ScribbleConfig, ScribblePublicState } from "./games/scribble/types";
 import type { CrosswordConfig, CrosswordPublicState } from "./games/crossword/types";
+import type { CrossplayConfig, CrossplayPublicState } from "./games/crossplay/types";
 
 export interface GameConfigs {
   wordle: WordleConfig;
@@ -16,6 +17,7 @@ export interface GameConfigs {
   snakes: SnakesConfig;
   scribble: ScribbleConfig;
   crossword: CrosswordConfig;
+  crossplay: CrossplayConfig;
 }
 
 export type PublicGameState =
@@ -25,7 +27,8 @@ export type PublicGameState =
   | { game: "ludo"; state: LudoPublicState }
   | { game: "snakes"; state: SnakesPublicState }
   | { game: "scribble"; state: ScribblePublicState }
-  | { game: "crossword"; state: CrosswordPublicState };
+  | { game: "crossword"; state: CrosswordPublicState }
+  | { game: "crossplay"; state: CrossplayPublicState };
 
 export interface ChatMessage {
   id: string;
@@ -162,7 +165,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("select_game"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword"])
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"])
   }),
   v.object({
     type: v.literal("update_room_settings"),
@@ -175,7 +178,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("update_game_config"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword"]),
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"]),
     config: v.record(v.string(), v.unknown())
   }),
   v.object({

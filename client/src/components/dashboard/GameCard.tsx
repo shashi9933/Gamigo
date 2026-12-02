@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 
 export interface GameCardConfig {
-  id: "uno" | "poker" | "wordle" | "ludo" | "snakes" | "scribble" | "crossword";
+  id: "uno" | "poker" | "wordle" | "ludo" | "snakes" | "scribble" | "crossword" | "crossplay";
   title: string;
   subtitle: string;
   image: string;
@@ -12,7 +12,8 @@ export interface GameCardConfig {
     | "gm-ludo-card"
     | "gm-snakes-card"
     | "gm-scribble-card"
-    | "gm-crossword-card";
+    | "gm-crossword-card"
+    | "gm-crossplay-card";
   buttonStyle: string;
 }
 
