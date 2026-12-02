@@ -33,10 +33,10 @@ export function Poker3DTable({
       chipTy = 128;
     } else {
       const seats = computeOvalSeats(state.playerOrder, viewerId, {
-        rx: 41,
-        ry: 38,
+        rx: 43,
+        ry: 37,
         cx: 50,
-        cy: 52
+        cy: 56
       });
       const seat = seats.find((s) => s.playerId === topWinnerId);
       if (seat) {
@@ -49,7 +49,7 @@ export function Poker3DTable({
     <div
       style={{
         left: "50%",
-        top: "52%",
+        top: "56%",
         transform: "translate(-50%, -50%)",
         ...(boardTheme
           ? {
@@ -59,18 +59,18 @@ export function Poker3DTable({
             }
           : {})
       }}
-      className="poker-oval-table absolute z-10 flex h-[56%] max-h-[240px] w-[60%] max-w-[540px] flex-col items-center justify-center gap-1 rounded-[999px] px-4 py-2 transition-[background,border-color,box-shadow] duration-300 sm:h-[58%] sm:w-[56%]"
+      className="poker-oval-table absolute z-10 flex h-[50%] min-h-[144px] max-h-[210px] w-[76%] min-w-[272px] max-w-[540px] flex-col items-center justify-center gap-1 rounded-[999px] px-4 py-2 transition-[background,border-color,box-shadow] duration-300 sm:w-[58%]"
     >
       {/* Pot & Side Pots */}
       <div className="flex flex-wrap items-center justify-center gap-1">
-        <span className="rounded-full border border-[#FFD43B]/45 bg-[#170B2B]/85 px-2.5 py-0.5 font-mono text-[11px] font-black text-[#FFD43B] shadow">
+        <span className="rounded-full border border-[#FFD43B]/45 bg-[#170B2B]/85 px-2 py-0.5 font-mono text-[10px] font-black text-[#FFD43B] shadow">
           POT: ${state.potTotal}
         </span>
         {state.sidePots.length > 1 &&
           state.sidePots.map((sp, i) => (
             <span
               key={i}
-              className="rounded-full bg-black/45 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#D8C9EA]"
+              className="rounded-full bg-black/45 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#D8C9EA]"
             >
               {i === 0 ? "Main" : `Side ${i}`}: ${sp.amount}
             </span>
@@ -86,7 +86,7 @@ export function Poker3DTable({
       />
 
       {/* 3D Chip Stack + Pot-to-Winner Slide Animation */}
-      <div className="relative flex items-center justify-center">
+      <div className="relative flex items-center justify-center pt-0.5">
         <PokerChipStack potTotal={state.potTotal} />
         {isShowdownWin &&
           [0, 1, 2, 3].map((idx) => (
@@ -107,7 +107,7 @@ export function Poker3DTable({
       </div>
 
       {tableTagline && (
-        <div className="absolute -bottom-3.5 z-20 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-3 py-0.5 text-[10px] font-bold uppercase text-[#D8C9EA] shadow-md backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-2.5 py-0.5 text-[9.5px] font-bold uppercase text-[#D8C9EA] shadow-md backdrop-blur-sm">
           {tableTagline}
         </div>
       )}

@@ -17,9 +17,9 @@ export function PokerChipStack({ potTotal }: PokerChipStackProps) {
   const shown = activeChips.length > 0 ? activeChips : [CHIP_COLORS[4]!];
 
   return (
-    <div className="flex items-end justify-center gap-1.5">
+    <div className="flex items-end justify-center gap-1">
       {shown.map((chip, idx) => (
-        <div key={idx} className="flex flex-col items-center -space-y-2">
+        <div key={idx} className="flex flex-col items-center -space-y-1.5">
           {[0, 1, 2].slice(0, idx % 2 === 0 ? 3 : 2).map((layer) => (
             <span
               key={layer}
@@ -27,7 +27,7 @@ export function PokerChipStack({ potTotal }: PokerChipStackProps) {
                 backgroundColor: chip.bg,
                 borderColor: chip.rim
               }}
-              className="poker-chip-disc inline-block h-3.5 w-6 rounded-full border-2 border-dashed"
+              className="poker-chip-disc inline-block h-3 w-5 rounded-full border-2 border-dashed"
             />
           ))}
         </div>

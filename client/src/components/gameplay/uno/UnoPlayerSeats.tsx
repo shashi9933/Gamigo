@@ -5,7 +5,10 @@ import {
   resolveAvatarVoiceState
 } from "../shared/GamePlayerAvatar";
 import { resolvePlayerAvatarUrl } from "../shared/avatarMap";
-import { computeOvalSeats } from "../shared/ovalTableLayout";
+import {
+  computeOvalSeats,
+  getOvalSeatPlacement
+} from "../shared/ovalTableLayout";
 
 interface UnoPlayerSeatsProps {
   state: UnoPublicState;
@@ -54,10 +57,10 @@ export function UnoPlayerSeats({
 }: UnoPlayerSeatsProps) {
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
   const seats = computeOvalSeats(state.playerOrder, viewerId, {
-    rx: 41,
-    ry: 38,
+    rx: 43,
+    ry: 37,
     cx: 50,
-    cy: 52
+    cy: 56
   });
 
   return (
@@ -69,38 +72,39 @@ export function UnoPlayerSeats({
         const isTurn = state.phase === "playing" && currentTurnId === pid;
         const isCatchable = state.catchablePlayerIds.includes(pid);
         const isWinner = state.roundWinnerId === pid;
+        const { style: posStyle, isRightSide } = getOvalSeatPlacement(seat, 56);
 
         return (
           <div
             key={pid}
-            style={{
-              left: `${seat.xPct}%`,
-              top: `${seat.yPct}%`,
-              transform: "translate(-50%, -50%)"
-            }}
-            className="pointer-events-auto absolute flex flex-col items-center transition-all duration-300"
+            style={posStyle}
+            className={`pointer-events-auto absolute flex items-center gap-1.5 transition-all duration-300 ${
+              isRightSide ? "flex-row-reverse" : "flex-row"
+            }`}
           >
-            <GamePlayerAvatar
-              name={p?.name ?? pid}
-              avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
-              isActive={isTurn}
-              isWinner={isWinner}
-              isOffline={Boolean(p && !p.connected && !p.isBot)}
-              isSpeaking={voiceSpeakingIds.includes(pid)}
-              voiceState={resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds)}
-              badgeText={count}
-              size="sm"
-            />
+            <div className="flex flex-col items-center">
+              <GamePlayerAvatar
+                name={p?.name ?? pid}
+                avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
+                isActive={isTurn}
+                isWinner={isWinner}
+                isOffline={Boolean(p && !p.connected && !p.isBot)}
+                isSpeaking={voiceSpeakingIds.includes(pid)}
+                voiceState={resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds)}
+                badgeText={count}
+                size="sm"
+              />
+              {isCatchable && (
+                <button
+                  type="button"
+                  onClick={() => onCatchUno(pid)}
+                  className="mt-0.5 rounded-full bg-[#FF304D] px-2 py-0.5 text-[9.5px] font-black text-white shadow animate-bounce"
+                >
+                  CATCH!
+                </button>
+              )}
+            </div>
             {count > 0 && <MiniCardFan count={count} />}
-            {isCatchable && (
-              <button
-                type="button"
-                onClick={() => onCatchUno(pid)}
-                className="mt-1 rounded-full bg-[#FF304D] px-2 py-0.5 text-[10px] font-black text-white shadow animate-bounce"
-              >
-                CATCH!
-              </button>
-            )}
           </div>
         );
       })}

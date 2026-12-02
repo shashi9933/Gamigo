@@ -60,10 +60,10 @@ export function Uno3DTable({
   useEffect(() => {
     const actingId = prevTurnIdRef.current;
     const seats = computeOvalSeats(state.playerOrder, viewerId, {
-      rx: 41,
-      ry: 38,
+      rx: 43,
+      ry: 37,
       cx: 50,
-      cy: 52
+      cy: 56
     });
     const actingSeat = seats.find((s) => s.playerId === actingId);
     const vec = actingSeat
@@ -102,7 +102,7 @@ export function Uno3DTable({
       style={
         {
           left: "50%",
-          top: "52%",
+          top: "56%",
           transform: "translate(-50%, -50%)",
           background:
             boardTheme?.tableFeltBg ??
@@ -111,7 +111,7 @@ export function Uno3DTable({
           boxShadow: `0 0 30px ${ringColor}88, inset 0 0 32px rgba(0,0,0,0.55)`
         } as React.CSSProperties
       }
-      className="uno-wooden-table absolute z-10 flex h-[54%] max-h-[235px] w-[58%] max-w-[520px] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:h-[58%] sm:w-[54%]"
+      className="uno-wooden-table absolute z-10 flex h-[50%] min-h-[144px] max-h-[212px] w-[70%] min-w-[248px] max-w-[520px] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:w-[54%]"
     >
       {/* Animated Glowing Direction Elliptical Ring */}
       <svg
@@ -219,9 +219,9 @@ export function Uno3DTable({
         </div>
       </div>
 
-      {/* Status Event Pill pinned cleanly to bottom lip of oval */}
+      {/* Status Event Pill pinned cleanly below oval rim */}
       {statusBanner && (
-        <div className="absolute -bottom-3.5 z-20 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-3 py-0.5 text-[10.5px] font-bold text-[#D8C9EA] shadow-md backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-3 py-0.5 text-[10px] font-bold text-[#D8C9EA] shadow-md backdrop-blur-sm">
           {statusBanner}
         </div>
       )}

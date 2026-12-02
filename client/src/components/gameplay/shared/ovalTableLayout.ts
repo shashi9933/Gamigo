@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 export interface OvalSeatPosition {
   playerId: string;
   angleDeg: number;
@@ -6,6 +8,53 @@ export interface OvalSeatPosition {
   /** Offset in px from oval center toward this seat for smooth card throw/draw flight */
   vectorX: number;
   vectorY: number;
+}
+
+export interface OvalSeatPlacement {
+  style: CSSProperties;
+  isRightSide: boolean;
+}
+
+/**
+ * Returns non-clipping anchor CSS and horizontal orientation (`isRightSide`) for an opponent pod
+ * so cards always sit beside the avatar facing inward toward the table without hitting the top rim.
+ */
+export function getOvalSeatPlacement(
+  seat: OvalSeatPosition,
+  centerYPct = 56
+): OvalSeatPlacement {
+  const isTopSeat = seat.yPct < 36;
+  const isRightSide = !isTopSeat && seat.xPct > 55;
+  const isSideMid = !isTopSeat && Math.abs(seat.yPct - centerYPct) < 18;
+
+  if (isTopSeat) {
+    return {
+      isRightSide: false,
+      style: {
+        left: `${seat.xPct}%`,
+        top: "2%",
+        transform: "translate(-50%, 0)"
+      }
+    };
+  }
+
+  if (isSideMid) {
+    return {
+      isRightSide,
+      style: isRightSide
+        ? { right: "1%", top: `${seat.yPct}%`, transform: "translate(0, -50%)" }
+        : { left: "1%", top: `${seat.yPct}%`, transform: "translate(0, -50%)" }
+    };
+  }
+
+  return {
+    isRightSide,
+    style: {
+      left: `${Math.max(14, Math.min(86, seat.xPct))}%`,
+      top: `${seat.yPct}%`,
+      transform: "translate(-50%, -50%)"
+    }
+  };
 }
 
 /**

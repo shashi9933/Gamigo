@@ -26,12 +26,12 @@ export function PokerCard({
 }: PokerCardProps) {
   const dims =
     size === "xs"
-      ? "h-11 w-8 rounded-lg text-xs"
+      ? "h-9.5 w-7 rounded-md text-[10px] sm:h-11 sm:w-7.5 sm:rounded-lg sm:text-[11px]"
       : size === "sm"
-        ? "h-13 w-9.5 rounded-lg text-xs"
+        ? "h-11 w-8 rounded-md text-[11px] sm:h-13 sm:w-9.5 sm:rounded-lg sm:text-xs"
         : size === "lg"
           ? "h-20 w-14 rounded-xl text-lg"
-          : "h-15 w-11 rounded-xl text-sm";
+          : "h-14 w-10 rounded-xl text-xs sm:h-15 sm:w-11 sm:text-sm";
 
   if (!card) {
     return (

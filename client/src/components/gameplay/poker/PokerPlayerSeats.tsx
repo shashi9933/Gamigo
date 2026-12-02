@@ -5,7 +5,10 @@ import {
   resolveAvatarVoiceState
 } from "../shared/GamePlayerAvatar";
 import { resolvePlayerAvatarUrl } from "../shared/avatarMap";
-import { computeOvalSeats } from "../shared/ovalTableLayout";
+import {
+  computeOvalSeats,
+  getOvalSeatPlacement
+} from "../shared/ovalTableLayout";
 import { PokerCard } from "./PokerCard";
 
 interface PokerPlayerSeatsProps {
@@ -30,10 +33,10 @@ export function PokerPlayerSeats({
   const winnerIds = new Set(state.showdownWinners.flatMap((w) => w.playerIds));
   const highlightSet = new Set(state.winningCardsHighlight);
   const seats = computeOvalSeats(state.playerOrder, viewerId, {
-    rx: 41,
-    ry: 38,
+    rx: 43,
+    ry: 37,
     cx: 50,
-    cy: 52
+    cy: 56
   });
 
   return (
@@ -48,17 +51,17 @@ export function PokerPlayerSeats({
         const isSB = idx === state.smallBlindIndex;
         const isBB = idx === state.bigBlindIndex;
 
+        const { style: posStyle, isRightSide } = getOvalSeatPlacement(seat, 56);
+
         return (
           <div
             key={pid}
-            style={{
-              left: `${seat.xPct}%`,
-              top: `${seat.yPct}%`,
-              transform: "translate(-50%, -50%)"
-            }}
-            className="pointer-events-auto absolute flex flex-col items-center transition-all duration-300"
+            style={posStyle}
+            className={`pointer-events-auto absolute flex items-center gap-1.5 transition-all duration-300 ${
+              isRightSide ? "flex-row-reverse" : "flex-row"
+            }`}
           >
-            <div className="relative">
+            <div className="relative flex flex-col items-center">
               <GamePlayerAvatar
                 name={pl?.name ?? pid}
                 avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
@@ -81,27 +84,33 @@ export function PokerPlayerSeats({
                   {isSB ? "SB" : "BB"}
                 </span>
               )}
+
+              {ps.lastActionText && (
+                <span className="mt-0.5 rounded-full bg-[#34145B]/95 px-1.5 py-0.5 text-[8.5px] font-extrabold leading-none text-[#BD83FF] shadow">
+                  {ps.lastActionText}
+                </span>
+              )}
             </div>
 
-            {ps.lastActionText && (
-              <span className="mt-0.5 rounded-full bg-[#34145B]/95 px-2 py-0.5 text-[9px] font-extrabold text-[#BD83FF] shadow">
-                {ps.lastActionText}
-              </span>
-            )}
-
             {!ps.folded && !ps.busted && (
-              <div className="mt-0.5 flex gap-0.5">
+              <div className="flex items-center">
                 {(ps.holeCards ?? [null, null]).map((c, cIdx) => (
-                  <PokerCard
+                  <div
                     key={`${cIdx}_${c ?? "back"}`}
-                    card={c}
-                    size="xs"
-                    highlighted={Boolean(c && highlightSet.has(c))}
-                    showdownReveal={
-                      state.phase === "hand_over" || state.phase === "match_over"
+                    className={
+                      cIdx > 0 ? "-ml-2.5 rotate-6" : "-rotate-3"
                     }
-                    dealDelayMs={cIdx * 90}
-                  />
+                  >
+                    <PokerCard
+                      card={c}
+                      size="xs"
+                      highlighted={Boolean(c && highlightSet.has(c))}
+                      showdownReveal={
+                        state.phase === "hand_over" || state.phase === "match_over"
+                      }
+                      dealDelayMs={cIdx * 90}
+                    />
+                  </div>
                 ))}
               </div>
             )}

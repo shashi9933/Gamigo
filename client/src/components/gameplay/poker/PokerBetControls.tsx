@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 
 interface PokerBetControlsProps {
   minRaiseTo: number;
@@ -8,6 +8,7 @@ interface PokerBetControlsProps {
   step: number;
   value: number;
   onChange: (next: number) => void;
+  onClose?: () => void;
 }
 
 export function PokerBetControls({
@@ -17,7 +18,8 @@ export function PokerBetControls({
   potTotal,
   step,
   value,
-  onChange
+  onChange,
+  onClose
 }: PokerBetControlsProps) {
   const clamp = (v: number) => Math.min(maxRaiseTo, Math.max(minRaiseTo, Math.floor(v)));
   const safeStep = Math.max(1, step);
@@ -67,6 +69,17 @@ export function PokerBetControls({
         >
           <Plus className="h-3 w-3" />
         </button>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#D8C9EA] hover:bg-white/20 active:scale-90"
+            aria-label="Close bet slider"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-4 gap-1">

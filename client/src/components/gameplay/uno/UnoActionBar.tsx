@@ -1,30 +1,24 @@
-import { Hand, Layers, Megaphone, MessageCircle } from "lucide-react";
+import { Hand, Layers, Megaphone } from "lucide-react";
 
 interface UnoActionBarProps {
   canCallUno: boolean;
   catchTargetId: string | null;
   canDraw: boolean;
-  unreadChat?: boolean;
-  voiceActive?: boolean;
   onCallUno: () => void;
   onCatchUno: (targetId: string) => void;
   onDraw: () => void;
-  onOpenChat: () => void;
 }
 
 export function UnoActionBar({
   canCallUno,
   catchTargetId,
   canDraw,
-  unreadChat = false,
-  voiceActive = false,
   onCallUno,
   onCatchUno,
-  onDraw,
-  onOpenChat
+  onDraw
 }: UnoActionBarProps) {
   return (
-    <div className="grid shrink-0 grid-cols-4 gap-1.5 sm:w-[224px] sm:grid-cols-2 landscape:w-[220px] landscape:grid-cols-2">
+    <div className="grid shrink-0 grid-cols-3 gap-1.5 sm:w-[218px] landscape:w-[214px]">
       <button
         type="button"
         disabled={!canCallUno}
@@ -56,24 +50,7 @@ export function UnoActionBar({
         className="uno-action-pill flex h-11 flex-col items-center justify-center rounded-xl px-2 text-white transition active:scale-95 disabled:opacity-45"
       >
         <Layers className="h-3.5 w-3.5 text-[#BD83FF]" />
-        <span className="text-[10px] font-extrabold leading-tight">Draw Card</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={onOpenChat}
-        className="uno-action-pill relative flex h-11 flex-col items-center justify-center rounded-xl px-2 text-white transition active:scale-95"
-      >
-        <MessageCircle className="h-3.5 w-3.5 text-[#19E58B]" />
-        <span className="text-[10px] font-extrabold leading-tight">
-          {voiceActive ? "Chat/Voice" : "Chat"}
-        </span>
-        {voiceActive && (
-          <span className="absolute left-1.5 top-1.5 h-2 w-2 animate-pulse rounded-full bg-[#19E58B]" />
-        )}
-        {unreadChat && (
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FF304D]" />
-        )}
+        <span className="text-[10px] font-extrabold leading-tight">Draw</span>
       </button>
     </div>
   );

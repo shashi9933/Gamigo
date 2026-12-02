@@ -171,8 +171,8 @@ export function UnoTable({
       <ArenaBackground theme={boardTheme} />
 
       {/* Center Horizontal Oval Table + Equal-Spaced Players Stage */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2">
-        <div className="relative mx-auto min-h-[185px] w-full max-w-[780px] flex-1 max-h-[310px]">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1">
+        <div className="relative mx-auto min-h-[210px] w-full max-w-[820px] flex-1 landscape:max-h-[240px]">
           <Uno3DTable
             state={state}
             viewerId={viewerId}
@@ -260,8 +260,6 @@ export function UnoTable({
           canCallUno={canCallUno}
           catchTargetId={catchTargetId}
           canDraw={isMyTurn && !state.pendingAction && state.phase === "playing"}
-          unreadChat={unreadChat}
-          voiceActive={Boolean(voice?.inVoice || voicePeerIds.length > 0)}
           onCallUno={() => {
             playSound("uno");
             triggerHaptic(25);
@@ -277,7 +275,6 @@ export function UnoTable({
             triggerHaptic(12);
             sendGameAction({ type: "draw_card" });
           }}
-          onOpenChat={onOpenChat}
         />
       </div>
 

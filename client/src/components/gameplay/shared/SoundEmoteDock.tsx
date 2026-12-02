@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageCircle, Mic, MicOff, Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { ClientMessage } from "@shared/protocol";
 import type { VoiceChatController } from "../../../hooks/useVoiceChat";
 import { SOUND_EMOTES, type SoundEmoteSpec } from "../../../utils/soundEmotes";
@@ -18,15 +18,10 @@ interface SoundEmoteDockProps {
 
 export function SoundEmoteDock({
   send,
-  unreadChat = false,
-  onOpenChat,
-  voice,
   boardThemeId,
   onChangeBoardTheme
 }: SoundEmoteDockProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const quickEmotes = SOUND_EMOTES.filter((e) => e.quickBar);
 
   const fireEmote = (emote: SoundEmoteSpec) => {
     triggerHaptic(10);
@@ -40,23 +35,7 @@ export function SoundEmoteDock({
   };
 
   return (
-    <div className="relative flex items-center gap-1.5 rounded-full border border-white/25 bg-[#1C0B38]/82 px-2 py-1 shadow-lg backdrop-blur-md">
-      {quickEmotes.map((emote) => (
-        <button
-          key={emote.id}
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            fireEmote(emote);
-          }}
-          className="flex h-8 w-8 cursor-pointer touch-manipulation items-center justify-center rounded-full bg-white/10 text-base transition hover:bg-white/20 active:scale-90"
-          title={`${emote.name} (${emote.callout})`}
-          aria-label={emote.name}
-        >
-          {emote.emoji}
-        </button>
-      ))}
-
+    <div className="relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/85 px-1.5 py-1 shadow-lg backdrop-blur-md">
       <button
         type="button"
         onPointerDown={(e) => {
@@ -64,15 +43,16 @@ export function SoundEmoteDock({
           triggerHaptic(10);
           setDrawerOpen((v) => !v);
         }}
-        className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-95 ${
+        className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border px-2.5 text-sm font-extrabold transition active:scale-95 ${
           drawerOpen
             ? "border-[#FFD43B] bg-[#FFD43B] text-[#170B2B]"
-            : "border-white/20 bg-white/10 text-white hover:bg-white/15"
+            : "border-white/15 bg-white/10 text-white hover:bg-white/15"
         }`}
         aria-label="Open sound emotes"
+        title="Send Emote"
       >
-        <Sparkles className="h-3.5 w-3.5 text-[#FFD43B]" />
-        <span>Emotes</span>
+        <span aria-hidden="true">😊</span>
+        <span className="text-[11px]">Emotes</span>
       </button>
 
       {boardThemeId && onChangeBoardTheme && (
@@ -81,64 +61,6 @@ export function SoundEmoteDock({
           onSelectTheme={onChangeBoardTheme}
           compact
         />
-      )}
-
-      {voice && (
-        <button
-          type="button"
-          disabled={voice.connecting}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            triggerHaptic(10);
-            if (voice.inVoice) {
-              voice.toggleMute();
-            } else {
-              void voice.joinVoice();
-            }
-          }}
-          className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-95 ${
-            voice.inVoice
-              ? voice.muted
-                ? "border-[#FF304D]/60 bg-[#FF304D]/25 text-[#FFD5DD]"
-                : "border-[#19E58B]/65 bg-[#19E58B]/20 text-[#86F9C3]"
-              : "border-white/20 bg-white/10 text-white hover:bg-white/15"
-          }`}
-          title={
-            voice.inVoice
-              ? voice.muted
-                ? "Unmute mic"
-                : "Mute mic"
-              : "Join live voice"
-          }
-          aria-label="Toggle voice mic"
-        >
-          {voice.inVoice && voice.muted ? (
-            <MicOff className="h-3.5 w-3.5" />
-          ) : (
-            <Mic className="h-3.5 w-3.5 text-[#19E58B]" />
-          )}
-          <span className="hidden sm:inline">
-            {voice.inVoice ? (voice.muted ? "Muted" : "Mic On") : "Voice"}
-          </span>
-        </button>
-      )}
-
-      {onOpenChat && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            triggerHaptic(10);
-            onOpenChat();
-          }}
-          className="relative inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#BD83FF]/50 bg-gradient-to-b from-[#6A28C7] to-[#44158A] px-3 text-[11px] font-extrabold text-white shadow active:scale-95"
-        >
-          <MessageCircle className="h-3.5 w-3.5" />
-          <span>Chat</span>
-          {unreadChat && (
-            <span className="h-2 w-2 rounded-full bg-[#FF304D]" />
-          )}
-        </button>
       )}
 
       {/* Expandable Sound Emotes Shelf */}
