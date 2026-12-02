@@ -432,12 +432,25 @@ export function LudoBoard({
     };
   }, [lastMoveSeq, state.roundNumber]);
 
+  // First-person client rotation: always anchor viewer's own yard & pod at bottom-right (visual arm 2)
+  const viewerLudoPlayer = state.players[viewerId];
+  const armShift = viewerLudoPlayer
+    ? (2 - viewerLudoPlayer.armIndex + state.armCount) % state.armCount
+    : 0;
+  const toVisualArm = (logicalArm: number) =>
+    (logicalArm + armShift) % state.armCount;
+  const toLogicalArm = (visualArm: number) =>
+    (visualArm - armShift + state.armCount * 2) % state.armCount;
+  const toLogicalOuter = (visualOuterIdx: number) =>
+    (visualOuterIdx - armShift * 13 + state.outerLength * 2) % state.outerLength;
+
   const armToSlot = new Map<number, number>();
   const armToPlayer = new Map<number, string>();
   for (const pid of state.playerOrder) {
     const lp = state.players[pid]!;
-    armToSlot.set(lp.armIndex, lp.slotIndex);
-    armToPlayer.set(lp.armIndex, pid);
+    const vArm = toVisualArm(lp.armIndex);
+    armToSlot.set(vArm, lp.slotIndex);
+    armToPlayer.set(vArm, pid);
   }
 
   const getTokenPositionPct = (
@@ -445,43 +458,44 @@ export function LudoBoard({
     progress: number,
     tokenIndex: number
   ): [number, number] => {
+    const vArm = toVisualArm(armIndex);
     if (state.armCount === 4) {
       if (progress === -1) {
-        const pt = YARD_CENTERS_15X15[armIndex]?.[tokenIndex] ?? [2, 2];
+        const pt = YARD_CENTERS_15X15[vArm]?.[tokenIndex] ?? [2, 2];
         return [((pt[0] + 0.5) / 15) * 100, ((pt[1] + 0.5) / 15) * 100];
       }
       if (progress >= state.homeFinishProgress) {
         const offsets = [
           [-2.2, -2.2],
           [2.2, -2.2],
-          [-2.2, 2.2],
-          [2.2, 2.2]
+          [2.2, 2.2],
+          [-2.2, 2.2]
         ];
-        const off = offsets[armIndex] ?? [0, 0];
+        const off = offsets[vArm] ?? [0, 0];
         return [50 + off[0]!, 50 + off[1]!];
       }
       if (progress > state.outerLength - 2) {
         const homeIdx = progress - (state.outerLength - 1);
-        const pt = HOME_COLS_15X15[armIndex]?.[homeIdx] ?? [7, 7];
+        const pt = HOME_COLS_15X15[vArm]?.[homeIdx] ?? [7, 7];
         return [((pt[0] + 0.5) / 15) * 100, ((pt[1] + 0.5) / 15) * 100];
       }
-      const outer = (armIndex * 13 + progress) % state.outerLength;
+      const outer = (vArm * 13 + progress) % state.outerLength;
       const pt = OUTER_15X15[outer] ?? [7, 7];
       return [((pt[0] + 0.5) / 15) * 100, ((pt[1] + 0.5) / 15) * 100];
     }
 
     // 5-Arm Star Geometry
     if (progress === -1) {
-      return GEOM_5ARM.yards[armIndex]?.[tokenIndex] ?? [50, 50];
+      return GEOM_5ARM.yards[vArm]?.[tokenIndex] ?? [50, 50];
     }
     if (progress >= state.homeFinishProgress) {
-      return polarToPct(-90 + armIndex * 72, 6);
+      return polarToPct(-90 + vArm * 72, 6);
     }
     if (progress > state.outerLength - 2) {
       const homeIdx = progress - (state.outerLength - 1);
-      return GEOM_5ARM.homeCols[armIndex]?.[homeIdx] ?? [50, 50];
+      return GEOM_5ARM.homeCols[vArm]?.[homeIdx] ?? [50, 50];
     }
-    const outer = (armIndex * 13 + progress) % state.outerLength;
+    const outer = (vArm * 13 + progress) % state.outerLength;
     return GEOM_5ARM.outer[outer] ?? [50, 50];
   };
 
@@ -685,8 +699,8 @@ export function LudoBoard({
           </>
         ) : (
           <>
-            {renderCornerPod(state.playerOrder[0], "left")}
-            {renderCornerPod(state.playerOrder[1], "right")}
+            {renderCornerPod(armToPlayer.get(4), "left")}
+            {renderCornerPod(armToPlayer.get(1), "right")}
           </>
         )}
       </div>
@@ -743,7 +757,8 @@ export function LudoBoard({
                   if (homeArm !== null) {
                     const slot = armToSlot.get(homeArm);
                     const style = slot !== undefined ? getGotiStyle(slot) : null;
-                    const isFlashing = flashingCells.has(`h:${homeArm}:${homeCellIdx}`);
+                    const logicalHomeArm = toLogicalArm(homeArm);
+                    const isFlashing = flashingCells.has(`h:${logicalHomeArm}:${homeCellIdx}`);
                     return (
                       <div
                         key={idx}
@@ -764,15 +779,20 @@ export function LudoBoard({
                   const outerIdx = OUTER_15X15.findIndex(
                     ([c, r]) => c === col && r === row
                   );
+                  const logicalOuterIdx =
+                    outerIdx !== -1 ? toLogicalOuter(outerIdx) : -1;
                   const isStartArm = outerIdx % 13 === 0 ? Math.floor(outerIdx / 13) : null;
                   const startSlot =
                     isStartArm !== null ? armToSlot.get(isStartArm) : undefined;
                   const startStyle =
                     startSlot !== undefined ? getGotiStyle(startSlot) : null;
                   const isSafe =
-                    outerIdx !== -1 && state.safeOuterIndices.includes(outerIdx);
-                  const isFlashing = outerIdx !== -1 && flashingCells.has(`o:${outerIdx}`);
-                  const isStarPopping = outerIdx !== -1 && poppingStars.has(outerIdx);
+                    logicalOuterIdx !== -1 &&
+                    state.safeOuterIndices.includes(logicalOuterIdx);
+                  const isFlashing =
+                    logicalOuterIdx !== -1 && flashingCells.has(`o:${logicalOuterIdx}`);
+                  const isStarPopping =
+                    logicalOuterIdx !== -1 && poppingStars.has(logicalOuterIdx);
 
                   return (
                     <div
@@ -949,8 +969,9 @@ export function LudoBoard({
               {GEOM_5ARM.homeCols.map((cells, armIdx) => {
                 const slot = armToSlot.get(armIdx) ?? armIdx;
                 const style = getGotiStyle(slot);
+                const logicalHomeArm = toLogicalArm(armIdx);
                 return cells.map(([x, y], hIdx) => {
-                  const flash = flashingCells.has(`h:${armIdx}:${hIdx}`);
+                  const flash = flashingCells.has(`h:${logicalHomeArm}:${hIdx}`);
                   return (
                     <circle
                       key={`h_${armIdx}_${hIdx}`}
@@ -968,11 +989,12 @@ export function LudoBoard({
               {GEOM_5ARM.outer.map(([x, y], oIdx) => {
                 const isStart = oIdx % 13 === 0;
                 const armIdx = Math.floor(oIdx / 13);
+                const logicalOuter = toLogicalOuter(oIdx);
                 const style = isStart
                   ? getGotiStyle(armToSlot.get(armIdx) ?? armIdx)
                   : null;
-                const isSafe = state.safeOuterIndices.includes(oIdx);
-                const flash = flashingCells.has(`o:${oIdx}`);
+                const isSafe = state.safeOuterIndices.includes(logicalOuter);
+                const flash = flashingCells.has(`o:${logicalOuter}`);
                 return (
                   <circle
                     key={`o_${oIdx}`}
@@ -990,7 +1012,7 @@ export function LudoBoard({
                 cx="50"
                 cy="50"
                 r="7.8"
-                fill="#1D0B38"
+                fill={boardTheme.ludoCenterBg}
                 stroke="#FFD43B"
                 strokeWidth="0.9"
               />
@@ -1055,9 +1077,9 @@ export function LudoBoard({
           </>
         ) : (
           <>
-            {renderCornerPod(state.playerOrder[2], "left", true)}
-            {renderCornerPod(state.playerOrder[3], "left", true)}
-            {renderCornerPod(state.playerOrder[4], "right", true)}
+            {renderCornerPod(armToPlayer.get(3), "left", true)}
+            {renderCornerPod(armToPlayer.get(0), "left", true)}
+            {renderCornerPod(armToPlayer.get(2), "right", true)}
           </>
         )}
       </div>

@@ -4,7 +4,11 @@ import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
 import { setSoundEnabled } from "./utils/sound";
-import { useRoom } from "./hooks/useRoom";
+import {
+  clearRoomCache,
+  loadActiveRoomCode,
+  useRoom
+} from "./hooks/useRoom";
 import { useDashboard } from "./hooks/useDashboard";
 import { Home } from "./views/Home";
 import { Lobby } from "./views/Lobby";
@@ -24,7 +28,8 @@ function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   const code = params.get("room")?.trim().toUpperCase();
-  return code && code.length >= 3 ? code : null;
+  if (code && code.length >= 3) return code;
+  return loadActiveRoomCode();
 }
 
 export function App() {
@@ -70,6 +75,7 @@ export function App() {
   };
 
   const leaveRoom = () => {
+    clearRoomCache(roomCode);
     setRoomCode(null);
     setPreferredGame(null);
     setShowInvite(false);

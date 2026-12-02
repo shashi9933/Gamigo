@@ -43,7 +43,12 @@ interface PersistedRoomState {
   gameMasterState: any | null;
   sessionStats: Record<string, SessionPlayerStat>;
   matchStatsRecorded: boolean;
+  /** Tracks timestamp when a player's socket closed (e.g. mobile minimize) before marking offline */
+  backgroundedAt: Record<string, number>;
 }
+
+/** 60s grace period before a minimized mobile client is marked disconnected / bot-taken-over */
+const BACKGROUND_GRACE_MS = 60_000;
 
 const BOT_AVATARS = ["🤖", "🦊", "🐼", "🐸", "🐙", "🦁", "🦉", "🐲"];
 const BOT_COLORS = ["#6366f1", "#ec4899", "#10b981", "#f59e0b", "#06b6d4", "#8b5cf6"];
@@ -75,6 +80,7 @@ export class ArcadeRoom extends Server<Env> {
             ...createDefaultGameConfigs(),
             ...this.state.gameConfigs
           };
+          this.state.backgroundedAt = this.state.backgroundedAt ?? {};
         }
       } catch {
         this.state = null;
@@ -93,7 +99,8 @@ export class ArcadeRoom extends Server<Env> {
         pausedRemainingMs: null,
         gameMasterState: null,
         sessionStats: {},
-        matchStatsRecorded: false
+        matchStatsRecorded: false,
+        backgroundedAt: {}
       };
       this.persistState();
     }
@@ -205,18 +212,42 @@ export class ArcadeRoom extends Server<Env> {
     });
   }
 
+  private hasOpenSocketFor(playerId: string, excludeConnId?: string): boolean {
+    for (const c of this.getConnections<ConnectionAttachment>()) {
+      if (c.id !== excludeConnId && c.state?.playerId === playerId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private async scheduleNextAlarm(): Promise<void> {
     const room = this.getRoom();
+    const now = Date.now();
+    const pendingGraceDeadlines = Object.values(room.backgroundedAt).map(
+      (ts) => ts + BACKGROUND_GRACE_MS
+    );
+    const earliestGraceDeadline =
+      pendingGraceDeadlines.length > 0 ? Math.min(...pendingGraceDeadlines) : null;
+
     if (room.phase !== "playing" || !room.gameMasterState) {
       room.turnDeadline = null;
-      await this.ctx.storage.deleteAlarm();
+      if (earliestGraceDeadline !== null) {
+        await this.ctx.storage.setAlarm(earliestGraceDeadline);
+      } else {
+        await this.ctx.storage.deleteAlarm();
+      }
       return;
     }
 
     const mod = GAME_REGISTRY[room.selectedGame];
     if (mod.isMatchOver?.(room.gameMasterState)) {
       room.turnDeadline = null;
-      await this.ctx.storage.deleteAlarm();
+      if (earliestGraceDeadline !== null) {
+        await this.ctx.storage.setAlarm(earliestGraceDeadline);
+      } else {
+        await this.ctx.storage.deleteAlarm();
+      }
       return;
     }
 
@@ -226,18 +257,27 @@ export class ArcadeRoom extends Server<Env> {
       return Boolean(p && (p.isBot || (p.botTakeover && !p.connected)));
     });
 
-    const now = Date.now();
     if (room.settings.turnTimerSeconds > 0 && activeIds.length > 0) {
       room.turnDeadline = now + room.settings.turnTimerSeconds * 1000;
     } else {
       room.turnDeadline = null;
     }
 
+    let nextAlarm: number | null = null;
     if (hasBotTurn) {
       const botDelayMs = mod.getBotDelayMs?.(room.gameMasterState) ?? 650;
-      await this.ctx.storage.setAlarm(now + botDelayMs);
+      nextAlarm = now + botDelayMs;
     } else if (room.turnDeadline !== null) {
-      await this.ctx.storage.setAlarm(room.turnDeadline);
+      nextAlarm = room.turnDeadline;
+    }
+
+    if (earliestGraceDeadline !== null) {
+      nextAlarm =
+        nextAlarm === null ? earliestGraceDeadline : Math.min(nextAlarm, earliestGraceDeadline);
+    }
+
+    if (nextAlarm !== null) {
+      await this.ctx.storage.setAlarm(nextAlarm);
     } else {
       await this.ctx.storage.deleteAlarm();
     }
@@ -255,58 +295,62 @@ export class ArcadeRoom extends Server<Env> {
     const pid = connection.state?.playerId;
     if (!pid) return;
 
-    // Check if another socket is still open for this same playerId
-    let stillConnected = false;
-    for (const c of this.getConnections<ConnectionAttachment>()) {
-      if (c.id !== connection.id && c.state?.playerId === pid) {
-        stillConnected = true;
-        break;
-      }
-    }
-    if (stillConnected) return;
+    if (this.hasOpenSocketFor(pid, connection.id)) return;
 
-    let changed = false;
-    room.players = room.players.map((p) => {
-      if (p.id !== pid) return p;
-      changed = true;
-      const takeover =
-        room.settings.autoBotOnDisconnect && room.phase === "playing" && !p.isSpectator;
-      return { ...p, connected: false, botTakeover: takeover };
-    });
+    const existing = room.players.find((p) => p.id === pid);
+    if (!existing || existing.isBot) return;
 
-    if (changed) {
-      await this.scheduleNextAlarm();
-      this.persistState();
-      this.broadcastSync();
-    }
+    // Enter mobile-friendly grace period instead of immediately marking offline/bot-takeover
+    room.backgroundedAt[pid] = Date.now();
+    await this.scheduleNextAlarm();
+    this.persistState();
   }
 
   override async onAlarm(): Promise<void> {
     const room = this.getRoom();
-    if (room.phase !== "playing" || !room.gameMasterState) return;
-
-    const mod = GAME_REGISTRY[room.selectedGame];
     const now = Date.now();
     let mutated = false;
 
-    // 1. Check if any active turn player is a bot or botTakeover
-    const activeIds = mod.getActiveTurnPlayerIds?.(room.gameMasterState) ?? [];
-    for (const pid of activeIds) {
-      const p = room.players.find((pl) => pl.id === pid);
-      if (p && (p.isBot || (p.botTakeover && !p.connected))) {
-        const botAction = mod.getBotAction?.(room.gameMasterState, pid);
-        if (botAction && mod.validateAction(room.gameMasterState, pid, botAction) === null) {
-          room.gameMasterState = mod.applyAction(room.gameMasterState, pid, botAction);
-          mutated = true;
-          break; // Execute 1 bot move per alarm tick so players can watch
-        }
+    // 0. Transition players whose background grace period (60s) actually expired
+    for (const [pid, closedAt] of Object.entries(room.backgroundedAt)) {
+      if (this.hasOpenSocketFor(pid)) {
+        delete room.backgroundedAt[pid];
+        continue;
+      }
+      if (now - closedAt >= BACKGROUND_GRACE_MS) {
+        delete room.backgroundedAt[pid];
+        room.players = room.players.map((p) => {
+          if (p.id !== pid) return p;
+          const takeover =
+            room.settings.autoBotOnDisconnect && room.phase === "playing" && !p.isSpectator;
+          return { ...p, connected: false, botTakeover: takeover };
+        });
+        mutated = true;
       }
     }
 
-    // 2. If no bot moved and turnDeadline passed, run authoritative timeout
-    if (!mutated && room.turnDeadline !== null && now >= room.turnDeadline) {
-      room.gameMasterState = mod.onTimeout(room.gameMasterState);
-      mutated = true;
+    if (room.phase === "playing" && room.gameMasterState) {
+      const mod = GAME_REGISTRY[room.selectedGame];
+
+      // 1. Check if any active turn player is a bot or botTakeover
+      const activeIds = mod.getActiveTurnPlayerIds?.(room.gameMasterState) ?? [];
+      for (const pid of activeIds) {
+        const p = room.players.find((pl) => pl.id === pid);
+        if (p && (p.isBot || (p.botTakeover && !p.connected))) {
+          const botAction = mod.getBotAction?.(room.gameMasterState, pid);
+          if (botAction && mod.validateAction(room.gameMasterState, pid, botAction) === null) {
+            room.gameMasterState = mod.applyAction(room.gameMasterState, pid, botAction);
+            mutated = true;
+            break; // Execute 1 bot move per alarm tick so players can watch
+          }
+        }
+      }
+
+      // 2. If no bot moved and turnDeadline passed, run authoritative timeout
+      if (!mutated && room.turnDeadline !== null && now >= room.turnDeadline) {
+        room.gameMasterState = mod.onTimeout(room.gameMasterState);
+        mutated = true;
+      }
     }
 
     if (mutated) {
@@ -314,8 +358,8 @@ export class ArcadeRoom extends Server<Env> {
       await this.scheduleNextAlarm();
       this.persistState();
       this.broadcastSync();
-    } else if (room.turnDeadline !== null && now < room.turnDeadline) {
-      await this.ctx.storage.setAlarm(room.turnDeadline);
+    } else {
+      await this.scheduleNextAlarm();
     }
   }
 
@@ -344,12 +388,20 @@ export class ArcadeRoom extends Server<Env> {
 
     if (cmd.type === "request_sync") {
       const pid = connection.state?.playerId ?? `anon_${connection.id}`;
+      if (pid && room.backgroundedAt[pid]) {
+        delete room.backgroundedAt[pid];
+        room.players = room.players.map((p) =>
+          p.id === pid ? { ...p, connected: true, botTakeover: false } : p
+        );
+        this.persistState();
+      }
       this.sendTo(connection, { type: "state_sync", snapshot: this.buildSnapshotFor(pid) });
       return;
     }
 
     if (cmd.type === "join") {
       connection.setState({ playerId: cmd.playerId });
+      delete room.backgroundedAt[cmd.playerId];
       const existing = room.players.find((p) => p.id === cmd.playerId);
       if (existing) {
         room.players = room.players.map((p) =>

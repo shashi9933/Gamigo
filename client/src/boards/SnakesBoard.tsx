@@ -42,40 +42,6 @@ function squareToPct(square: number, side: number): [number, number] {
   return [((col + 0.5) / side) * 100, ((rowFromTop + 0.5) / side) * 100];
 }
 
-function getSnakeGeometry(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  snakeIdx: number
-) {
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  const curveOffset = snakeIdx % 2 === 0 ? 9 : -9;
-  const c1x = (x1 + mx) / 2 + curveOffset;
-  const c1y = (y1 + my) / 2;
-  // SVG `T x2 y2` reflects C1 across midpoint M
-  const c2x = 2 * mx - c1x;
-  const c2y = 2 * my - c1y;
-  return { mx, my, c1x, c1y, c2x, c2y };
-}
-
-function quadPoint(
-  ax: number,
-  ay: number,
-  cx: number,
-  cy: number,
-  bx: number,
-  by: number,
-  u: number
-): [number, number] {
-  const inv = 1 - u;
-  return [
-    inv * inv * ax + 2 * inv * u * cx + u * u * bx,
-    inv * inv * ay + 2 * inv * u * cy + u * u * by
-  ];
-}
-
 function sampleSnakeCurve(
   x1: number,
   y1: number,
@@ -84,11 +50,119 @@ function sampleSnakeCurve(
   snakeIdx: number,
   t: number
 ): [number, number] {
-  const { mx, my, c1x, c1y, c2x, c2y } = getSnakeGeometry(x1, y1, x2, y2, snakeIdx);
-  if (t <= 0.5) {
-    return quadPoint(x1, y1, c1x, c1y, mx, my, t * 2);
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / len;
+  const ny = dx / len;
+  const dir = snakeIdx % 2 === 0 ? 1 : -1;
+  const amp = dir * Math.min(8.5, Math.max(5.5, len * 0.16)) * Math.sin(Math.PI * t);
+  const wave = Math.sin(t * Math.PI * 2.8);
+  return [
+    x1 + dx * t + nx * amp * wave,
+    y1 + dy * t + ny * amp * wave
+  ];
+}
+
+interface ViperPalette {
+  bodyGradId: string;
+  headDark: string;
+  headLight: string;
+  diamond: string;
+  eyeGlow: string;
+}
+
+const VIPER_PALETTES: readonly ViperPalette[] = [
+  {
+    bodyGradId: "viperEmerald",
+    headDark: "#0B291E",
+    headLight: "#1F5E45",
+    diamond: "#B7E4C7",
+    eyeGlow: "#FF304D"
+  },
+  {
+    bodyGradId: "viperCrimson",
+    headDark: "#38040E",
+    headLight: "#800F2F",
+    diamond: "#FFB703",
+    eyeGlow: "#FFE66D"
+  },
+  {
+    bodyGradId: "viperShadow",
+    headDark: "#140D2E",
+    headLight: "#3B1F70",
+    diamond: "#7DD3FC",
+    eyeGlow: "#FF4D6D"
   }
-  return quadPoint(mx, my, c2x, c2y, x2, y2, (t - 0.5) * 2);
+];
+
+function buildViperGeometry(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  snakeIdx: number
+) {
+  const STEPS = 28;
+  const spine: [number, number][] = [];
+  for (let i = 0; i <= STEPS; i++) {
+    spine.push(sampleSnakeCurve(x1, y1, x2, y2, snakeIdx, i / STEPS));
+  }
+
+  const leftPts: string[] = [];
+  const rightPts: string[] = [];
+  const ridgePts: string[] = [];
+  const diamonds: string[] = [];
+
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    const prev = spine[Math.max(0, i - 1)]!;
+    const next = spine[Math.min(STEPS, i + 1)]!;
+    const tx = next[0] - prev[0];
+    const ty = next[1] - prev[1];
+    const tlen = Math.max(0.001, Math.hypot(tx, ty));
+    const nx = -ty / tlen;
+    const ny = tx / tlen;
+
+    // Muscular neck tapering smoothly to sharp whip tail
+    const radius = Math.max(0.14, 1.72 * Math.pow(1 - t, 0.72));
+    const [px, py] = spine[i]!;
+
+    leftPts.push(`${(px + nx * radius).toFixed(2)},${(py + ny * radius).toFixed(2)}`);
+    rightPts.unshift(`${(px - nx * radius).toFixed(2)},${(py - ny * radius).toFixed(2)}`);
+
+    if (i <= STEPS - 2) {
+      const hr = radius * 0.38;
+      ridgePts.push(
+        `${i === 0 ? "M" : "L"} ${(px + nx * hr).toFixed(2)} ${(py + ny * hr).toFixed(2)}`
+      );
+    }
+
+    // Viper dorsal diamond scale markings along torso
+    if (i >= 3 && i <= STEPS - 4 && i % 3 === 0) {
+      const ux = tx / tlen;
+      const uy = ty / tlen;
+      const dl = radius * 0.95;
+      const dw = radius * 0.56;
+      const pTop = `${(px + ux * dl).toFixed(2)},${(py + uy * dl).toFixed(2)}`;
+      const pRight = `${(px + nx * dw).toFixed(2)},${(py + ny * dw).toFixed(2)}`;
+      const pBot = `${(px - ux * dl).toFixed(2)},${(py - uy * dl).toFixed(2)}`;
+      const pLeft = `${(px - nx * dw).toFixed(2)},${(py - ny * dw).toFixed(2)}`;
+      diamonds.push(`${pTop} ${pRight} ${pBot} ${pLeft}`);
+    }
+  }
+
+  const p0 = spine[0]!;
+  const p2 = spine[2]!;
+  // Point viper skull away from its neck
+  const headAngleDeg = (Math.atan2(p0[1] - p2[1], p0[0] - p2[0]) * 180) / Math.PI;
+
+  return {
+    bodyPoints: [...leftPts, ...rightPts].join(" "),
+    ridgePath: ridgePts.join(" "),
+    diamonds,
+    headAngleDeg
+  };
 }
 
 function easeInOutCubic(t: number): number {
@@ -598,7 +672,7 @@ export function SnakesBoard({
             })}
           </div>
 
-          {/* 3D Glossy SVG Overlay for Ladders & Cartoon Snakes */}
+          {/* 3D Glossy SVG Overlay for Ladders & Realistic 3D Scaled Vipers */}
           <svg
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
@@ -606,22 +680,27 @@ export function SnakesBoard({
           >
             <defs>
               <filter id="snkDrop" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0.4" dy="0.9" stdDeviation="0.8" floodColor="#090214" floodOpacity="0.65" />
+                <feDropShadow dx="0.5" dy="1.1" stdDeviation="0.9" floodColor="#05010D" floodOpacity="0.82" />
               </filter>
               <linearGradient id="ladGold" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#FFE873" />
                 <stop offset="50%" stopColor="#FF9E24" />
                 <stop offset="100%" stopColor="#C25E00" />
               </linearGradient>
-              <linearGradient id="snkEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#5CFFDE" />
-                <stop offset="50%" stopColor="#00C497" />
-                <stop offset="100%" stopColor="#006A52" />
+              <linearGradient id="viperEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#34A876" />
+                <stop offset="48%" stopColor="#1B5E42" />
+                <stop offset="100%" stopColor="#082418" />
               </linearGradient>
-              <linearGradient id="snkCoral" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FF9678" />
-                <stop offset="50%" stopColor="#FF3054" />
-                <stop offset="100%" stopColor="#940B29" />
+              <linearGradient id="viperCrimson" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#D62839" />
+                <stop offset="50%" stopColor="#7A0B1E" />
+                <stop offset="100%" stopColor="#2B0309" />
+              </linearGradient>
+              <linearGradient id="viperShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#6D3BD6" />
+                <stop offset="50%" stopColor="#2E1663" />
+                <stop offset="100%" stopColor="#0E0721" />
               </linearGradient>
             </defs>
 
@@ -689,46 +768,100 @@ export function SnakesBoard({
                 );
               })}
 
-            {/* 3D Glossy Cartoon Snakes */}
+            {/* Menacing 3D Tapered Scaled Vipers */}
             {state.jumps
               .filter((j) => j.kind === "snake")
               .map((j, idx) => {
                 const [x1, y1] = squareToPct(j.from, side);
                 const [x2, y2] = squareToPct(j.to, side);
-                const { mx, my, c1x, c1y } = getSnakeGeometry(x1, y1, x2, y2, idx);
-                const bodyGrad = idx % 2 === 0 ? "url(#snkEmerald)" : "url(#snkCoral)";
-                const headFill = idx % 2 === 0 ? "#00D4A3" : "#FF4764";
+                const { bodyPoints, ridgePath, diamonds, headAngleDeg } =
+                  buildViperGeometry(x1, y1, x2, y2, idx);
+                const pal = VIPER_PALETTES[idx % VIPER_PALETTES.length]!;
 
                 return (
                   <g key={`snk_${idx}`} filter="url(#snkDrop)">
+                    {/* 3D Tapered Serpentine Body */}
+                    <polygon
+                      points={bodyPoints}
+                      fill={`url(#${pal.bodyGradId})`}
+                      stroke="#080212"
+                      strokeWidth="0.34"
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Dorsal Diamond Viper Scales */}
+                    {diamonds.map((pts, dIdx) => (
+                      <polygon
+                        key={dIdx}
+                        points={pts}
+                        fill={pal.diamond}
+                        opacity="0.58"
+                        stroke="#080212"
+                        strokeWidth="0.18"
+                      />
+                    ))}
+
+                    {/* Upper Cylindrical 3D Specular Sheen */}
                     <path
-                      d={`M ${x1} ${y1} Q ${c1x} ${c1y} ${mx} ${my} T ${x2} ${y2}`}
+                      d={ridgePath}
                       fill="none"
-                      stroke={bodyGrad}
-                      strokeWidth="2.9"
+                      stroke="rgba(255,255,255,0.34)"
+                      strokeWidth="0.5"
                       strokeLinecap="round"
                     />
-                    {/* Glossy spine specular highlight */}
-                    <path
-                      d={`M ${x1} ${y1} Q ${c1x} ${c1y} ${mx} ${my} T ${x2} ${y2}`}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.42)"
-                      strokeWidth="0.85"
-                      strokeLinecap="round"
-                    />
-                    {/* Cartoon Snake Head at j.from */}
-                    <circle
-                      cx={x1}
-                      cy={y1}
-                      r="2.35"
-                      fill={headFill}
-                      stroke="rgba(255,255,255,0.75)"
-                      strokeWidth="0.35"
-                    />
-                    <circle cx={x1 - 0.75} cy={y1 - 0.55} r="0.65" fill="#FFFFFF" />
-                    <circle cx={x1 + 0.75} cy={y1 - 0.55} r="0.65" fill="#FFFFFF" />
-                    <circle cx={x1 - 0.7} cy={y1 - 0.5} r="0.32" fill="#170B2B" />
-                    <circle cx={x1 + 0.8} cy={y1 - 0.5} r="0.32" fill="#170B2B" />
+
+                    {/* Angular Menacing Viper Skull at j.from */}
+                    <g transform={`translate(${x1}, ${y1}) rotate(${headAngleDeg})`}>
+                      {/* Flicking Forked Crimson Tongue */}
+                      <path
+                        d="M 2.8 0 L 4.8 0 L 5.75 -0.7 M 4.8 0 L 5.75 0.7"
+                        fill="none"
+                        stroke="#FF2A4B"
+                        strokeWidth="0.45"
+                        strokeLinecap="round"
+                      />
+                      {/* Sharp White Fangs */}
+                      <polygon points="2.1,-0.95 3.35,-0.55 2.1,-0.32" fill="#FFFFFF" />
+                      <polygon points="2.1,0.95 3.35,0.55 2.1,0.32" fill="#FFFFFF" />
+                      {/* Angular Arrowhead Viper Skull */}
+                      <polygon
+                        points="-1.75,-1.55 0.25,-2.55 3.15,-0.92 3.45,0 3.15,0.92 0.25,2.55 -1.75,1.55"
+                        fill={pal.headLight}
+                        stroke="#080212"
+                        strokeWidth="0.36"
+                        strokeLinejoin="round"
+                      />
+                      {/* Dark Skull Crest Plate */}
+                      <polygon
+                        points="-0.9,0 0.55,-0.95 1.75,0 0.55,0.95"
+                        fill={pal.headDark}
+                        opacity="0.88"
+                      />
+                      {/* Fierce Angled Slit Viper Eyes */}
+                      <ellipse
+                        cx="1.25"
+                        cy="-1.12"
+                        rx="0.62"
+                        ry="0.32"
+                        transform="rotate(-18 1.25 -1.12)"
+                        fill={pal.eyeGlow}
+                        stroke="#080212"
+                        strokeWidth="0.16"
+                      />
+                      <ellipse
+                        cx="1.25"
+                        cy="1.12"
+                        rx="0.62"
+                        ry="0.32"
+                        transform="rotate(18 1.25 1.12)"
+                        fill={pal.eyeGlow}
+                        stroke="#080212"
+                        strokeWidth="0.16"
+                      />
+                      {/* Vertical Predator Slit Pupils */}
+                      <line x1="1.3" y1="-1.32" x2="1.3" y2="-0.92" stroke="#080212" strokeWidth="0.22" />
+                      <line x1="1.3" y1="0.92" x2="1.3" y2="1.32" stroke="#080212" strokeWidth="0.22" />
+                    </g>
                   </g>
                 );
               })}
@@ -795,7 +928,10 @@ export function SnakesBoard({
           }}
           className="grid gap-1.5 rounded-[20px] border border-[#BD83FF]/30 bg-[#200B3D]/85 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md"
         >
-          {state.playerOrder.map((pid) => {
+          {[
+            ...state.playerOrder.filter((id) => id !== viewerId),
+            ...(state.playerOrder.includes(viewerId) ? [viewerId] : [])
+          ].map((pid) => {
             const pl = players.find((p) => p.id === pid);
             const sp = state.players[pid]!;
             const goti = getGotiStyle(sp.slotIndex);

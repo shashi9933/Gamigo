@@ -23,22 +23,160 @@ export interface UseRoomResult {
   clearError: () => void;
 }
 
+interface CachedRoomPayload {
+  snapshot: RoomSnapshot;
+  chatMessages: ChatMessage[];
+  savedAt: number;
+}
+
+const ROOM_CACHE_PREFIX = "gamito_room_cache_v1_";
+const ACTIVE_ROOM_KEY = "gamito_active_room_v1";
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+function loadRoomCache(roomCode: string | null): CachedRoomPayload | null {
+  if (!roomCode || typeof window === "undefined") return null;
+  try {
+    const raw =
+      window.localStorage.getItem(`${ROOM_CACHE_PREFIX}${roomCode.toUpperCase()}`) ??
+      window.sessionStorage.getItem(`${ROOM_CACHE_PREFIX}${roomCode.toUpperCase()}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedRoomPayload;
+    if (!parsed?.snapshot || Date.now() - parsed.savedAt > CACHE_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveRoomCache(
+  roomCode: string | null,
+  snapshot: RoomSnapshot | null,
+  chatMessages: ChatMessage[]
+): void {
+  if (!roomCode || !snapshot || typeof window === "undefined") return;
+  const key = `${ROOM_CACHE_PREFIX}${roomCode.toUpperCase()}`;
+  const payload: CachedRoomPayload = {
+    snapshot,
+    chatMessages: chatMessages.slice(-40),
+    savedAt: Date.now()
+  };
+  const serialized = JSON.stringify(payload);
+  try {
+    window.localStorage.setItem(key, serialized);
+  } catch {
+    // Ignore quota errors
+  }
+  try {
+    window.sessionStorage.setItem(key, serialized);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearRoomCache(roomCode?: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(ACTIVE_ROOM_KEY);
+    window.sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+    if (roomCode) {
+      const key = `${ROOM_CACHE_PREFIX}${roomCode.toUpperCase()}`;
+      window.localStorage.removeItem(key);
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function saveActiveRoomCode(roomCode: string): void {
+  if (typeof window === "undefined") return;
+  const payload = JSON.stringify({ roomCode: roomCode.toUpperCase(), savedAt: Date.now() });
+  try {
+    window.localStorage.setItem(ACTIVE_ROOM_KEY, payload);
+  } catch {
+    // Ignore
+  }
+  try {
+    window.sessionStorage.setItem(ACTIVE_ROOM_KEY, payload);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadActiveRoomCode(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw =
+      window.sessionStorage.getItem(ACTIVE_ROOM_KEY) ??
+      window.localStorage.getItem(ACTIVE_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { roomCode?: string; savedAt?: number };
+    if (!parsed.roomCode || !parsed.savedAt) return null;
+    if (Date.now() - parsed.savedAt > CACHE_TTL_MS) {
+      clearRoomCache(parsed.roomCode);
+      return null;
+    }
+    return parsed.roomCode;
+  } catch {
+    return null;
+  }
+}
+
 export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoomResult {
-  const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
+  const initialCache = loadRoomCache(roomCode);
+  const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(
+    () => initialCache?.snapshot ?? null
+  );
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kickedReason, setKickedReason] = useState<string | null>(null);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(
+    () => initialCache?.chatMessages ?? []
+  );
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
 
   const socketRef = useRef<PartySocket | null>(null);
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
+  const snapshotRef = useRef<RoomSnapshot | null>(snapshot);
+  snapshotRef.current = snapshot;
+  const chatRef = useRef<ChatMessage[]>(chatMessages);
+  chatRef.current = chatMessages;
+
+  const pendingQueueRef = useRef<ClientMessage[]>([]);
+  const syncAckTimerRef = useRef<number | null>(null);
+  const intentionalCloseRef = useRef(false);
+
+  // When switching roomCode, hydrate immediately from cache if available
+  useEffect(() => {
+    const cached = loadRoomCache(roomCode);
+    if (cached) {
+      setSnapshot(cached.snapshot);
+      setChatMessages(cached.chatMessages);
+    } else if (!roomCode) {
+      setSnapshot(null);
+      setChatMessages([]);
+    }
+  }, [roomCode]);
+
   const send = useCallback((msg: ClientMessage) => {
     const ws = socketRef.current;
-    if (!ws) return;
-    ws.send(JSON.stringify(msg));
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      if (msg.type !== "request_sync" && msg.type !== "join") {
+        pendingQueueRef.current = [...pendingQueueRef.current.slice(-14), msg];
+        ws?.reconnect();
+      }
+      return;
+    }
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      if (msg.type !== "request_sync" && msg.type !== "join") {
+        pendingQueueRef.current = [...pendingQueueRef.current.slice(-14), msg];
+      }
+      ws.reconnect();
+    }
   }, []);
 
   const sendGameAction = useCallback(
@@ -55,15 +193,28 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
       return;
     }
 
+    intentionalCloseRef.current = false;
+    saveActiveRoomCode(roomCode);
+
     const host = window.location.host;
     const socket = new PartySocket({
       host,
       party: "arcade-room",
-      room: roomCode.toUpperCase()
+      room: roomCode.toUpperCase(),
+      minReconnectionDelay: 200,
+      maxReconnectionDelay: 1500,
+      connectionTimeout: 3500
     });
     socketRef.current = socket;
 
-    const sendJoin = () => {
+    const clearAckTimer = () => {
+      if (syncAckTimerRef.current !== null) {
+        window.clearTimeout(syncAckTimerRef.current);
+        syncAckTimerRef.current = null;
+      }
+    };
+
+    const sendJoinAndFlush = () => {
       const p = profileRef.current;
       socket.send(
         JSON.stringify({
@@ -74,16 +225,27 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
           color: p.color
         } satisfies ClientMessage)
       );
+      if (pendingQueueRef.current.length > 0) {
+        const queued = [...pendingQueueRef.current];
+        pendingQueueRef.current = [];
+        for (const qMsg of queued) {
+          socket.send(JSON.stringify(qMsg));
+        }
+      }
     };
 
     socket.addEventListener("open", () => {
+      clearAckTimer();
       setConnected(true);
       setKickedReason(null);
-      sendJoin();
+      sendJoinAndFlush();
     });
 
     socket.addEventListener("close", () => {
+      clearAckTimer();
       setConnected(false);
+      // Persist current state to cache right away when OS drops socket during minimize
+      saveRoomCache(roomCode, snapshotRef.current, chatRef.current);
     });
 
     socket.addEventListener("message", (evt) => {
@@ -96,10 +258,17 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
       }
 
       if (msg.type === "state_sync") {
+        clearAckTimer();
+        setConnected(true);
         setSnapshot(msg.snapshot);
         setChatMessages(msg.snapshot.chat);
+        saveRoomCache(roomCode, msg.snapshot, msg.snapshot.chat);
       } else if (msg.type === "chat_message") {
-        setChatMessages((prev) => [...prev.slice(-39), msg.message]);
+        setChatMessages((prev) => {
+          const next = [...prev.slice(-39), msg.message];
+          saveRoomCache(roomCode, snapshotRef.current, next);
+          return next;
+        });
       } else if (msg.type === "reaction") {
         if (msg.reaction.soundId) {
           playSoundEmote(msg.reaction.soundId);
@@ -113,23 +282,77 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
         playSound("error");
         triggerHaptic(30);
       } else if (msg.type === "kicked") {
+        clearRoomCache(roomCode);
         setKickedReason(msg.reason);
       }
     });
 
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        if (socket.readyState === WebSocket.OPEN) {
+    const resyncNow = () => {
+      if (intentionalCloseRef.current) return;
+      if (socket.readyState === WebSocket.OPEN) {
+        try {
+          sendJoinAndFlush();
           socket.send(JSON.stringify({ type: "request_sync" } satisfies ClientMessage));
-        } else {
+          clearAckTimer();
+          // Guard against mobile half-open zombie sockets: reconnect fast if no ack within 900ms
+          syncAckTimerRef.current = window.setTimeout(() => {
+            if (!intentionalCloseRef.current) {
+              socket.reconnect();
+            }
+          }, 900);
+        } catch {
+          socket.reconnect();
+        }
+      } else {
+        socket.reconnect();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        saveRoomCache(roomCode, snapshotRef.current, chatRef.current);
+      } else if (document.visibilityState === "visible") {
+        resyncNow();
+      }
+    };
+
+    const handlePageHide = () => {
+      saveRoomCache(roomCode, snapshotRef.current, chatRef.current);
+    };
+
+    const handlePageShow = () => resyncNow();
+    const handleFocus = () => resyncNow();
+    const handleOnline = () => resyncNow();
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("online", handleOnline);
+
+    // Keep NAT / mobile carrier WebSocket warm while foregrounded
+    const keepaliveId = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        socket.readyState === WebSocket.OPEN
+      ) {
+        try {
+          socket.send(JSON.stringify({ type: "request_sync" } satisfies ClientMessage));
+        } catch {
           socket.reconnect();
         }
       }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
+    }, 20_000);
 
     return () => {
+      intentionalCloseRef.current = true;
+      clearAckTimer();
+      window.clearInterval(keepaliveId);
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("online", handleOnline);
       socket.close();
       socketRef.current = null;
     };
