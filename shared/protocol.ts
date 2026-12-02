@@ -50,6 +50,15 @@ export interface SessionPlayerStat {
   score: number;
   wins: number;
   gamesPlayed: number;
+  winStreak?: number;
+  bestStreak?: number;
+}
+
+export interface SpectatorWager {
+  spectatorId: string;
+  targetPlayerId: string;
+  amount: number;
+  settledWon?: boolean;
 }
 
 export interface RoomSnapshot {
@@ -64,6 +73,7 @@ export interface RoomSnapshot {
   pausedRemainingMs: number | null;
   gameState: PublicGameState | null;
   sessionStats: Record<string, SessionPlayerStat>;
+  wagers?: SpectatorWager[];
   viewerId: string;
 }
 
@@ -103,9 +113,11 @@ export type ClientMessage =
   | { type: "kick_player"; targetId: string }
   | { type: "transfer_host"; targetId: string }
   | { type: "start_game" }
+  | { type: "rematch" }
   | { type: "pause_game" }
   | { type: "resume_game" }
   | { type: "return_to_lobby" }
+  | { type: "place_wager"; targetPlayerId: string; amount: 50 | 100 | 250 }
   | { type: "game_action"; action: Record<string, unknown> }
   | { type: "chat"; text: string; audioData?: string; audioDurationSec?: number }
   | { type: "reaction"; emoji: string; soundId?: string; label?: string }
@@ -180,9 +192,15 @@ export const ClientMessageSchema = v.variant("type", [
     targetId: v.string()
   }),
   v.object({ type: v.literal("start_game") }),
+  v.object({ type: v.literal("rematch") }),
   v.object({ type: v.literal("pause_game") }),
   v.object({ type: v.literal("resume_game") }),
   v.object({ type: v.literal("return_to_lobby") }),
+  v.object({
+    type: v.literal("place_wager"),
+    targetPlayerId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+    amount: v.picklist([50, 100, 250])
+  }),
   v.object({
     type: v.literal("game_action"),
     action: v.record(v.string(), v.unknown())

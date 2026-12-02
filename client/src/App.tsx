@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { AlertCircle, MessageCircle, Mic, MicOff, PhoneOff, UserCheck } from "lucide-react";
 import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
@@ -11,19 +11,37 @@ import {
 } from "./hooks/useRoom";
 import { useVoiceChat } from "./hooks/useVoiceChat";
 import { useDashboard } from "./hooks/useDashboard";
+import { useWakeLock } from "./hooks/useWakeLock";
+import { syncProfileToCloud } from "./services/cloudSyncService";
 import { Home } from "./views/Home";
-import { Lobby } from "./views/Lobby";
-import { InviteModal } from "./components/InviteModal";
 import { ChatDrawer, FloatingReactions, TopBar } from "./components/SocialLayer";
 import { GameHeader } from "./components/gameplay/shared/GameHeader";
 import { RoomInfoBar } from "./components/gameplay/shared/RoomInfoBar";
 import { GameSettingsDrawer } from "./components/gameplay/shared/GameSettingsDrawer";
-import { WordleBoard } from "./boards/WordleBoard";
-import { UnoTable } from "./boards/UnoTable";
-import { PokerTable } from "./boards/PokerTable";
-import { LudoBoard } from "./boards/LudoBoard";
-import { SnakesBoard } from "./boards/SnakesBoard";
-import { ScribbleBoard } from "./boards/ScribbleBoard";
+import { SpectatorBar } from "./components/gameplay/shared/SpectatorBar";
+
+const Lobby = lazy(() => import("./views/Lobby").then((m) => ({ default: m.Lobby })));
+const InviteModal = lazy(() =>
+  import("./components/InviteModal").then((m) => ({ default: m.InviteModal }))
+);
+const WordleBoard = lazy(() =>
+  import("./boards/WordleBoard").then((m) => ({ default: m.WordleBoard }))
+);
+const UnoTable = lazy(() =>
+  import("./boards/UnoTable").then((m) => ({ default: m.UnoTable }))
+);
+const PokerTable = lazy(() =>
+  import("./boards/PokerTable").then((m) => ({ default: m.PokerTable }))
+);
+const LudoBoard = lazy(() =>
+  import("./boards/LudoBoard").then((m) => ({ default: m.LudoBoard }))
+);
+const SnakesBoard = lazy(() =>
+  import("./boards/SnakesBoard").then((m) => ({ default: m.SnakesBoard }))
+);
+const ScribbleBoard = lazy(() =>
+  import("./boards/ScribbleBoard").then((m) => ({ default: m.ScribbleBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -52,7 +70,7 @@ export function App() {
   const prevChatLenRef = useRef<number>(0);
   const chatPreviewTimerRef = useRef<number | null>(null);
 
-  const { coins } = useDashboard();
+  const { coins, addCoins } = useDashboard();
 
   const {
     snapshot,
@@ -71,6 +89,22 @@ export function App() {
     clearToast
   } = useRoom(roomCode, profile);
 
+  useWakeLock(Boolean(roomCode && snapshot && snapshot.phase === "playing"));
+
+  const settledWagerKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!snapshot?.wagers?.length) {
+      settledWagerKeyRef.current = null;
+      return;
+    }
+    const mine = snapshot.wagers.find((w) => w.spectatorId === snapshot.viewerId);
+    if (!mine || mine.settledWon !== true) return;
+    const key = `${snapshot.roomCode}_${mine.targetPlayerId}_${snapshot.phase}_${snapshot.players.reduce((s, p) => s + p.gamesPlayed, 0)}`;
+    if (settledWagerKeyRef.current === key) return;
+    settledWagerKeyRef.current = key;
+    addCoins(mine.amount * 2);
+  }, [snapshot?.wagers, snapshot?.viewerId, snapshot?.roomCode, snapshot?.phase, snapshot?.players, addCoins]);
+
   const voice = useVoiceChat({
     viewerId: snapshot?.viewerId ?? profile.playerId,
     voicePeerIds,
@@ -83,6 +117,7 @@ export function App() {
     setProfile(next);
     saveProfile(next);
     setSoundEnabled(next.soundEnabled);
+    void syncProfileToCloud(next, coins);
   };
 
   const joinRoom = (code: string, initialGame?: GameId) => {
@@ -336,121 +371,143 @@ export function App() {
         </div>
       )}
 
-      {!inGameView || !snapshot.gameState ? (
-        <Lobby
-          snapshot={snapshot}
-          send={send}
-          onOpenInvite={() => setShowInvite(true)}
-        />
-      ) : snapshot.gameState.game === "wordle" ? (
-        <WordleBoard
-          state={snapshot.gameState.state}
-          players={snapshot.players}
+      <Suspense
+        fallback={
+          <div className="flex flex-1 items-center justify-center p-6">
+            <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#FFD43B] border-t-transparent" />
+          </div>
+        }
+      >
+        {!inGameView || !snapshot.gameState ? (
+          <Lobby
+            snapshot={snapshot}
+            send={send}
+            onOpenInvite={() => setShowInvite(true)}
+          />
+        ) : snapshot.gameState.game === "wordle" ? (
+          <WordleBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            theme={profile.theme}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("wordle", id)}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "uno" ? (
+          <UnoTable
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            theme={profile.theme}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("uno", id)}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            voiceSpeakingIds={voice.speakingIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "ludo" ? (
+          <LudoBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("ludo", id)}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            voiceSpeakingIds={voice.speakingIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "snakes" ? (
+          <SnakesBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("snakes", id)}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            voiceSpeakingIds={voice.speakingIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "scribble" ? (
+          <ScribbleBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("scribble", id)}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : (
+          <PokerTable
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("poker", id)}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            voiceSpeakingIds={voice.speakingIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        )}
+      </Suspense>
+
+      {inGameView && me?.isSpectator && (
+        <SpectatorBar
+          seatedPlayers={snapshot.players.filter((p) => !p.isSpectator)}
           viewerId={snapshot.viewerId}
-          viewerAvatarUrl={profile.avatarUrl}
-          theme={profile.theme}
-          boardThemeId={currentBoardThemeId}
-          onChangeBoardTheme={(id) => handleSelectBoardTheme("wordle", id)}
-          unreadChat={unreadChat}
-          onOpenChat={() => setShowChat(true)}
-          voice={voice}
-          sendGameAction={sendGameAction}
-          send={send}
-        />
-      ) : snapshot.gameState.game === "uno" ? (
-        <UnoTable
-          state={snapshot.gameState.state}
-          players={snapshot.players}
-          viewerId={snapshot.viewerId}
-          viewerAvatarUrl={profile.avatarUrl}
-          theme={profile.theme}
-          boardThemeId={currentBoardThemeId}
-          onChangeBoardTheme={(id) => handleSelectBoardTheme("uno", id)}
-          unreadChat={unreadChat}
-          onOpenChat={() => setShowChat(true)}
-          voice={voice}
-          voicePeerIds={voicePeerIds}
-          voiceMutedIds={voiceMutedIds}
-          voiceSpeakingIds={voice.speakingIds}
-          sendGameAction={sendGameAction}
-          send={send}
-        />
-      ) : snapshot.gameState.game === "ludo" ? (
-        <LudoBoard
-          state={snapshot.gameState.state}
-          players={snapshot.players}
-          viewerId={snapshot.viewerId}
-          viewerAvatarUrl={profile.avatarUrl}
-          boardThemeId={currentBoardThemeId}
-          onChangeBoardTheme={(id) => handleSelectBoardTheme("ludo", id)}
-          turnDeadline={snapshot.turnDeadline}
-          turnTimerSeconds={snapshot.settings.turnTimerSeconds}
-          unreadChat={unreadChat}
-          onOpenChat={() => setShowChat(true)}
-          voice={voice}
-          voicePeerIds={voicePeerIds}
-          voiceMutedIds={voiceMutedIds}
-          voiceSpeakingIds={voice.speakingIds}
-          sendGameAction={sendGameAction}
-          send={send}
-        />
-      ) : snapshot.gameState.game === "snakes" ? (
-        <SnakesBoard
-          state={snapshot.gameState.state}
-          players={snapshot.players}
-          viewerId={snapshot.viewerId}
-          viewerAvatarUrl={profile.avatarUrl}
-          boardThemeId={currentBoardThemeId}
-          onChangeBoardTheme={(id) => handleSelectBoardTheme("snakes", id)}
-          turnDeadline={snapshot.turnDeadline}
-          turnTimerSeconds={snapshot.settings.turnTimerSeconds}
-          unreadChat={unreadChat}
-          onOpenChat={() => setShowChat(true)}
-          voice={voice}
-          voicePeerIds={voicePeerIds}
-          voiceMutedIds={voiceMutedIds}
-          voiceSpeakingIds={voice.speakingIds}
-          sendGameAction={sendGameAction}
-          send={send}
-        />
-      ) : snapshot.gameState.game === "scribble" ? (
-        <ScribbleBoard
-          state={snapshot.gameState.state}
-          players={snapshot.players}
-          viewerId={snapshot.viewerId}
-          viewerAvatarUrl={profile.avatarUrl}
-          boardThemeId={currentBoardThemeId}
-          onChangeBoardTheme={(id) => handleSelectBoardTheme("scribble", id)}
-          unreadChat={unreadChat}
-          onOpenChat={() => setShowChat(true)}
-          voice={voice}
-          sendGameAction={sendGameAction}
-          send={send}
-        />
-      ) : (
-        <PokerTable
-          state={snapshot.gameState.state}
-          players={snapshot.players}
-          viewerId={snapshot.viewerId}
-          viewerAvatarUrl={profile.avatarUrl}
-          boardThemeId={currentBoardThemeId}
-          onChangeBoardTheme={(id) => handleSelectBoardTheme("poker", id)}
-          unreadChat={unreadChat}
-          onOpenChat={() => setShowChat(true)}
-          voice={voice}
-          voicePeerIds={voicePeerIds}
-          voiceMutedIds={voiceMutedIds}
-          voiceSpeakingIds={voice.speakingIds}
-          sendGameAction={sendGameAction}
+          coins={coins}
+          wagers={snapshot.wagers ?? []}
+          isPlaying={snapshot.phase === "playing"}
+          onSpendCoins={(amount) => addCoins(-amount)}
           send={send}
         />
       )}
 
       <FloatingReactions reactions={reactions} />
 
-      {showInvite && (
-        <InviteModal roomCode={snapshot.roomCode} onClose={() => setShowInvite(false)} />
-      )}
+      <Suspense fallback={null}>
+        {showInvite && (
+          <InviteModal roomCode={snapshot.roomCode} onClose={() => setShowInvite(false)} />
+        )}
+      </Suspense>
 
       {showChat && (
         <ChatDrawer

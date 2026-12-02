@@ -13,6 +13,8 @@ export interface Player {
   score: number;
   wins: number;
   gamesPlayed: number;
+  winStreak?: number;
+  bestStreak?: number;
 }
 
 export type TurnTimerOption = 0 | 10 | 15 | 30 | 60;

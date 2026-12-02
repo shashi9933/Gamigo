@@ -13,6 +13,34 @@ export interface DashboardNotification {
 
 const WALLET_KEY = "gamigo_coins_v1";
 const ACTIVITY_KEY = "gamigo_activity_v1";
+const SPIN_DATE_KEY = "gamigo_daily_spin_date_v1";
+const MISSIONS_KEY = "gamigo_daily_missions_v1";
+
+export const SPIN_PRIZES = [100, 150, 250, 400, 500, 750] as const;
+
+export interface DailyMission {
+  id: string;
+  title: string;
+  reward: number;
+  progress: number;
+  target: number;
+  claimed: boolean;
+}
+
+function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadClaimedMissions(): string[] {
+  try {
+    const raw = localStorage.getItem(MISSIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { date?: string; ids?: string[] };
+    return parsed.date === todayKey() && Array.isArray(parsed.ids) ? parsed.ids : [];
+  } catch {
+    return [];
+  }
+}
 
 const DEFAULT_ACTIVITIES: FriendActivity[] = [
   {
@@ -86,6 +114,14 @@ export function formatRelativeTime(timestamp: number): string {
 export function useDashboard() {
   const [coins, setCoins] = useState<number>(loadCoins);
   const [activities, setActivities] = useState<FriendActivity[]>(loadActivities);
+  const [lastSpinDate, setLastSpinDate] = useState<string>(() => {
+    try {
+      return localStorage.getItem(SPIN_DATE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [claimedMissionIds, setClaimedMissionIds] = useState<string[]>(loadClaimedMissions);
   const [notifications, setNotifications] = useState<DashboardNotification[]>([
     {
       id: "n_1",
@@ -159,6 +195,73 @@ export function useDashboard() {
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const canSpinToday = lastSpinDate !== todayKey();
+
+  const spinDailyWheel = useCallback((): { index: number; prize: number } | null => {
+    const today = todayKey();
+    if (lastSpinDate === today) return null;
+    const index = Math.floor(Math.random() * SPIN_PRIZES.length);
+    const prize = SPIN_PRIZES[index]!;
+    setLastSpinDate(today);
+    try {
+      localStorage.setItem(SPIN_DATE_KEY, today);
+    } catch {
+      // Ignore
+    }
+    addCoins(prize);
+    return { index, prize };
+  }, [lastSpinDate, addCoins]);
+
+  const startOfDay = new Date(`${todayKey()}T00:00:00`).getTime();
+  const todayRoomsPlayed = activities.filter(
+    (a) => a.createdAt >= startOfDay && a.type === "room_join"
+  ).length;
+
+  const missions: DailyMission[] = [
+    {
+      id: "play_1",
+      title: "Create or Join 1 Room",
+      reward: 150,
+      progress: Math.min(1, todayRoomsPlayed),
+      target: 1,
+      claimed: claimedMissionIds.includes("play_1")
+    },
+    {
+      id: "play_3",
+      title: "Play 3 Sessions Today",
+      reward: 350,
+      progress: Math.min(3, todayRoomsPlayed),
+      target: 3,
+      claimed: claimedMissionIds.includes("play_3")
+    },
+    {
+      id: "daily_spin",
+      title: "Spin the Daily Wheel",
+      reward: 100,
+      progress: canSpinToday ? 0 : 1,
+      target: 1,
+      claimed: claimedMissionIds.includes("daily_spin")
+    }
+  ];
+
+  const claimMission = useCallback(
+    (id: string) => {
+      const m = missions.find((item) => item.id === id);
+      if (!m || m.claimed || m.progress < m.target) return;
+      const next = [...claimedMissionIds, id];
+      setClaimedMissionIds(next);
+      try {
+        localStorage.setItem(
+          MISSIONS_KEY,
+          JSON.stringify({ date: todayKey(), ids: next })
+        );
+      } catch {
+        // Ignore
+      }
+      addCoins(m.reward);
+    },
+    [missions, claimedMissionIds, addCoins]
+  );
 
   return {
     coins,
@@ -167,6 +270,10 @@ export function useDashboard() {
     logActivity,
     notifications,
     unreadCount,
-    markAllRead
+    markAllRead,
+    canSpinToday,
+    spinDailyWheel,
+    missions,
+    claimMission
   };
 }

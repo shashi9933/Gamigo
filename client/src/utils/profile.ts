@@ -3,6 +3,44 @@ import { cryptoRandomId } from "@shared/random";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./boardThemes";
 
 export type ThemeId = "obsidian" | "emerald" | "paper" | "high-contrast";
+export type AvatarFrameId = "default" | "gold" | "neon" | "emerald";
+
+export const COSMETIC_FRAMES: {
+  id: AvatarFrameId;
+  label: string;
+  cost: number;
+  ringClass: string;
+  badge: string;
+}[] = [
+  {
+    id: "default",
+    label: "Classic Violet",
+    cost: 0,
+    ringClass: "bg-[#BD83FF]/45",
+    badge: "✨"
+  },
+  {
+    id: "gold",
+    label: "Gold Crown",
+    cost: 400,
+    ringClass: "bg-gradient-to-tr from-[#FFE873] via-[#FFD43B] to-[#FF9E24] ring-2 ring-[#FFD43B]/60",
+    badge: "👑"
+  },
+  {
+    id: "neon",
+    label: "Cyber Neon",
+    cost: 650,
+    ringClass: "bg-gradient-to-tr from-[#38BDF8] via-[#A855F7] to-[#EC4899] ring-2 ring-[#38BDF8]/60",
+    badge: "⚡"
+  },
+  {
+    id: "emerald",
+    label: "Emerald VIP",
+    cost: 900,
+    ringClass: "bg-gradient-to-tr from-[#19E58B] via-[#10B981] to-[#FFD43B] ring-2 ring-[#19E58B]/60",
+    badge: "💎"
+  }
+];
 
 export interface GuestProfile {
   playerId: string;
@@ -14,6 +52,8 @@ export interface GuestProfile {
   boardThemes: Record<GameId, BoardThemeId>;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
+  equippedFrame?: AvatarFrameId;
+  unlockedCosmetics?: string[];
 }
 
 export const AVATAR_CHOICES = [
@@ -83,7 +123,11 @@ export function loadProfile(): GuestProfile {
             ...(parsed.boardThemes ?? {})
           },
           soundEnabled: parsed.soundEnabled ?? true,
-          hapticsEnabled: parsed.hapticsEnabled ?? true
+          hapticsEnabled: parsed.hapticsEnabled ?? true,
+          equippedFrame: parsed.equippedFrame ?? "default",
+          unlockedCosmetics: Array.isArray(parsed.unlockedCosmetics)
+            ? parsed.unlockedCosmetics
+            : ["frame:default"]
         };
         applyTheme(profile.theme);
         return profile;
@@ -102,7 +146,9 @@ export function loadProfile(): GuestProfile {
     theme: "obsidian",
     boardThemes: { ...DEFAULT_GAME_BOARD_THEMES },
     soundEnabled: true,
-    hapticsEnabled: true
+    hapticsEnabled: true,
+    equippedFrame: "default",
+    unlockedCosmetics: ["frame:default"]
   };
   saveProfile(fresh);
   applyTheme(fresh.theme);

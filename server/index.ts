@@ -16,13 +16,16 @@ import {
   type PublicGameState,
   type RoomSnapshot,
   type ServerMessage,
-  type SessionPlayerStat
+  type SessionPlayerStat,
+  type SpectatorWager
 } from "../shared/protocol";
 import { cryptoRandomId } from "../shared/random";
 
 interface Env {
   ArcadeRoom: DurableObjectNamespace<ArcadeRoom>;
   ASSETS: Fetcher;
+  DB?: D1Database;
+  AVATARS?: R2Bucket;
 }
 
 interface ConnectionAttachment {
@@ -44,6 +47,7 @@ interface PersistedRoomState {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   gameMasterState: any | null;
   sessionStats: Record<string, SessionPlayerStat>;
+  wagers?: SpectatorWager[];
   matchStatsRecorded: boolean;
   /** Tracks timestamp when a player's socket closed (e.g. mobile minimize) before marking offline */
   backgroundedAt: Record<string, number>;
@@ -83,6 +87,7 @@ export class ArcadeRoom extends Server<Env> {
             ...this.state.gameConfigs
           };
           this.state.backgroundedAt = this.state.backgroundedAt ?? {};
+          this.state.wagers = this.state.wagers ?? [];
         }
       } catch {
         this.state = null;
@@ -101,6 +106,7 @@ export class ArcadeRoom extends Server<Env> {
         pausedRemainingMs: null,
         gameMasterState: null,
         sessionStats: {},
+        wagers: [],
         matchStatsRecorded: false,
         backgroundedAt: {}
       };
@@ -154,6 +160,7 @@ export class ArcadeRoom extends Server<Env> {
       pausedRemainingMs: room.pausedRemainingMs,
       gameState: projected,
       sessionStats: room.sessionStats,
+      wagers: room.wagers ?? [],
       viewerId
     };
   }
@@ -234,18 +241,31 @@ export class ArcadeRoom extends Server<Env> {
       const nextScore = p.score + (isWinner ? 100 : 25);
       const nextWins = p.wins + (isWinner ? 1 : 0);
       const nextGames = p.gamesPlayed + 1;
+      const nextStreak = isWinner ? (p.winStreak ?? 0) + 1 : 0;
+      const nextBestStreak = Math.max(p.bestStreak ?? 0, nextStreak);
       room.sessionStats[p.id] = {
         score: nextScore,
         wins: nextWins,
-        gamesPlayed: nextGames
+        gamesPlayed: nextGames,
+        winStreak: nextStreak,
+        bestStreak: nextBestStreak
       };
       return {
         ...p,
         score: nextScore,
         wins: nextWins,
-        gamesPlayed: nextGames
+        gamesPlayed: nextGames,
+        winStreak: nextStreak,
+        bestStreak: nextBestStreak
       };
     });
+
+    if (room.wagers && room.wagers.length > 0) {
+      room.wagers = room.wagers.map((w) => ({
+        ...w,
+        settledWon: winners.has(w.targetPlayerId)
+      }));
+    }
   }
 
   private hasOpenSocketFor(playerId: string, excludeConnId?: string): boolean {
@@ -491,7 +511,9 @@ export class ArcadeRoom extends Server<Env> {
           botTakeover: false,
           score: priorStat?.score ?? 0,
           wins: priorStat?.wins ?? 0,
-          gamesPlayed: priorStat?.gamesPlayed ?? 0
+          gamesPlayed: priorStat?.gamesPlayed ?? 0,
+          winStreak: priorStat?.winStreak ?? 0,
+          bestStreak: priorStat?.bestStreak ?? 0
         };
         room.players = [...room.players, newPlayer];
         this.pushSystemChat(
@@ -671,6 +693,49 @@ export class ArcadeRoom extends Server<Env> {
       return;
     }
 
+    if (cmd.type === "place_wager") {
+      if (!sender.isSpectator) {
+        this.sendTo(connection, {
+          type: "error",
+          message: "Only spectators can place friendly coin wagers."
+        });
+        return;
+      }
+      if (room.phase !== "playing") {
+        this.sendTo(connection, {
+          type: "error",
+          message: "Wagers can only be placed while a match is live."
+        });
+        return;
+      }
+      const target = room.players.find((p) => p.id === cmd.targetPlayerId && !p.isSpectator);
+      if (!target) {
+        this.sendTo(connection, { type: "error", message: "Choose a seated player to back." });
+        return;
+      }
+      const existing = room.wagers ?? [];
+      const alreadyPlaced = existing.some((w) => w.spectatorId === sender.id);
+      if (alreadyPlaced) {
+        this.sendTo(connection, {
+          type: "error",
+          message: "You already placed a friendly wager on this match."
+        });
+        return;
+      }
+      room.wagers = [
+        ...existing,
+        {
+          spectatorId: sender.id,
+          targetPlayerId: target.id,
+          amount: cmd.amount
+        }
+      ];
+      this.pushSystemChat(`${sender.name} backed ${target.name} with ${cmd.amount} coins!`);
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
     // Host-only controls below
     if (!sender.isHost) {
       this.sendTo(connection, { type: "error", message: "Only the host can do that." });
@@ -758,7 +823,8 @@ export class ArcadeRoom extends Server<Env> {
         this.pushSystemChat(`${target.name} is now the host.`);
         break;
       }
-      case "start_game": {
+      case "start_game":
+      case "rematch": {
         const mod = GAME_REGISTRY[room.selectedGame];
         const seated = room.players.filter((p) => !p.isSpectator);
         if (seated.length < mod.minPlayers) {
@@ -778,8 +844,14 @@ export class ArcadeRoom extends Server<Env> {
         room.phase = "playing";
         room.pausedRemainingMs = null;
         room.matchStatsRecorded = false;
+        room.wagers = [];
+        room.players = room.players.map((p) => ({ ...p, botTakeover: false }));
         room.gameMasterState = mod.init(seated, room.gameConfigs[room.selectedGame]);
-        this.pushSystemChat(`Started ${room.selectedGame.toUpperCase()}!`);
+        this.pushSystemChat(
+          cmd.type === "rematch"
+            ? `Rematch started (${room.selectedGame.toUpperCase()})!`
+            : `Started ${room.selectedGame.toUpperCase()}!`
+        );
         await this.scheduleNextAlarm();
         break;
       }
@@ -812,6 +884,7 @@ export class ArcadeRoom extends Server<Env> {
         room.turnDeadline = null;
         room.pausedRemainingMs = null;
         room.matchStatsRecorded = false;
+        room.wagers = [];
         room.players = room.players.map((p) => ({ ...p, botTakeover: false }));
         await this.ctx.storage.deleteAlarm();
         this.pushSystemChat("Returned to lobby.");
@@ -828,7 +901,150 @@ export default {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") {
-      return Response.json({ ok: true, service: "gamito-arcade-hub" });
+      return Response.json({
+        ok: true,
+        service: "gamito-arcade-hub",
+        d1Configured: Boolean(env.DB),
+        r2Configured: Boolean(env.AVATARS)
+      });
+    }
+
+    if (url.pathname === "/api/profile" && request.method === "GET") {
+      const playerId = url.searchParams.get("playerId")?.trim();
+      if (!playerId) {
+        return Response.json({ error: "playerId required" }, { status: 400 });
+      }
+      if (!env.DB) {
+        return Response.json({ ok: true, mode: "local", profile: null });
+      }
+      const row = await env.DB.prepare(
+        "SELECT player_id, name, avatar, avatar_url, color, theme, coins, equipped_frame, unlocked_cosmetics FROM profiles WHERE player_id = ?"
+      )
+        .bind(playerId)
+        .first();
+      return Response.json({ ok: true, mode: "d1", profile: row ?? null });
+    }
+
+    if (url.pathname === "/api/profile" && request.method === "POST") {
+      if (!env.DB) {
+        return Response.json({ ok: true, mode: "local" });
+      }
+      try {
+        const body = (await request.json()) as {
+          playerId?: string;
+          name?: string;
+          avatar?: string;
+          avatarUrl?: string;
+          color?: string;
+          theme?: string;
+          coins?: number;
+          equippedFrame?: string;
+          unlockedCosmetics?: string[];
+        };
+        if (!body.playerId || !body.name) {
+          return Response.json({ error: "Invalid profile" }, { status: 400 });
+        }
+        await env.DB.prepare(
+          `INSERT INTO profiles (player_id, name, avatar, avatar_url, color, theme, coins, equipped_frame, unlocked_cosmetics, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(player_id) DO UPDATE SET
+             name = excluded.name,
+             avatar = excluded.avatar,
+             avatar_url = excluded.avatar_url,
+             color = excluded.color,
+             theme = excluded.theme,
+             coins = excluded.coins,
+             equipped_frame = excluded.equipped_frame,
+             unlocked_cosmetics = excluded.unlocked_cosmetics,
+             updated_at = excluded.updated_at`
+        )
+          .bind(
+            body.playerId.slice(0, 64),
+            body.name.slice(0, 24),
+            (body.avatar ?? "😎").slice(0, 16),
+            (body.avatarUrl ?? "/assets/avatars/avatar-default.jpg").slice(0, 256),
+            (body.color ?? "#6366f1").slice(0, 24),
+            (body.theme ?? "obsidian").slice(0, 24),
+            Math.max(0, Math.floor(body.coins ?? 1250)),
+            (body.equippedFrame ?? "default").slice(0, 24),
+            JSON.stringify(body.unlockedCosmetics ?? ["frame:default"]),
+            Date.now()
+          )
+          .run();
+        return Response.json({ ok: true, mode: "d1" });
+      } catch {
+        return Response.json({ error: "Failed to persist profile" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/leaderboard" && request.method === "GET") {
+      if (!env.DB) {
+        return Response.json({ ok: true, mode: "local", entries: [] });
+      }
+      const result = await env.DB.prepare(
+        "SELECT player_id, name, avatar, avatar_url, coins, equipped_frame FROM profiles ORDER BY coins DESC LIMIT 20"
+      ).all();
+      return Response.json({ ok: true, mode: "d1", entries: result.results ?? [] });
+    }
+
+    if (url.pathname === "/api/push/subscribe" && request.method === "POST") {
+      if (!env.DB) {
+        return Response.json({ ok: true, mode: "local" });
+      }
+      try {
+        const body = (await request.json()) as {
+          playerId?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+        };
+        if (!body.playerId || !body.endpoint) {
+          return Response.json({ error: "Invalid push subscription" }, { status: 400 });
+        }
+        await env.DB.prepare(
+          `INSERT INTO push_subscriptions (player_id, endpoint, p256dh, auth, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(player_id) DO UPDATE SET
+             endpoint = excluded.endpoint,
+             p256dh = excluded.p256dh,
+             auth = excluded.auth,
+             updated_at = excluded.updated_at`
+        )
+          .bind(
+            body.playerId.slice(0, 64),
+            body.endpoint.slice(0, 512),
+            (body.p256dh ?? "").slice(0, 256),
+            (body.auth ?? "").slice(0, 256),
+            Date.now()
+          )
+          .run();
+        return Response.json({ ok: true, mode: "d1" });
+      } catch {
+        return Response.json({ error: "Failed to save subscription" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/avatar" && request.method === "POST") {
+      if (!env.AVATARS) {
+        return Response.json({ ok: false, fallback: "local" }, { status: 200 });
+      }
+      const key = `avatars/${cryptoRandomId(16)}.webp`;
+      await env.AVATARS.put(key, request.body, {
+        httpMetadata: { contentType: request.headers.get("content-type") ?? "image/webp" }
+      });
+      return Response.json({ ok: true, url: `/api/avatar/${key}` });
+    }
+
+    if (url.pathname.startsWith("/api/avatar/avatars/") && env.AVATARS) {
+      const key = url.pathname.replace(/^\/api\/avatar\//, "");
+      const obj = await env.AVATARS.get(key);
+      if (!obj) return new Response("Not found", { status: 404 });
+      return new Response(obj.body, {
+        headers: {
+          "Content-Type": obj.httpMetadata?.contentType ?? "image/webp",
+          "Cache-Control": "public, max-age=31536000, immutable"
+        }
+      });
     }
 
     const partyResponse = await routePartykitRequest(request, env);

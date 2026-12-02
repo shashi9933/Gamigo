@@ -1,12 +1,33 @@
 let audioCtx: AudioContext | null = null;
 let soundEnabledGlobal = true;
+let listenersBound = false;
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabledGlobal = enabled;
 }
 
+function bindAudioResumeListeners(): void {
+  if (listenersBound || typeof document === "undefined") return;
+  listenersBound = true;
+
+  const tryResume = () => {
+    if (!soundEnabledGlobal || !audioCtx) return;
+    if (audioCtx.state === "suspended") {
+      void audioCtx.resume().catch(() => {});
+    }
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      tryResume();
+    }
+  });
+  window.addEventListener("pointerdown", tryResume, { passive: true });
+}
+
 export function getAudioContext(): AudioContext | null {
   if (!soundEnabledGlobal || typeof window === "undefined") return null;
+  bindAudioResumeListeners();
   if (!audioCtx) {
     const Ctor =
       window.AudioContext ||
@@ -14,7 +35,7 @@ export function getAudioContext(): AudioContext | null {
     if (Ctor) audioCtx = new Ctor();
   }
   if (audioCtx && audioCtx.state === "suspended") {
-    void audioCtx.resume();
+    void audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }

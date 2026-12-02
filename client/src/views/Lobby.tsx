@@ -4,6 +4,7 @@ import {
   Check,
   Crown,
   Eye,
+  Flame,
   Play,
   SlidersHorizontal,
   Trophy,
@@ -11,7 +12,8 @@ import {
   UserMinus,
   UserPlus,
   Users,
-  X
+  X,
+  Zap
 } from "lucide-react";
 import { useFriends } from "../hooks/useFriends";
 import type { GameId, TurnTimerOption } from "@shared/engine";
@@ -33,11 +35,107 @@ interface LobbyProps {
 const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[] = [
   { id: "uno", title: "UNO", icon: "🃏", subtitle: "House rules, +4 bluffs, 7-0 & Jump-In" },
   { id: "poker", title: "Poker", icon: "♠️", subtitle: "Hold'em, PLO, Short Deck & Side Pots" },
-  { id: "wordle", title: "Wordle", icon: "🟩", subtitle: "Race, Battle Royale, Co-op & Setter" },
-  { id: "ludo", title: "Ludo", icon: "🎲", subtitle: "2–5P Cross/Star, Safe Stars & Gotis" },
-  { id: "snakes", title: "Snakes", icon: "🐍", subtitle: "2–5P Ladders, Power Tiles & Bounce" },
-  { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Draw, Hint & Guess Party Canvas" }
+  { id: "ludo", title: "Ludo", icon: "🎲", subtitle: "2–5 Players, safe zones & capture streaks" },
+  { id: "snakes", title: "Snakes & Ladders", icon: "🐍", subtitle: "Power tiles, bonus ladders & shield" },
+  { id: "wordle", title: "Wordle Party", icon: "🟩", subtitle: "Race, Co-op, Custom Word & Royale" },
+  { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Live drawing & fast guess sprints" }
 ];
+
+const GAME_PRESETS: Record<
+  GameId,
+  { id: string; label: string; timer: TurnTimerOption; patch: Record<string, unknown> }[]
+> = {
+  uno: [
+    {
+      id: "classic",
+      label: "Classic UNO",
+      timer: 30,
+      patch: { stacking: "standard", sevenZeroRule: false, jumpInRule: false, chaosCards: false }
+    },
+    {
+      id: "chaos",
+      label: "Chaos Stack + 7-0",
+      timer: 15,
+      patch: { stacking: "chaos", sevenZeroRule: true, jumpInRule: true, chaosCards: true }
+    }
+  ],
+  poker: [
+    {
+      id: "nlhe",
+      label: "Classic Hold'em",
+      timer: 30,
+      patch: { variant: "nlhe", format: "cash", smallBlind: 10, bigBlind: 20, straddle: false }
+    },
+    {
+      id: "high",
+      label: "High-Roller Turbo",
+      timer: 15,
+      patch: { variant: "nlhe", format: "tournament", smallBlind: 25, bigBlind: 50, straddle: true }
+    },
+    {
+      id: "plo",
+      label: "PLO 4-Card",
+      timer: 30,
+      patch: { variant: "plo", format: "cash", smallBlind: 10, bigBlind: 20 }
+    }
+  ],
+  ludo: [
+    {
+      id: "classic",
+      label: "Classic Ludo",
+      timer: 30,
+      patch: { tokensPerPlayer: 4, spawnRolls: "six_only", matchFormat: "single" }
+    },
+    {
+      id: "turbo",
+      label: "Turbo Ludo (15s)",
+      timer: 15,
+      patch: { tokensPerPlayer: 2, spawnRolls: "one_or_six", matchFormat: "single" }
+    }
+  ],
+  snakes: [
+    {
+      id: "classic",
+      label: "Classic 100",
+      timer: 30,
+      patch: { boardSize: 100, powerTiles: false, randomizeBoard: false }
+    },
+    {
+      id: "party",
+      label: "Power Tiles Chaos",
+      timer: 15,
+      patch: { boardSize: 100, powerTiles: true, randomizeBoard: true, ladderBonusRoll: true }
+    }
+  ],
+  wordle: [
+    {
+      id: "race5",
+      label: "Speed 5-Letter",
+      timer: 15,
+      patch: { mode: "race", wordLength: 5, hardMode: false, bestOf: 3 }
+    },
+    {
+      id: "hard6",
+      label: "Hard 6-Letter",
+      timer: 30,
+      patch: { mode: "race", wordLength: 6, hardMode: true, bestOf: 1 }
+    }
+  ],
+  scribble: [
+    {
+      id: "classic",
+      label: "Classic Pictionary",
+      timer: 60,
+      patch: { rounds: 2, hintsEnabled: true, wordDifficulty: "easy" }
+    },
+    {
+      id: "sprint",
+      label: "30s Fast Sprint",
+      timer: 30,
+      patch: { rounds: 3, hintsEnabled: true, wordDifficulty: "medium" }
+    }
+  ]
+};
 
 const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
 
@@ -115,6 +213,35 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               );
             })}
           </div>
+
+          {isHost && GAME_PRESETS[snapshot.selectedGame] && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
+              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                <Zap className="h-3 w-3 text-amber-400" />
+                Presets:
+              </span>
+              {GAME_PRESETS[snapshot.selectedGame].map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    send({
+                      type: "update_game_config",
+                      game: snapshot.selectedGame,
+                      config: preset.patch
+                    });
+                    send({
+                      type: "update_room_settings",
+                      settings: { turnTimerSeconds: preset.timer }
+                    });
+                  }}
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-extrabold text-white transition hover:border-[var(--accent)] active:scale-95"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Quick Room Controls */}
@@ -192,9 +319,19 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           You
                         </span>
                       )}
+                      {(p.winStreak ?? 0) >= 2 && (
+                        <span
+                          title={`Best streak: ${p.bestStreak ?? p.winStreak}`}
+                          className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300"
+                        >
+                          <Flame className="h-2.5 w-2.5" />
+                          {p.winStreak}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {p.connected ? "Ready" : "Reconnecting..."} · {p.score} pts
+                      {p.wins > 0 ? ` · ${p.wins}W` : ""}
                     </p>
                   </div>
                 </div>

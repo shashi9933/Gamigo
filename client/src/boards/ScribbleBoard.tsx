@@ -460,6 +460,9 @@ export function ScribbleBoard({
             : undefined
         }
         isHost={meHost}
+        onRematch={
+          state.phase === "match_over" ? () => send({ type: "rematch" }) : undefined
+        }
         onBackToLobby={() => send({ type: "return_to_lobby" })}
       />
     </div>

@@ -10,6 +10,7 @@ interface GameResultModalProps {
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
   isHost: boolean;
+  onRematch?: () => void;
   onBackToLobby: () => void;
   extraContent?: ReactNode;
 }
@@ -23,6 +24,7 @@ export function GameResultModal({
   primaryActionLabel,
   onPrimaryAction,
   isHost,
+  onRematch,
   onBackToLobby,
   extraContent
 }: GameResultModalProps) {
@@ -82,6 +84,16 @@ export function GameResultModal({
               className="gm-create-btn w-full rounded-2xl py-2.5 text-sm font-extrabold"
             >
               {primaryActionLabel}
+            </button>
+          )}
+          {isHost && onRematch && (
+            <button
+              type="button"
+              onClick={onRematch}
+              className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#12C879] py-2.5 text-sm font-black text-[#052918] shadow active:scale-95"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              1-Tap Rematch
             </button>
           )}
           {isHost && (

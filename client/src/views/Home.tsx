@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Bell,
   CheckCheck,
-  Coins,
   Gamepad2,
   Home as HomeIcon,
   QrCode,
@@ -33,6 +32,7 @@ import { MobileBottomNav, type NavTab } from "../components/dashboard/MobileBott
 import { AddFriendSheet } from "../components/dashboard/AddFriendSheet";
 import { ActivityItem } from "../components/dashboard/ActivityItem";
 import { CustomAvatarModal } from "../components/dashboard/CustomAvatarModal";
+import { RewardsModal } from "../components/dashboard/RewardsModal";
 import { BottomSheet } from "../components/common/BottomSheet";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
@@ -83,8 +83,22 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
     logActivity,
     notifications,
     unreadCount,
-    markAllRead
+    markAllRead,
+    canSpinToday,
+    spinDailyWheel,
+    missions,
+    claimMission
   } = useDashboard();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (action === "create") {
+      setShowCreateSheet(true);
+    } else if (action === "join") {
+      setShowJoinSheet(true);
+    }
+  }, []);
 
   const myFriendCode = `GAMIGO-${profile.playerId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`;
 
@@ -213,10 +227,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
             profileName={profile.name}
             profileAvatarUrl={profile.avatarUrl}
             onOpenWallet={() => setShowWallet(true)}
-            onAddCoins={() => {
-              addCoins(250);
-              setShowWallet(true);
-            }}
+            onAddCoins={() => setShowWallet(true)}
             onOpenNotifications={() => setShowNotifications(true)}
             onOpenProfile={() => setShowProfileMenu(true)}
           />
@@ -652,33 +663,19 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
         </div>
       </BottomSheet>
 
-      {/* Wallet Modal */}
-      <Modal
+      {/* Rewards, Daily Spin, Missions & Cosmetics Shop */}
+      <RewardsModal
         open={showWallet}
         onClose={() => setShowWallet(false)}
-        title="Gamigo Coin Wallet"
-      >
-        <div className="space-y-4 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE873] to-[#FF9E24] text-2xl font-black text-[#4B2300] shadow-xl">
-            <Coins className="h-8 w-8" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#D8C9EA]">
-              Current Balance
-            </p>
-            <p className="font-display text-3xl font-bold text-[#FFD43B]">
-              {coins.toLocaleString()} Coins
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => addCoins(250)}
-            className="gm-create-btn w-full rounded-2xl py-3 text-sm font-extrabold"
-          >
-            Claim +250 Daily Bonus
-          </button>
-        </div>
-      </Modal>
+        coins={coins}
+        canSpinToday={canSpinToday}
+        onSpinWheel={spinDailyWheel}
+        missions={missions}
+        onClaimMission={claimMission}
+        profile={profile}
+        onUpdateProfile={onUpdateProfile}
+        onSpendCoins={(amount) => addCoins(-amount)}
+      />
 
       {/* Quick Profile Modal */}
       <Modal

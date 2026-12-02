@@ -11,6 +11,22 @@
   "theme_color": "#170B2B",
   "categories": ["games", "entertainment"],
   "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "Quick Play Room",
+      "short_name": "Play",
+      "description": "Open Gamigo and launch a multiplayer room",
+      "url": "/?action=create",
+      "icons": [{ "src": "/icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Join Room",
+      "short_name": "Join",
+      "description": "Enter a room code to join friends",
+      "url": "/?action=join",
+      "icons": [{ "src": "/icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png?v=2",
