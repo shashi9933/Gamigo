@@ -167,12 +167,12 @@ export function UnoTable({
   const boardTheme = getBoardTheme(boardThemeId);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
       {/* Center Horizontal Oval Table + Equal-Spaced Players Stage */}
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1">
-        <div className="relative mx-auto min-h-[210px] w-full max-w-[820px] flex-1 landscape:max-h-[240px]">
+        <div className="relative mx-auto min-h-[168px] w-full max-w-[820px] flex-1 landscape:max-h-[240px]">
           <Uno3DTable
             state={state}
             viewerId={viewerId}

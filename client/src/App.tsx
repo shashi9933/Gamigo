@@ -218,7 +218,7 @@ export function App() {
   };
 
   return (
-    <div className="game-screen flex flex-col overflow-hidden">
+    <div className="game-screen flex flex-col overflow-x-hidden overflow-y-auto">
       {inGameView ? (
         <>
           <GameHeader

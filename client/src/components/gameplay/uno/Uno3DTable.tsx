@@ -111,7 +111,7 @@ export function Uno3DTable({
           boxShadow: `0 0 30px ${ringColor}88, inset 0 0 32px rgba(0,0,0,0.55)`
         } as React.CSSProperties
       }
-      className="uno-wooden-table absolute z-10 flex h-[50%] min-h-[144px] max-h-[212px] w-[70%] min-w-[248px] max-w-[520px] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:w-[54%]"
+      className="uno-wooden-table absolute z-10 flex h-[50%] min-h-[132px] max-h-[212px] w-[clamp(200px,68vw,520px)] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:w-[54%]"
     >
       {/* Animated Glowing Direction Elliptical Ring */}
       <svg

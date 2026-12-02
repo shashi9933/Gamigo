@@ -64,12 +64,12 @@ export function GameHeader({
 
   return (
     <>
-      <header className="gm-glass-bar gm-hud-header relative z-30 flex items-center justify-between gap-2 px-3 py-2">
-        <div className="flex items-center gap-2">
+      <header className="gm-glass-bar gm-hud-header relative z-30 flex w-full shrink-0 items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 sm:py-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={handleBack}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 text-white transition active:scale-90"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 text-white transition active:scale-90 sm:h-9 sm:w-9"
             aria-label="Back to lobby"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -78,18 +78,18 @@ export function GameHeader({
           <button
             type="button"
             onClick={handleBack}
-            className="flex items-center active:scale-95"
+            className="flex shrink-0 items-center active:scale-95"
             aria-label="Gamigo"
           >
             <img
               src="/assets/brand/gamigo-logo.svg"
               alt="Gamigo"
-              className="h-8 w-auto select-none"
+              className="h-7 w-auto select-none sm:h-8"
             />
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {showLandscapeToggle && (
             <button
               type="button"

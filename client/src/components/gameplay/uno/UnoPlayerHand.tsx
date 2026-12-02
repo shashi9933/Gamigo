@@ -34,8 +34,10 @@ export function UnoPlayerHand({
   const railRef = useRef<HTMLDivElement | null>(null);
   const [dragState, setDragState] = useState<{
     cardId: string;
+    startX: number;
     startY: number;
     offsetY: number;
+    horizontalSwipe: boolean;
   } | null>(null);
 
   if (state.myHand.length === 0) {
@@ -116,76 +118,94 @@ export function UnoPlayerHand({
 
         <div
           ref={railRef}
-          className="no-scrollbar flex flex-1 snap-x items-end justify-start gap-2 overflow-x-auto scroll-smooth px-3 pb-1 pt-5 sm:justify-center landscape:justify-center"
+          className="no-scrollbar flex-1 snap-x overflow-x-auto overscroll-x-contain scroll-smooth touch-pan-x px-3 pb-1 pt-5"
         >
-          {state.myHand.map((card) => {
-            const jumpIn = canJumpInCard(card);
-            const playable = (isMyTurn && canPlayCard(card)) || jumpIn;
-            const matchesTable =
-              card.color === state.activeColor ||
-              card.value === state.topCard.value ||
-              card.color === "wild";
-            const isDragging = dragState?.cardId === card.id;
-            const liftY = isDragging ? Math.max(-52, Math.min(6, dragState.offsetY)) : 0;
+          <div className="flex w-max min-w-full items-end justify-center gap-2">
+            {state.myHand.map((card) => {
+              const jumpIn = canJumpInCard(card);
+              const playable = (isMyTurn && canPlayCard(card)) || jumpIn;
+              const matchesTable =
+                card.color === state.activeColor ||
+                card.value === state.topCard.value ||
+                card.color === "wild";
+              const isDragging = dragState?.cardId === card.id && !dragState.horizontalSwipe;
+              const liftY = isDragging ? Math.max(-52, Math.min(6, dragState.offsetY)) : 0;
 
-            return (
-              <div
-                key={card.id}
-                style={{
-                  transform: liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : undefined,
-                  transition: isDragging ? "none" : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)"
-                }}
-                onPointerDown={
-                  playable
-                    ? (e) => {
-                        setDragState({ cardId: card.id, startY: e.clientY, offsetY: 0 });
-                      }
-                    : undefined
-                }
-                onPointerMove={
-                  playable && isDragging
-                    ? (e) => {
-                        setDragState((prev) =>
-                          prev && prev.cardId === card.id
-                            ? { ...prev, offsetY: e.clientY - prev.startY }
-                            : prev
-                        );
-                      }
-                    : undefined
-                }
-                onPointerUp={() => {
-                  if (isDragging && dragState.offsetY <= -32 && playable) {
-                    setDragState(null);
-                    if (onSlidePlay) {
-                      onSlidePlay(card);
-                    } else {
-                      onCardTap(card);
-                    }
-                    return;
+              return (
+                <div
+                  key={card.id}
+                  style={{
+                    transform: liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : undefined,
+                    transition: isDragging ? "none" : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)"
+                  }}
+                  onPointerDown={
+                    playable
+                      ? (e) => {
+                          setDragState({
+                            cardId: card.id,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            offsetY: 0,
+                            horizontalSwipe: false
+                          });
+                        }
+                      : undefined
                   }
-                  setDragState(null);
-                }}
-                onPointerCancel={() => setDragState(null)}
-                className="relative shrink-0 snap-center touch-pan-x"
-              >
-                <UnoCard3D
-                  card={card}
-                  size="md"
-                  highContrast={highContrast}
-                  playable={playable}
-                  matchesTable={matchesTable}
-                  selected={selectedCardId === card.id}
-                  disabled={!playable}
-                  onClick={() => onCardTap(card)}
-                />
-                {jumpIn && (
-                  <span className="pointer-events-none absolute -top-3 right-0 flex items-center gap-0.5 rounded-full bg-[#FFD43B] px-1.5 py-0.5 text-[9px] font-black text-[#170B2B] shadow">
-                    <Zap className="h-2.5 w-2.5" /> JUMP
-                  </span>
-                )}
-              </div>
-            );
-          })}
+                  onPointerMove={
+                    playable && isDragging
+                      ? (e) => {
+                          const dx = Math.abs(e.clientX - dragState.startX);
+                          const dy = e.clientY - dragState.startY;
+                          if (dx > 10 && dx > Math.abs(dy)) {
+                            setDragState((prev) =>
+                              prev && prev.cardId === card.id
+                                ? { ...prev, horizontalSwipe: true, offsetY: 0 }
+                                : prev
+                            );
+                            return;
+                          }
+                          setDragState((prev) =>
+                            prev && prev.cardId === card.id
+                              ? { ...prev, offsetY: dy }
+                              : prev
+                          );
+                        }
+                      : undefined
+                  }
+                  onPointerUp={() => {
+                    if (isDragging && dragState.offsetY <= -32 && playable) {
+                      setDragState(null);
+                      if (onSlidePlay) {
+                        onSlidePlay(card);
+                      } else {
+                        onCardTap(card);
+                      }
+                      return;
+                    }
+                    setDragState(null);
+                  }}
+                  onPointerCancel={() => setDragState(null)}
+                  className="relative shrink-0 snap-center touch-pan-x"
+                >
+                  <UnoCard3D
+                    card={card}
+                    size="md"
+                    highContrast={highContrast}
+                    playable={playable}
+                    matchesTable={matchesTable}
+                    selected={selectedCardId === card.id}
+                    disabled={!playable}
+                    onClick={() => onCardTap(card)}
+                  />
+                  {jumpIn && (
+                    <span className="pointer-events-none absolute -top-3 right-0 flex items-center gap-0.5 rounded-full bg-[#FFD43B] px-1.5 py-0.5 text-[9px] font-black text-[#170B2B] shadow">
+                      <Zap className="h-2.5 w-2.5" /> JUMP
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {state.myHand.length > 5 && (

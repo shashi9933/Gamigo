@@ -59,7 +59,7 @@ export function Poker3DTable({
             }
           : {})
       }}
-      className="poker-oval-table absolute z-10 flex h-[50%] min-h-[144px] max-h-[210px] w-[76%] min-w-[272px] max-w-[540px] flex-col items-center justify-center gap-1 rounded-[999px] px-4 py-2 transition-[background,border-color,box-shadow] duration-300 sm:w-[58%]"
+      className="poker-oval-table absolute z-10 flex h-[50%] min-h-[132px] max-h-[210px] w-[clamp(210px,74vw,540px)] flex-col items-center justify-center gap-1 rounded-[999px] px-3 py-1.5 transition-[background,border-color,box-shadow] duration-300 sm:w-[58%] sm:px-4 sm:py-2"
     >
       {/* Pot & Side Pots */}
       <div className="flex flex-wrap items-center justify-center gap-1">

@@ -20,18 +20,18 @@ export function WordGrid({
 }: WordGridProps) {
   const sizeClass =
     wordLength >= 7
-      ? "h-9 w-9 text-base"
+      ? "h-8 w-8 text-sm sm:h-9 sm:w-9 sm:text-base"
       : wordLength === 6
-        ? "h-10 w-10 text-lg"
-        : "h-11 w-11 text-xl sm:h-12 sm:w-12";
+        ? "h-8.5 w-8.5 text-base sm:h-10 sm:w-10 sm:text-lg"
+        : "h-9 w-9 text-base sm:h-11 sm:w-11 sm:text-xl";
 
   return (
-    <div className="wordle-board-frame inline-flex flex-col gap-1.5 rounded-[22px] p-2.5">
+    <div className="wordle-board-frame inline-flex flex-col gap-1 rounded-[20px] p-2 sm:gap-1.5 sm:rounded-[22px] sm:p-2.5">
       {Array.from({ length: maxGuesses }).map((_, rowIdx) => {
         const submitted = guesses[rowIdx];
         const isDraftRow = rowIdx === guesses.length && canGuess;
         return (
-          <div key={rowIdx} className="flex justify-center gap-1.5">
+          <div key={rowIdx} className="flex justify-center gap-1 sm:gap-1.5">
             {Array.from({ length: wordLength }).map((__, colIdx) => {
               const ch = submitted
                 ? submitted.word[colIdx] ?? ""

@@ -33,23 +33,24 @@ export function RoomInfoBar({
   onOpenChat
 }: RoomInfoBarProps) {
   return (
-    <div className="gm-hud-infobar relative z-20 flex items-center justify-between gap-2 bg-[#170B2B]/75 px-3 py-1.5 text-[11px] backdrop-blur-sm">
-      <div className="flex items-center gap-2">
+    <div className="gm-hud-infobar relative z-20 flex w-full shrink-0 items-center justify-between gap-1.5 bg-[#170B2B]/75 px-2 py-1 text-[10px] backdrop-blur-sm sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[11px]">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={onOpenInvite}
-          className="inline-flex items-center gap-1 rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2.5 py-0.5 font-mono font-extrabold text-white active:scale-95"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2 py-0.5 font-mono font-extrabold text-white active:scale-95 sm:px-2.5"
         >
           <span>ROOM: {roomCode}</span>
-          <QrCode className="h-3 w-3 text-[#BD83FF]" />
+          <QrCode className="h-3 w-3 shrink-0 text-[#BD83FF]" />
         </button>
 
-        <span className="font-bold text-[#D8C9EA]">
-          {seatedCount}/{maxPlayers} PLAYERS
+        <span className="shrink-0 whitespace-nowrap font-bold text-[#D8C9EA]">
+          {seatedCount}/{maxPlayers}
+          <span className="hidden min-[390px]:inline"> PLAYERS</span>
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <span className="hidden rounded-full bg-[#942EFF]/35 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#BD83FF] sm:inline">
           {modeLabel}
         </span>

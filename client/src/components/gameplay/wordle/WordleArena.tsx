@@ -17,7 +17,7 @@ const PARTICLES = [
 
 export function WordleArena({ children, boardTheme }: WordleArenaProps) {
   return (
-    <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
       {boardTheme ? (
         <ArenaBackground theme={boardTheme} />
       ) : (

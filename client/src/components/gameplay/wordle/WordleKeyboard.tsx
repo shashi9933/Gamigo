@@ -37,7 +37,7 @@ export function WordleKeyboard({
   };
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-1.5 px-2 pb-2.5 pt-1">
+    <div className="mx-auto w-full max-w-md space-y-1 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-0.5 sm:space-y-1.5 sm:pb-2.5 sm:pt-1">
       {ROWS.map((row, idx) => (
         <div key={idx} className="flex justify-center gap-1">
           {row.map((key) => (
@@ -46,7 +46,7 @@ export function WordleKeyboard({
               type="button"
               disabled={!canGuess}
               onClick={() => onKey(key)}
-              className={`wordle-key-3d flex h-10 items-center justify-center rounded-xl font-ui text-xs font-extrabold transition active:scale-95 disabled:opacity-45 sm:h-11 sm:text-sm ${
+              className={`wordle-key-3d flex h-9 items-center justify-center rounded-xl font-ui text-xs font-extrabold transition active:scale-95 disabled:opacity-45 sm:h-11 sm:text-sm ${
                 key === "BACK" ? "px-3 bg-[#34145B] text-[#FFD43B]" : `flex-1 ${keyColor(key)}`
               }`}
             >
@@ -60,7 +60,7 @@ export function WordleKeyboard({
         type="button"
         disabled={!canGuess || !canSubmit}
         onClick={() => onKey("ENTER")}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#942EFF] to-[#7D2AE8] font-display text-sm font-bold text-white shadow-[0_6px_20px_rgba(148,46,255,0.45)] transition active:scale-[0.98] disabled:opacity-45"
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#942EFF] to-[#7D2AE8] font-display text-sm font-bold text-white shadow-[0_6px_20px_rgba(148,46,255,0.45)] transition active:scale-[0.98] disabled:opacity-45 sm:h-11"
       >
         <Send className="h-4 w-4" />
         <span>Submit Guess</span>
