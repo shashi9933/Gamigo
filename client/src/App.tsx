@@ -42,6 +42,9 @@ const SnakesBoard = lazy(() =>
 const ScribbleBoard = lazy(() =>
   import("./boards/ScribbleBoard").then((m) => ({ default: m.ScribbleBoard }))
 );
+const CrosswordBoard = lazy(() =>
+  import("./boards/CrosswordBoard").then((m) => ({ default: m.CrosswordBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -463,6 +466,21 @@ export function App() {
             viewerAvatarUrl={profile.avatarUrl}
             boardThemeId={currentBoardThemeId}
             onChangeBoardTheme={(id) => handleSelectBoardTheme("scribble", id)}
+            unreadChat={unreadChat}
+            onOpenChat={() => setShowChat(true)}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "crossword" ? (
+          <CrosswordBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            theme={profile.theme}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={(id) => handleSelectBoardTheme("crossword", id)}
             unreadChat={unreadChat}
             onOpenChat={() => setShowChat(true)}
             voice={voice}

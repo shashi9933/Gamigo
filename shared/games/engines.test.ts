@@ -17,6 +17,12 @@ import { defaultLudoConfig, ludoModule, toOuterIndex } from "./ludo/engine";
 import { defaultSnakesConfig, snakesModule } from "./snakes/engine";
 import { GOTI_PALETTE } from "./gotiPalette";
 import { defaultScribbleConfig, scribbleModule } from "./scribble/engine";
+import {
+  CURATED_CROSSWORDS,
+  generateCrosswordPuzzle,
+  validateCrosswordPuzzle
+} from "./crossword/puzzles";
+import { crosswordModule, defaultCrosswordConfig } from "./crossword/engine";
 
 function makePlayers(count: number): Player[] {
   return Array.from({ length: count }).map((_, i) => ({
@@ -353,5 +359,117 @@ describe("Scribble Engine", () => {
     expect(state.phase).toBe("turn_over");
     expect(state.scores["p2"]).toBeGreaterThan(0);
     expect(state.scores["p1"]).toBeGreaterThan(0);
+  });
+});
+
+describe("Crossword Engine & Puzzles", () => {
+  it("validates all curated and procedurally generated crosswords (5x5, 7x7, 9x9)", () => {
+    for (const curated of CURATED_CROSSWORDS) {
+      expect(validateCrosswordPuzzle(curated)).toBeNull();
+    }
+
+    for (const size of [5, 7, 9] as const) {
+      for (const theme of ["all", "tech", "food", "science", "pop"] as const) {
+        const puzzle = generateCrosswordPuzzle(size, theme);
+        expect(puzzle.size).toBe(size);
+        expect(validateCrosswordPuzzle(puzzle)).toBeNull();
+      }
+    }
+  });
+
+  it("hides unsolved clue answers in sanitizeForPlayer and claims words on shared board", () => {
+    const players = makePlayers(2);
+    let state = crosswordModule.init(players, {
+      ...defaultCrosswordConfig,
+      mode: "claim",
+      gridSize: 5
+    });
+
+    const firstView = crosswordModule.sanitizeForPlayer(state, "p1");
+    expect(firstView.revealedSolutionGrid).toBeNull();
+    expect(firstView.clues.every((c) => !c.solved && c.answer === undefined)).toBe(true);
+
+    // Wrong guess flags cells without claiming
+    const targetClue = state.puzzle.clues[0]!;
+    const wrongLetters = targetClue.answer
+      .split("")
+      .map((ch) => (ch === "A" ? "Z" : "A"))
+      .join("");
+    state = crosswordModule.applyAction(state, "p1", {
+      type: "submit_clue",
+      clueId: targetClue.id,
+      letters: wrongLetters
+    });
+    const afterWrong = crosswordModule.sanitizeForPlayer(state, "p1");
+    expect(afterWrong.players["p1"]?.lastFeedback?.wrongCells.length).toBeGreaterThan(0);
+    expect(afterWrong.clues[0]?.solved).toBe(false);
+
+    // Correct guess claims clue and reveals answer for that clue
+    state = crosswordModule.applyAction(state, "p1", {
+      type: "submit_clue",
+      clueId: targetClue.id,
+      letters: targetClue.answer
+    });
+    const afterClaim = crosswordModule.sanitizeForPlayer(state, "p2");
+    const claimed = afterClaim.clues.find((c) => c.id === targetClue.id)!;
+    expect(claimed.solved).toBe(true);
+    expect(claimed.claimedBy).toBe("p1");
+    expect(claimed.answer).toBe(targetClue.answer);
+    expect(afterClaim.players["p1"]!.score).toBeGreaterThan(0);
+  });
+
+  it("supports Race private progress, Co-op set_cell auto-lock, Hints, and Duel turns", () => {
+    // Race mode keeps opponent private grid hidden until solved
+    const players = makePlayers(2);
+    let raceState = crosswordModule.init(players, {
+      ...defaultCrosswordConfig,
+      mode: "race",
+      gridSize: 5,
+      hintsAllowed: 2
+    });
+    const c0 = raceState.puzzle.clues[0]!;
+    raceState = crosswordModule.applyAction(raceState, "p1", {
+      type: "hint_letter",
+      clueId: c0.id,
+      index: 0
+    });
+    const p2RaceView = crosswordModule.sanitizeForPlayer(raceState, "p2");
+    expect(p2RaceView.players["p1"]?.privateGrid).toBeUndefined();
+    expect(p2RaceView.players["p1"]?.hintsUsed).toBe(1);
+
+    // Duel mode alternates turn on miss/solve and timeout passes turn
+    let duelState = crosswordModule.init(players, {
+      ...defaultCrosswordConfig,
+      mode: "duel",
+      gridSize: 5
+    });
+    expect(crosswordModule.getActiveTurnPlayerIds?.(duelState)).toEqual(["p1"]);
+    expect(
+      crosswordModule.validateAction(duelState, "p2", { type: "pass_turn" })
+    ).not.toBeNull();
+    duelState = crosswordModule.onTimeout(duelState);
+    expect(crosswordModule.getActiveTurnPlayerIds?.(duelState)).toEqual(["p2"]);
+
+    // Co-op mode lets teammates fill letters cell-by-cell and auto-locks solved clues
+    let coopState = crosswordModule.init(players, {
+      ...defaultCrosswordConfig,
+      mode: "coop",
+      gridSize: 5,
+      autoCheck: true
+    });
+    const coopClue = coopState.puzzle.clues[0]!;
+    for (let i = 0; i < coopClue.length; i++) {
+      const r = coopClue.direction === "across" ? coopClue.row : coopClue.row + i;
+      const c = coopClue.direction === "across" ? coopClue.col + i : coopClue.col;
+      coopState = crosswordModule.applyAction(coopState, "p1", {
+        type: "set_cell",
+        row: r,
+        col: c,
+        letter: coopClue.answer[i]!,
+        pencil: false
+      });
+    }
+    const coopView = crosswordModule.sanitizeForPlayer(coopState, "p2");
+    expect(coopView.clues.find((c) => c.id === coopClue.id)?.solved).toBe(true);
   });
 });

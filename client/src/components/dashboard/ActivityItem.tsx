@@ -13,7 +13,8 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   wordle: { img: "/assets/games/wordle-card-art.jpg", label: "Wordle" },
   ludo: { img: "/assets/games/ludo-card-art.svg", label: "Ludo" },
   snakes: { img: "/assets/games/snakes-card-art.svg", label: "Snakes" },
-  scribble: { img: "/assets/games/scribble-card-art.svg", label: "Scribble" }
+  scribble: { img: "/assets/games/scribble-card-art.svg", label: "Scribble" },
+  crossword: { img: "/assets/games/crossword-card-art.svg", label: "Crossword" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

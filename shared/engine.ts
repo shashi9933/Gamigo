@@ -1,4 +1,11 @@
-export type GameId = "wordle" | "uno" | "poker" | "ludo" | "snakes" | "scribble";
+export type GameId =
+  | "wordle"
+  | "uno"
+  | "poker"
+  | "ludo"
+  | "snakes"
+  | "scribble"
+  | "crossword";
 
 export interface Player {
   id: string;

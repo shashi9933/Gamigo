@@ -50,6 +50,14 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/scribble-card-art.svg",
     theme: "gm-scribble-card",
     buttonStyle: "bg-[#FBCFE8] text-[#1F0918]"
+  },
+  {
+    id: "crossword",
+    title: "Crossword",
+    subtitle: "Claim & Solve",
+    image: "/assets/games/crossword-card-art.svg",
+    theme: "gm-crossword-card",
+    buttonStyle: "bg-[#67E8F9] text-[#042130]"
   }
 ];
 

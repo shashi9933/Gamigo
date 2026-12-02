@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <defs>
+    <linearGradient id="cwBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06B6D4" />
+      <stop offset="52%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#1E1B4B" />
+    </linearGradient>
+    <linearGradient id="cwGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE57F" />
+      <stop offset="100%" stop-color="#FF9E24" />
+    </linearGradient>
+    <linearGradient id="cwMint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+
+  <rect width="320" height="240" rx="24" fill="url(#cwBg)" />
+  <circle cx="165" cy="118" r="88" fill="#67E8F9" opacity="0.16" />
+
+  <!-- Floating Tilted Crossword Matrix -->
+  <g transform="translate(56, 30) rotate(-4 104 90)">
+    <rect x="0" y="0" width="208" height="176" rx="22" fill="#0F172A" fill-opacity="0.82" stroke="#67E8F9" stroke-width="3.5" />
+
+    <!-- Row 1: P L A Y -->
+    <g transform="translate(18, 20)">
+      <rect x="0" y="0" width="40" height="40" rx="10" fill="url(#cwGold)" />
+      <text x="6" y="13" fill="#451A03" font-family="system-ui, sans-serif" font-size="9" font-weight="900">1</text>
+      <text x="20" y="30" text-anchor="middle" fill="#170B2B" font-family="system-ui, sans-serif" font-size="22" font-weight="900">P</text>
+
+      <rect x="44" y="0" width="40" height="40" rx="10" fill="url(#cwGold)" />
+      <text x="64" y="30" text-anchor="middle" fill="#170B2B" font-family="system-ui, sans-serif" font-size="22" font-weight="900">L</text>
+
+      <rect x="88" y="0" width="40" height="40" rx="10" fill="url(#cwGold)" />
+      <text x="94" y="13" fill="#451A03" font-family="system-ui, sans-serif" font-size="9" font-weight="900">2</text>
+      <text x="108" y="30" text-anchor="middle" fill="#170B2B" font-family="system-ui, sans-serif" font-size="22" font-weight="900">A</text>
+
+      <rect x="132" y="0" width="40" height="40" rx="10" fill="url(#cwGold)" />
+      <text x="152" y="30" text-anchor="middle" fill="#170B2B" font-family="system-ui, sans-serif" font-size="22" font-weight="900">Y</text>
+    </g>
+
+    <!-- Row 2: # / R / C -->
+    <g transform="translate(18, 66)">
+      <rect x="0" y="0" width="40" height="40" rx="10" fill="#1E293B" stroke="#334155" stroke-width="2" />
+      <rect x="44" y="0" width="40" height="40" rx="10" fill="#1E293B" stroke="#334155" stroke-width="2" />
+      <rect x="88" y="0" width="40" height="40" rx="10" fill="url(#cwMint)" />
+      <text x="108" y="30" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="22" font-weight="900">C</text>
+      <rect x="132" y="0" width="40" height="40" rx="10" fill="#1E293B" stroke="#334155" stroke-width="2" />
+    </g>
+
+    <!-- Row 3: W I T S -->
+    <g transform="translate(18, 112)">
+      <rect x="0" y="0" width="40" height="40" rx="10" fill="#FFFFFF" />
+      <text x="6" y="13" fill="#3B82F6" font-family="system-ui, sans-serif" font-size="9" font-weight="900">3</text>
+      <text x="20" y="30" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="22" font-weight="900">W</text>
+
+      <rect x="44" y="0" width="40" height="40" rx="10" fill="#FFFFFF" />
+      <text x="64" y="30" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="22" font-weight="900">I</text>
+
+      <rect x="88" y="0" width="40" height="40" rx="10" fill="url(#cwMint)" />
+      <text x="108" y="30" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="22" font-weight="900">E</text>
+
+      <rect x="132" y="0" width="40" height="40" rx="10" fill="#FFFFFF" />
+      <text x="152" y="30" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="22" font-weight="900">S</text>
+    </g>
+  </g>
+
+  <!-- Sparkle accents -->
+  <circle cx="42" cy="52" r="5" fill="#FFE57F" />
+  <circle cx="280" cy="60" r="6" fill="#67E8F9" />
+  <circle cx="268" cy="196" r="4" fill="#34D399" />
+</svg>

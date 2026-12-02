@@ -24,6 +24,7 @@ import type { PokerConfig } from "@shared/games/poker/types";
 import type { LudoConfig } from "@shared/games/ludo/types";
 import type { SnakesConfig } from "@shared/games/snakes/types";
 import type { ScribbleConfig } from "@shared/games/scribble/types";
+import type { CrosswordConfig } from "@shared/games/crossword/types";
 import { GOTI_PALETTE } from "@shared/games/gotiPalette";
 
 interface LobbyProps {
@@ -38,7 +39,8 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "ludo", title: "Ludo", icon: "🎲", subtitle: "2–5 Players, safe zones & capture streaks" },
   { id: "snakes", title: "Snakes & Ladders", icon: "🐍", subtitle: "Power tiles, bonus ladders & shield" },
   { id: "wordle", title: "Wordle Party", icon: "🟩", subtitle: "Race, Co-op, Custom Word & Royale" },
-  { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Live drawing & fast guess sprints" }
+  { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Live drawing & fast guess sprints" },
+  { id: "crossword", title: "Crossword", icon: "🧩", subtitle: "Claim-the-Word, Race, Co-op & Duel" }
 ];
 
 const GAME_PRESETS: Record<
@@ -134,6 +136,32 @@ const GAME_PRESETS: Record<
       timer: 30,
       patch: { rounds: 3, hintsEnabled: true, wordDifficulty: "medium" }
     }
+  ],
+  crossword: [
+    {
+      id: "claim5",
+      label: "Claim Party (5×5)",
+      timer: 0,
+      patch: { mode: "claim", gridSize: 5, theme: "all", autoCheck: true, hintsAllowed: 3 }
+    },
+    {
+      id: "race5",
+      label: "Speed Race (5×5)",
+      timer: 0,
+      patch: { mode: "race", gridSize: 5, theme: "all", autoCheck: true, hintsAllowed: 3 }
+    },
+    {
+      id: "coop7",
+      label: "Team Co-op (7×7)",
+      timer: 0,
+      patch: { mode: "coop", gridSize: 7, theme: "all", autoCheck: true, hintsAllowed: 5 }
+    },
+    {
+      id: "duel7",
+      label: "Turn Duel (30s)",
+      timer: 30,
+      patch: { mode: "duel", gridSize: 7, theme: "all", autoCheck: true, hintsAllowed: 3 }
+    }
   ]
 };
 
@@ -158,6 +186,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const ludoCfg = snapshot.gameConfigs.ludo;
   const snakesCfg = snapshot.gameConfigs.snakes;
   const scribbleCfg = snapshot.gameConfigs.scribble;
+  const crosswordCfg = snapshot.gameConfigs.crossword;
 
   const updateWordle = (patch: Partial<WordleConfig>) =>
     send({ type: "update_game_config", game: "wordle", config: patch });
@@ -171,6 +200,8 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
     send({ type: "update_game_config", game: "snakes", config: patch });
   const updateScribble = (patch: Partial<ScribbleConfig>) =>
     send({ type: "update_game_config", game: "scribble", config: patch });
+  const updateCrossword = (patch: Partial<CrosswordConfig>) =>
+    send({ type: "update_game_config", game: "crossword", config: patch });
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -1430,6 +1461,132 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       checked={scribbleCfg.customWordAllowed}
                       onChange={(e) =>
                         updateScribble({ customWordAllowed: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Crossword Customizations */}
+              {snapshot.selectedGame === "crossword" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Crossword Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Multiplayer Mode</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { id: "claim", label: "Claim Words" },
+                        { id: "race", label: "Speed Race" },
+                        { id: "coop", label: "Team Co-op" },
+                        { id: "duel", label: "Turn Duel" }
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateCrossword({ mode: m.id as CrosswordConfig["mode"] })
+                          }
+                          className={`rounded-lg py-1.5 font-bold ${
+                            crosswordCfg.mode === m.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Grid Size</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([5, 7, 9] as const).map((sz) => (
+                        <button
+                          key={sz}
+                          disabled={!isHost}
+                          onClick={() => updateCrossword({ gridSize: sz })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            crosswordCfg.gridSize === sz
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {sz}×{sz} {sz === 5 ? "Mini" : sz === 7 ? "Std" : "Big"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Theme Pack</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["all", "general", "tech", "pop", "food", "science"] as const).map(
+                        (th) => (
+                          <button
+                            key={th}
+                            disabled={!isHost}
+                            onClick={() => updateCrossword({ theme: th })}
+                            className={`rounded-lg py-1.5 font-bold capitalize ${
+                              crosswordCfg.theme === th
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {th}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block pb-1">Series</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {([1, 3] as const).map((n) => (
+                          <button
+                            key={n}
+                            disabled={!isHost}
+                            onClick={() => updateCrossword({ bestOf: n })}
+                            className={`rounded-lg py-1.5 font-bold ${
+                              crosswordCfg.bestOf === n
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            Bo{n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block pb-1">Hints</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {([0, 3, 5] as const).map((h) => (
+                          <button
+                            key={h}
+                            disabled={!isHost}
+                            onClick={() => updateCrossword({ hintsAllowed: h })}
+                            className={`rounded-lg py-1.5 font-bold ${
+                              crosswordCfg.hintsAllowed === h
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {h}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Auto-Lock Completed Words</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={crosswordCfg.autoCheck}
+                      onChange={(e) =>
+                        updateCrossword({ autoCheck: e.target.checked })
                       }
                     />
                   </label>
