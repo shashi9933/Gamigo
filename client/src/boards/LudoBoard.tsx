@@ -115,6 +115,39 @@ function build5ArmGeometry() {
 
 const GEOM_5ARM = build5ArmGeometry();
 
+// Precompute static 15x15 cell metadata once so animating gotis never repeats 225 array searches
+const CELL_15X15_META = Array.from({ length: 225 }, (_, idx) => {
+  const row = Math.floor(idx / 15);
+  const col = idx % 15;
+  const isDead =
+    (col < 6 && row < 6) ||
+    (col > 8 && row < 6) ||
+    (col > 8 && row > 8) ||
+    (col < 6 && row > 8) ||
+    (col >= 6 && col <= 8 && row >= 6 && row <= 8);
+
+  if (isDead) {
+    return { isDead: true as const, homeArm: null, homeCellIdx: -1, outerIdx: -1, isStartArm: null };
+  }
+
+  let homeArm: number | null = null;
+  let homeCellIdx = -1;
+  for (let armIdx = 0; armIdx < HOME_COLS_15X15.length; armIdx++) {
+    const found = HOME_COLS_15X15[armIdx]!.findIndex(([c, r]) => c === col && r === row);
+    if (found !== -1) {
+      homeArm = armIdx;
+      homeCellIdx = found;
+      break;
+    }
+  }
+
+  const outerIdx =
+    homeArm === null ? OUTER_15X15.findIndex(([c, r]) => c === col && r === row) : -1;
+  const isStartArm = outerIdx !== -1 && outerIdx % 13 === 0 ? Math.floor(outerIdx / 13) : null;
+
+  return { isDead: false as const, homeArm, homeCellIdx, outerIdx, isStartArm };
+});
+
 interface TokenAnimOverride {
   progress: number;
   hopping?: boolean;
@@ -153,12 +186,16 @@ export function LudoBoard({
   const [poppingStars, setPoppingStars] = useState<Set<number>>(() => new Set());
   const [boardShake, setBoardShake] = useState(false);
   const [hoveredTokenIndex, setHoveredTokenIndex] = useState<number | null>(null);
+  const [rollSpotlightId, setRollSpotlightId] = useState<string | null>(null);
 
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
   const roundRef = useRef<number>(state.roundNumber);
   const timersRef = useRef<number[]>([]);
   const autoMovedRollSeqRef = useRef<number>(-1);
   const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
+  const lastRollAtRef = useRef<number>(0);
+  const spotlightRollSeqRef = useRef<number>(state.rollSeq);
+  const spotlightTimerRef = useRef<number | null>(null);
 
   const { visualTurnId, handoffPending } = useSmoothTurnHandoff({
     currentTurnId,
@@ -166,6 +203,37 @@ export function LudoBoard({
     moveSeq: state.lastMove?.seq ?? 0,
     isPlaying: state.phase === "playing"
   });
+
+  // Show center dice spotlight & play dice roll tick for ALL players' rolls
+  useLayoutEffect(() => {
+    if (state.rollSeq <= spotlightRollSeqRef.current) {
+      spotlightRollSeqRef.current = state.rollSeq;
+      return;
+    }
+    spotlightRollSeqRef.current = state.rollSeq;
+    lastRollAtRef.current = performance.now();
+    if (visualTurnId) {
+      if (visualTurnId !== viewerId) {
+        playSound("tile");
+      }
+      setRollSpotlightId(visualTurnId);
+      if (spotlightTimerRef.current !== null) {
+        window.clearTimeout(spotlightTimerRef.current);
+      }
+      spotlightTimerRef.current = window.setTimeout(() => {
+        spotlightTimerRef.current = null;
+        setRollSpotlightId(null);
+      }, 1500);
+    }
+  }, [state.rollSeq, visualTurnId, viewerId]);
+
+  useEffect(() => {
+    return () => {
+      if (spotlightTimerRef.current !== null) {
+        window.clearTimeout(spotlightTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setHoveredTokenIndex(null);
@@ -212,6 +280,7 @@ export function LudoBoard({
   } = useDiceLifecycle({
     value: state.diceValue,
     rollSeq: state.rollSeq,
+    turnKey: visualTurnId,
     canRoll: isMyTurn && !handoffPending && state.turnStep === "awaiting_roll" && !isAnimating,
     isBusy: isAnimating || handoffPending,
     onRoll: triggerRollAction
@@ -338,7 +407,8 @@ export function LudoBoard({
         : `${moverName} +${path.length}`
     );
 
-    const STEP_MS = 195;
+    const STEP_MS = 165;
+    const rollWaitMs = Math.max(0, 720 - (performance.now() - lastRollAtRef.current));
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
@@ -358,7 +428,7 @@ export function LudoBoard({
             next.delete(key);
             return next;
           });
-        }, 200);
+        }, 180);
 
         if (isLanding && safeOuterIndices.includes(outerIdx)) {
           setPoppingStars((prev) => new Set(prev).add(outerIdx));
@@ -368,7 +438,7 @@ export function LudoBoard({
               next.delete(outerIdx);
               return next;
             });
-          }, 260);
+          }, 240);
         }
       } else {
         const homeIdx = prog - (outerLength - 1);
@@ -380,12 +450,12 @@ export function LudoBoard({
             next.delete(key);
             return next;
           });
-        }, 200);
+        }, 180);
       }
     };
 
     path.forEach((prog, stepIdx) => {
-      const at = 15 + stepIdx * STEP_MS;
+      const at = rollWaitMs + 15 + stepIdx * STEP_MS;
       const isLast = stepIdx === path.length - 1;
       sched(() => {
         playSound("tile");
@@ -394,20 +464,10 @@ export function LudoBoard({
           ...prev,
           [moverKey]: { progress: prog, hopping: true, active: true }
         }));
-        sched(() => {
-          setOverrides((prev) => {
-            const cur = prev[moverKey];
-            if (!cur) return prev;
-            return {
-              ...prev,
-              [moverKey]: { ...cur, hopping: false }
-            };
-          });
-        }, 100);
       }, at);
     });
 
-    const landTime = 15 + path.length * STEP_MS + 40;
+    const landTime = rollWaitMs + 15 + path.length * STEP_MS + 30;
 
     if (move.captures.length > 0) {
       sched(() => {
@@ -842,15 +902,44 @@ export function LudoBoard({
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 backdrop-blur-md transition-[background-color,border-color] duration-300 ${
+          className={`relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 transition-[background-color,border-color] duration-300 ${
             boardShake ? "gm-board-shake" : ""
           }`}
         >
           {animBanner && (
-            <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3 py-0.5 text-[11px] font-extrabold text-[#FFD43B] shadow-lg backdrop-blur-md">
+            <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3 py-0.5 text-[11px] font-extrabold text-[#FFD43B] shadow-lg">
               {animBanner}
             </div>
           )}
+
+          {/* Center Dice Roll Spotlight — makes every player's roll & face clearly visible */}
+          {rollSpotlightId &&
+            state.players[rollSpotlightId] &&
+            state.phase === "playing" && (
+              <div className="pointer-events-none absolute left-1/2 top-1/2 z-45 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-2xl border border-[#FFD43B]/75 bg-[#170B2B]/92 px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.75)]">
+                <img
+                  src={resolvePlayerAvatarUrl(rollSpotlightId, viewerId, viewerAvatarUrl)}
+                  alt=""
+                  style={{
+                    borderColor: getGotiStyle(state.players[rollSpotlightId]!.slotIndex).fill
+                  }}
+                  className="h-7 w-7 rounded-full border-2 object-cover"
+                />
+                <span className="max-w-[84px] truncate text-xs font-black text-white">
+                  {rollSpotlightId === viewerId
+                    ? "You"
+                    : players.find((p) => p.id === rollSpotlightId)?.name ?? "Player"}
+                </span>
+                <MiniDie3D
+                  value={diceDisplayFace}
+                  size="lg"
+                  playerColor={getGotiStyle(state.players[rollSpotlightId]!.slotIndex).fill}
+                  lifecycle={diceLifecycle}
+                  spinCount={diceSpinCount}
+                  glow
+                />
+              </div>
+            )}
 
           {state.armCount === 4 ? (
             <div className="relative h-full w-full overflow-hidden rounded-[20px]">
@@ -859,29 +948,12 @@ export function LudoBoard({
                 style={{ backgroundColor: boardTheme.boardGridBg }}
                 className="grid h-full w-full grid-cols-15 grid-rows-15 gap-[1.5px] p-[1px]"
               >
-                {Array.from({ length: 225 }).map((_, idx) => {
-                  const row = Math.floor(idx / 15);
-                  const col = idx % 15;
-
-                  if (
-                    (col < 6 && row < 6) ||
-                    (col > 8 && row < 6) ||
-                    (col > 8 && row > 8) ||
-                    (col < 6 && row > 8) ||
-                    (col >= 6 && col <= 8 && row >= 6 && row <= 8)
-                  ) {
+                {CELL_15X15_META.map((cell, idx) => {
+                  if (cell.isDead) {
                     return <div key={idx} className="pointer-events-none" />;
                   }
 
-                  let homeArm: number | null = null;
-                  let homeCellIdx = -1;
-                  HOME_COLS_15X15.forEach((cells, armIdx) => {
-                    const found = cells.findIndex(([c, r]) => c === col && r === row);
-                    if (found !== -1) {
-                      homeArm = armIdx;
-                      homeCellIdx = found;
-                    }
-                  });
+                  const { homeArm, homeCellIdx, outerIdx, isStartArm } = cell;
                   if (homeArm !== null) {
                     const slot = getQuadSlot(homeArm);
                     const style = slot !== undefined ? getGotiStyle(slot) : null;
@@ -904,12 +976,8 @@ export function LudoBoard({
                     );
                   }
 
-                  const outerIdx = OUTER_15X15.findIndex(
-                    ([c, r]) => c === col && r === row
-                  );
                   const logicalOuterIdx =
                     outerIdx !== -1 ? toLogicalOuter(outerIdx) : -1;
-                  const isStartArm = outerIdx % 13 === 0 ? Math.floor(outerIdx / 13) : null;
                   const startSlot =
                     isStartArm !== null ? getQuadSlot(isStartArm) : undefined;
                   const startStyle =
@@ -1204,9 +1272,9 @@ export function LudoBoard({
                 style={{
                   transform: `translate3d(${t.x + dx}%, ${t.y + dy}%, 0)`,
                   zIndex: t.activeAnim ? 36 : t.legal ? 30 : t.returning ? 25 : 15,
-                  transition: `transform ${
-                    t.returning ? "420ms" : "195ms"
-                  } cubic-bezier(0.22, 1, 0.36, 1)`,
+                  transition: t.returning
+                    ? "transform 360ms ease-out"
+                    : "transform 165ms linear",
                   willChange: "transform"
                 }}
                 className="pointer-events-none absolute inset-0"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Crown, Mic, MicOff } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -231,6 +231,7 @@ export function SnakesBoard({
   const timersRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
   const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
+  const tokenElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const metaRef = useRef({
     players,
     viewerId,
@@ -362,13 +363,13 @@ export function SnakesBoard({
       }, 200);
     };
 
-    const STEP_MS = 215;
+    const STEP_MS = 175;
     let cursor = 1000; // Wait for the 940ms 3D cube dice tumble to settle before stepping
     sched(() => {
       setAnimBanner(`${moverName} rolled ${move.dice}`);
     }, 950);
 
-    // Phase 1: Walk dice steps square-by-square
+    // Phase 1: Walk dice steps square-by-square (single render per step, CSS handles hop)
     move.steps.forEach((sq) => {
       const at = cursor;
       sched(() => {
@@ -385,16 +386,6 @@ export function SnakesBoard({
             active: true
           }
         }));
-        sched(() => {
-          setOverrides((prev) => {
-            const cur = prev[move.playerId];
-            if (!cur) return prev;
-            return {
-              ...prev,
-              [move.playerId]: { ...cur, hopping: false }
-            };
-          });
-        }, 115);
       }, at);
       cursor += STEP_MS;
     });
@@ -406,7 +397,7 @@ export function SnakesBoard({
         playSound("turn");
         setAnimBanner(`Power Boost! ${boost.from} -> ${boost.to}`);
       }, cursor + 50);
-      cursor += 200;
+      cursor += 180;
 
       for (let sq = boost.from + 1; sq <= boost.to; sq++) {
         const at = cursor;
@@ -425,18 +416,8 @@ export function SnakesBoard({
               active: true
             }
           }));
-          sched(() => {
-            setOverrides((prev) => {
-              const cur = prev[move.playerId];
-              if (!cur) return prev;
-              return {
-                ...prev,
-                [move.playerId]: { ...cur, hopping: false }
-              };
-            });
-          }, 110);
         }, at);
-        cursor += 155;
+        cursor += 145;
       }
     }
 
@@ -510,6 +491,16 @@ export function SnakesBoard({
       }, pauseAt);
 
       sched(() => {
+        setOverrides((prev) => ({
+          ...prev,
+          [move.playerId]: {
+            position: jump.from,
+            x: jx1,
+            y: jy1,
+            gliding: true,
+            active: true
+          }
+        }));
         const startedAt = performance.now();
         const stepFrame = (now: number) => {
           const rawT = Math.min(1, (now - startedAt) / duration);
@@ -519,21 +510,26 @@ export function SnakesBoard({
               ? [jx1 + (jx2 - jx1) * eased, jy1 + (jy2 - jy1) * eased]
               : sampleSnakeCurve(jx1, jy1, jx2, jy2, snakeIdx, eased);
 
-          setOverrides((prev) => ({
-            ...prev,
-            [move.playerId]: {
-              position: rawT < 0.9 ? jump.from : jump.to,
-              x: gx,
-              y: gy,
-              gliding: true,
-              active: true
-            }
-          }));
+          const el = tokenElsRef.current.get(move.playerId);
+          if (el) {
+            el.style.transition = "none";
+            el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
+          }
 
           if (rawT < 1) {
             rafRef.current = window.requestAnimationFrame(stepFrame);
           } else {
             rafRef.current = null;
+            setOverrides((prev) => ({
+              ...prev,
+              [move.playerId]: {
+                position: jump.to,
+                x: jx2,
+                y: jy2,
+                gliding: true,
+                active: true
+              }
+            }));
           }
         };
         rafRef.current = window.requestAnimationFrame(stepFrame);
@@ -588,10 +584,56 @@ export function SnakesBoard({
     sendGameAction({ type: "roll_dice" });
   }, [sendGameAction]);
 
-  const activePlayerObj = visualTurnId ? state.players[visualTurnId] : undefined;
+  const activeDisplayTurnId =
+    isAnimating && state.lastMove ? state.lastMove.playerId : visualTurnId;
+  const oppRollSeqRef = useRef<number>(state.rollSeq);
+  useEffect(() => {
+    if (state.rollSeq > oppRollSeqRef.current) {
+      oppRollSeqRef.current = state.rollSeq;
+      if (activeDisplayTurnId && activeDisplayTurnId !== viewerId) {
+        playSound("tile");
+      }
+    }
+  }, [state.rollSeq, activeDisplayTurnId, viewerId]);
+  const activePlayerObj = activeDisplayTurnId
+    ? state.players[activeDisplayTurnId]
+    : undefined;
+  const activePlayerName =
+    activeDisplayTurnId === viewerId
+      ? "Your"
+      : players.find((p) => p.id === activeDisplayTurnId)?.name ?? "Opponent";
   const activeGotiColor = activePlayerObj
     ? getGotiStyle(activePlayerObj.slotIndex).fill
     : "#FFD43B";
+
+  const staticJumpShapes = useMemo(() => {
+    const ladders = state.jumps
+      .filter((j) => j.kind === "ladder")
+      .map((j) => {
+        const [x1, y1] = squareToPct(j.from, side);
+        const [x2, y2] = squareToPct(j.to, side);
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = (-dy / len) * 1.55;
+        const ny = (dx / len) * 1.55;
+        const rungs = Math.max(3, Math.floor(len / 4.8));
+        return { x1, y1, x2, y2, dx, dy, nx, ny, rungs };
+      });
+    const snakes = state.jumps
+      .filter((j) => j.kind === "snake")
+      .map((j, idx) => {
+        const [x1, y1] = squareToPct(j.from, side);
+        const [x2, y2] = squareToPct(j.to, side);
+        return {
+          x1,
+          y1,
+          ...buildViperGeometry(x1, y1, x2, y2, idx),
+          pal: VIPER_PALETTES[idx % VIPER_PALETTES.length]!
+        };
+      });
+    return { ladders, snakes };
+  }, [state.jumps, side]);
 
   const winnerId = state.roundWinnerId ?? state.matchWinnerId;
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
@@ -610,12 +652,12 @@ export function SnakesBoard({
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] backdrop-blur-md transition-[background-color,border-color] duration-300 ${
+          className={`relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] transition-[background-color,border-color] duration-300 ${
             boardShake ? "gm-board-shake" : ""
           }`}
         >
           {animBanner && (
-            <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3.5 py-1 text-[11px] font-extrabold text-[#FFD43B] shadow-lg backdrop-blur-md">
+            <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3.5 py-1 text-[11px] font-extrabold text-[#FFD43B] shadow-lg">
               {animBanner}
             </div>
           )}
@@ -697,9 +739,6 @@ export function SnakesBoard({
             className="pointer-events-none absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)]"
           >
             <defs>
-              <filter id="snkDrop" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0.5" dy="1.1" stdDeviation="0.9" floodColor="#05010D" floodOpacity="0.82" />
-              </filter>
               <linearGradient id="ladGold" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#FFE873" />
                 <stop offset="50%" stopColor="#FF9E24" />
@@ -723,166 +762,132 @@ export function SnakesBoard({
             </defs>
 
             {/* 3D Wooden-Gold Ladders */}
-            {state.jumps
-              .filter((j) => j.kind === "ladder")
-              .map((j, idx) => {
-                const [x1, y1] = squareToPct(j.from, side);
-                const [x2, y2] = squareToPct(j.to, side);
-                const dx = x2 - x1;
-                const dy = y2 - y1;
-                const len = Math.max(1, Math.hypot(dx, dy));
-                const nx = (-dy / len) * 1.55;
-                const ny = (dx / len) * 1.55;
-                const rungs = Math.max(3, Math.floor(len / 4.8));
-
-                return (
-                  <g key={`lad_${idx}`} filter="url(#snkDrop)">
-                    {Array.from({ length: rungs }).map((_, rIdx) => {
-                      const t = (rIdx + 1) / (rungs + 1);
-                      const rx = x1 + dx * t;
-                      const ry = y1 + dy * t;
-                      return (
-                        <line
-                          key={rIdx}
-                          x1={rx - nx}
-                          y1={ry - ny}
-                          x2={rx + nx}
-                          y2={ry + ny}
-                          stroke="#FFA726"
-                          strokeWidth="1.05"
-                          strokeLinecap="round"
-                        />
-                      );
-                    })}
+            {staticJumpShapes.ladders.map((lad, idx) => (
+              <g key={`lad_${idx}`}>
+                {Array.from({ length: lad.rungs }).map((_, rIdx) => {
+                  const t = (rIdx + 1) / (lad.rungs + 1);
+                  const rx = lad.x1 + lad.dx * t;
+                  const ry = lad.y1 + lad.dy * t;
+                  return (
                     <line
-                      x1={x1 - nx}
-                      y1={y1 - ny}
-                      x2={x2 - nx}
-                      y2={y2 - ny}
-                      stroke="url(#ladGold)"
-                      strokeWidth="1.3"
+                      key={rIdx}
+                      x1={rx - lad.nx}
+                      y1={ry - lad.ny}
+                      x2={rx + lad.nx}
+                      y2={ry + lad.ny}
+                      stroke="#FFA726"
+                      strokeWidth="1.05"
                       strokeLinecap="round"
                     />
-                    <line
-                      x1={x1 + nx}
-                      y1={y1 + ny}
-                      x2={x2 + nx}
-                      y2={y2 + ny}
-                      stroke="url(#ladGold)"
-                      strokeWidth="1.3"
-                      strokeLinecap="round"
-                    />
-                    {/* Rail specular gleam */}
-                    <line
-                      x1={x1 - nx}
-                      y1={y1 - ny}
-                      x2={x2 - nx}
-                      y2={y2 - ny}
-                      stroke="rgba(255,255,255,0.55)"
-                      strokeWidth="0.35"
-                      strokeLinecap="round"
-                    />
-                  </g>
-                );
-              })}
+                  );
+                })}
+                <line
+                  x1={lad.x1 - lad.nx}
+                  y1={lad.y1 - lad.ny}
+                  x2={lad.x2 - lad.nx}
+                  y2={lad.y2 - lad.ny}
+                  stroke="url(#ladGold)"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={lad.x1 + lad.nx}
+                  y1={lad.y1 + lad.ny}
+                  x2={lad.x2 + lad.nx}
+                  y2={lad.y2 + lad.ny}
+                  stroke="url(#ladGold)"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={lad.x1 - lad.nx}
+                  y1={lad.y1 - lad.ny}
+                  x2={lad.x2 - lad.nx}
+                  y2={lad.y2 - lad.ny}
+                  stroke="rgba(255,255,255,0.55)"
+                  strokeWidth="0.35"
+                  strokeLinecap="round"
+                />
+              </g>
+            ))}
 
             {/* Menacing 3D Tapered Scaled Vipers */}
-            {state.jumps
-              .filter((j) => j.kind === "snake")
-              .map((j, idx) => {
-                const [x1, y1] = squareToPct(j.from, side);
-                const [x2, y2] = squareToPct(j.to, side);
-                const { bodyPoints, ridgePath, diamonds, headAngleDeg } =
-                  buildViperGeometry(x1, y1, x2, y2, idx);
-                const pal = VIPER_PALETTES[idx % VIPER_PALETTES.length]!;
+            {staticJumpShapes.snakes.map((snk, idx) => (
+              <g key={`snk_${idx}`}>
+                <polygon
+                  points={snk.bodyPoints}
+                  fill={`url(#${snk.pal.bodyGradId})`}
+                  stroke="#080212"
+                  strokeWidth="0.45"
+                  strokeLinejoin="round"
+                />
 
-                return (
-                  <g key={`snk_${idx}`} filter="url(#snkDrop)">
-                    {/* 3D Tapered Serpentine Body */}
-                    <polygon
-                      points={bodyPoints}
-                      fill={`url(#${pal.bodyGradId})`}
-                      stroke="#080212"
-                      strokeWidth="0.34"
-                      strokeLinejoin="round"
-                    />
+                {snk.diamonds.map((pts, dIdx) => (
+                  <polygon
+                    key={dIdx}
+                    points={pts}
+                    fill={snk.pal.diamond}
+                    opacity="0.58"
+                    stroke="#080212"
+                    strokeWidth="0.18"
+                  />
+                ))}
 
-                    {/* Dorsal Diamond Viper Scales */}
-                    {diamonds.map((pts, dIdx) => (
-                      <polygon
-                        key={dIdx}
-                        points={pts}
-                        fill={pal.diamond}
-                        opacity="0.58"
-                        stroke="#080212"
-                        strokeWidth="0.18"
-                      />
-                    ))}
+                <path
+                  d={snk.ridgePath}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.34)"
+                  strokeWidth="0.5"
+                  strokeLinecap="round"
+                />
 
-                    {/* Upper Cylindrical 3D Specular Sheen */}
-                    <path
-                      d={ridgePath}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.34)"
-                      strokeWidth="0.5"
-                      strokeLinecap="round"
-                    />
-
-                    {/* Angular Menacing Viper Skull at j.from */}
-                    <g transform={`translate(${x1}, ${y1}) rotate(${headAngleDeg})`}>
-                      {/* Flicking Forked Crimson Tongue */}
-                      <path
-                        d="M 2.8 0 L 4.8 0 L 5.75 -0.7 M 4.8 0 L 5.75 0.7"
-                        fill="none"
-                        stroke="#FF2A4B"
-                        strokeWidth="0.45"
-                        strokeLinecap="round"
-                      />
-                      {/* Sharp White Fangs */}
-                      <polygon points="2.1,-0.95 3.35,-0.55 2.1,-0.32" fill="#FFFFFF" />
-                      <polygon points="2.1,0.95 3.35,0.55 2.1,0.32" fill="#FFFFFF" />
-                      {/* Angular Arrowhead Viper Skull */}
-                      <polygon
-                        points="-1.75,-1.55 0.25,-2.55 3.15,-0.92 3.45,0 3.15,0.92 0.25,2.55 -1.75,1.55"
-                        fill={pal.headLight}
-                        stroke="#080212"
-                        strokeWidth="0.36"
-                        strokeLinejoin="round"
-                      />
-                      {/* Dark Skull Crest Plate */}
-                      <polygon
-                        points="-0.9,0 0.55,-0.95 1.75,0 0.55,0.95"
-                        fill={pal.headDark}
-                        opacity="0.88"
-                      />
-                      {/* Fierce Angled Slit Viper Eyes */}
-                      <ellipse
-                        cx="1.25"
-                        cy="-1.12"
-                        rx="0.62"
-                        ry="0.32"
-                        transform="rotate(-18 1.25 -1.12)"
-                        fill={pal.eyeGlow}
-                        stroke="#080212"
-                        strokeWidth="0.16"
-                      />
-                      <ellipse
-                        cx="1.25"
-                        cy="1.12"
-                        rx="0.62"
-                        ry="0.32"
-                        transform="rotate(18 1.25 1.12)"
-                        fill={pal.eyeGlow}
-                        stroke="#080212"
-                        strokeWidth="0.16"
-                      />
-                      {/* Vertical Predator Slit Pupils */}
-                      <line x1="1.3" y1="-1.32" x2="1.3" y2="-0.92" stroke="#080212" strokeWidth="0.22" />
-                      <line x1="1.3" y1="0.92" x2="1.3" y2="1.32" stroke="#080212" strokeWidth="0.22" />
-                    </g>
-                  </g>
-                );
-              })}
+                <g transform={`translate(${snk.x1}, ${snk.y1}) rotate(${snk.headAngleDeg})`}>
+                  <path
+                    d="M 2.8 0 L 4.8 0 L 5.75 -0.7 M 4.8 0 L 5.75 0.7"
+                    fill="none"
+                    stroke="#FF2A4B"
+                    strokeWidth="0.45"
+                    strokeLinecap="round"
+                  />
+                  <polygon points="2.1,-0.95 3.35,-0.55 2.1,-0.32" fill="#FFFFFF" />
+                  <polygon points="2.1,0.95 3.35,0.55 2.1,0.32" fill="#FFFFFF" />
+                  <polygon
+                    points="-1.75,-1.55 0.25,-2.55 3.15,-0.92 3.45,0 3.15,0.92 0.25,2.55 -1.75,1.55"
+                    fill={snk.pal.headLight}
+                    stroke="#080212"
+                    strokeWidth="0.36"
+                    strokeLinejoin="round"
+                  />
+                  <polygon
+                    points="-0.9,0 0.55,-0.95 1.75,0 0.55,0.95"
+                    fill={snk.pal.headDark}
+                    opacity="0.88"
+                  />
+                  <ellipse
+                    cx="1.25"
+                    cy="-1.12"
+                    rx="0.62"
+                    ry="0.32"
+                    transform="rotate(-18 1.25 -1.12)"
+                    fill={snk.pal.eyeGlow}
+                    stroke="#080212"
+                    strokeWidth="0.16"
+                  />
+                  <ellipse
+                    cx="1.25"
+                    cy="1.12"
+                    rx="0.62"
+                    ry="0.32"
+                    transform="rotate(18 1.25 1.12)"
+                    fill={snk.pal.eyeGlow}
+                    stroke="#080212"
+                    strokeWidth="0.16"
+                  />
+                  <line x1="1.3" y1="-1.32" x2="1.3" y2="-0.92" stroke="#080212" strokeWidth="0.22" />
+                  <line x1="1.3" y1="0.92" x2="1.3" y2="1.32" stroke="#080212" strokeWidth="0.22" />
+                </g>
+              </g>
+            ))}
           </svg>
 
           {/* GPU-Composited Goti Tokens on Board (translate3d only) */}
@@ -909,12 +914,18 @@ export function SnakesBoard({
             return (
               <div
                 key={sp.playerId}
+                ref={(el) => {
+                  if (el) tokenElsRef.current.set(sp.playerId, el);
+                  else tokenElsRef.current.delete(sp.playerId);
+                }}
                 style={{
                   transform: `translate3d(${baseX + dx}%, ${baseY + dy}%, 0)`,
                   zIndex: isActiveAnim ? 35 : isBumped ? 25 : 20,
                   transition: isGliding
                     ? "none"
-                    : `transform ${isBumped ? "380ms" : "155ms"} cubic-bezier(0.25, 0.8, 0.25, 1)`,
+                    : isBumped
+                      ? "transform 340ms ease-out"
+                      : "transform 175ms linear",
                   willChange: "transform"
                 }}
                 className="pointer-events-none absolute inset-0"
@@ -953,7 +964,7 @@ export function SnakesBoard({
             const pl = players.find((p) => p.id === pid);
             const sp = state.players[pid]!;
             const goti = getGotiStyle(sp.slotIndex);
-            const isTurn = state.phase === "playing" && visualTurnId === pid;
+            const isTurn = state.phase === "playing" && activeDisplayTurnId === pid;
             const isWinner = winnerId === pid;
             const isOffline = Boolean(pl && !pl.connected && !pl.isBot);
             const displaySq = overrides[pid]?.position ?? sp.position;
@@ -1059,9 +1070,17 @@ export function SnakesBoard({
         <Dice3D
           value={state.diceValue}
           rollSeq={state.rollSeq}
+          turnKey={activeDisplayTurnId}
           canRoll={isMyTurn && !handoffPending}
           isBusy={isAnimating || handoffPending}
           playerColor={activeGotiColor}
+          statusSubtext={
+            activeDisplayTurnId === viewerId
+              ? isAnimating
+                ? "Moving goti..."
+                : undefined
+              : `${activePlayerName} ${isAnimating ? `rolled ${state.diceValue ?? ""}` : "rolling..."}`
+          }
           onRoll={handleRoll}
         />
 

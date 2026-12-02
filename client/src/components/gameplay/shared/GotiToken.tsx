@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { memo, useId } from "react";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 
 interface GotiTokenProps {
@@ -16,7 +16,7 @@ interface GotiTokenProps {
  * High-differential Okabe-Ito colorblind-safe 3D sculpted Pawn Goti with
  * glossy specular highlights and embossed geometric symbol.
  */
-export function GotiToken({
+export const GotiToken = memo(function GotiToken({
   slotIndex,
   size = "sm",
   highlight = false,
@@ -68,14 +68,7 @@ export function GotiToken({
   const inner = (
     <span
       title={title ?? `${style.name} (${style.patternLabel})`}
-      style={{
-        filter: highlight
-          ? `drop-shadow(0 0 8px #FFFFFF) drop-shadow(0 3px 6px rgba(0,0,0,0.7))`
-          : activeGlow
-            ? `drop-shadow(0 0 8px #FFD43B) drop-shadow(0 3px 5px rgba(0,0,0,0.65))`
-            : `drop-shadow(0 3px 4px rgba(0,0,0,0.65))`,
-        willChange: "transform"
-      }}
+      style={{ willChange: "transform" }}
       className={`relative inline-flex -translate-y-0.5 items-center justify-center select-none ${
         hopping
           ? "gm-goti-hopping"
@@ -225,4 +218,4 @@ export function GotiToken({
   }
 
   return inner;
-}
+});

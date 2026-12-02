@@ -6,6 +6,7 @@ export type DiceLifecyclePhase = "waiting" | "rolling" | "landed" | "rolled-six"
 interface Dice3DProps {
   value: number | null;
   rollSeq?: number;
+  turnKey?: string;
   canRoll: boolean;
   isBusy?: boolean;
   playerColor?: string;
@@ -35,12 +36,14 @@ const FACE_ORIENTATIONS: Record<number, { x: number; y: number }> = {
 export function useDiceLifecycle({
   value,
   rollSeq = 0,
+  turnKey,
   canRoll,
   isBusy = false,
   onRoll
 }: {
   value: number | null;
   rollSeq?: number;
+  turnKey?: string;
   canRoll: boolean;
   isBusy?: boolean;
   onRoll: () => void;
@@ -122,13 +125,17 @@ export function useDiceLifecycle({
     }, remaining);
   }, [rollSeq, value, optimisticPending, settleWithValue]);
 
-  // Turn handoff into clean waiting state (never leave previous 6 stuck on waiting die)
+  // Turn handoff into clean waiting state for both viewer and opponents
+  const prevTurnKeyRef = useRef<string | undefined>(turnKey);
   useEffect(() => {
-    if (canRoll && value === null && !isBusy && !optimisticPending) {
-      setDisplayFace(1);
+    const turnChanged =
+      turnKey !== undefined && turnKey !== prevTurnKeyRef.current;
+    prevTurnKeyRef.current = turnKey;
+    if ((turnChanged || value === null) && !isBusy && !optimisticPending) {
+      if (value === null) setDisplayFace(1);
       setLifecycle("waiting");
     }
-  }, [canRoll, value, isBusy, optimisticPending]);
+  }, [turnKey, value, isBusy, optimisticPending]);
 
   useEffect(() => () => stopTimers(), [stopTimers]);
 
@@ -280,6 +287,7 @@ export function MiniDie3D({
 export function Dice3D({
   value,
   rollSeq = 0,
+  turnKey,
   canRoll,
   isBusy = false,
   playerColor = "#FFD43B",
@@ -290,6 +298,7 @@ export function Dice3D({
   const { lifecycle, displayFace, spinCount, isRolling, triggerRoll } = useDiceLifecycle({
     value,
     rollSeq,
+    turnKey,
     canRoll,
     isBusy,
     onRoll

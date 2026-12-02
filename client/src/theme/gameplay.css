@@ -141,8 +141,8 @@
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
-  50% {
-    transform: translate3d(0, -12px, 0) scale(1.18);
+  45% {
+    transform: translate3d(0, -10px, 0) scale(1.14);
   }
 }
 
@@ -210,7 +210,7 @@
 }
 
 .gm-goti-hopping {
-  animation: gmGotiHop 0.195s ease-in-out;
+  animation: gmGotiHop 0.165s ease-in-out infinite;
   will-change: transform;
 }
 
