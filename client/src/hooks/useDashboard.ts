@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { GameId } from "@shared/engine";
 import type { ActivityType, FriendActivity } from "../services/friendService";
+import { CAREER_STATS_EVENT, loadCareerStats } from "../utils/careerStats";
 
 export interface DashboardNotification {
   id: string;
@@ -12,7 +13,9 @@ export interface DashboardNotification {
 }
 
 const WALLET_KEY = "gamigo_coins_v1";
+const COINS_UPDATED_EVENT = "gamigo:coins-updated";
 const ACTIVITY_KEY = "gamigo_activity_v1";
+const ACTIVITY_UPDATED_EVENT = "gamigo:activity-updated";
 const SPIN_DATE_KEY = "gamigo_daily_spin_date_v1";
 const MISSIONS_KEY = "gamigo_daily_missions_v1";
 
@@ -122,6 +125,29 @@ export function useDashboard() {
     }
   });
   const [claimedMissionIds, setClaimedMissionIds] = useState<string[]>(loadClaimedMissions);
+  const [todayMatchWins, setTodayMatchWins] = useState<number>(() => {
+    const startOfDay = new Date(`${todayKey()}T00:00:00`).getTime();
+    return loadCareerStats().history.filter((m) => m.won && m.endedAt >= startOfDay).length;
+  });
+
+  useEffect(() => {
+    const syncCoins = () => setCoins(loadCoins());
+    const syncAct = () => setActivities(loadActivities());
+    const syncWins = () => {
+      const startOfDay = new Date(`${todayKey()}T00:00:00`).getTime();
+      setTodayMatchWins(
+        loadCareerStats().history.filter((m) => m.won && m.endedAt >= startOfDay).length
+      );
+    };
+    window.addEventListener(COINS_UPDATED_EVENT, syncCoins);
+    window.addEventListener(ACTIVITY_UPDATED_EVENT, syncAct);
+    window.addEventListener(CAREER_STATS_EVENT, syncWins);
+    return () => {
+      window.removeEventListener(COINS_UPDATED_EVENT, syncCoins);
+      window.removeEventListener(ACTIVITY_UPDATED_EVENT, syncAct);
+      window.removeEventListener(CAREER_STATS_EVENT, syncWins);
+    };
+  }, []);
   const [notifications, setNotifications] = useState<DashboardNotification[]>([
     {
       id: "n_1",
@@ -154,6 +180,7 @@ export function useDashboard() {
       const next = Math.max(0, prev + delta);
       try {
         localStorage.setItem(WALLET_KEY, String(next));
+        window.dispatchEvent(new CustomEvent(COINS_UPDATED_EVENT));
       } catch {
         // Ignore
       }
@@ -181,6 +208,7 @@ export function useDashboard() {
         ];
         try {
           localStorage.setItem(ACTIVITY_KEY, JSON.stringify(next));
+          window.dispatchEvent(new CustomEvent(ACTIVITY_UPDATED_EVENT));
         } catch {
           // Ignore
         }
@@ -233,6 +261,14 @@ export function useDashboard() {
       progress: Math.min(3, todayRoomsPlayed),
       target: 3,
       claimed: claimedMissionIds.includes("play_3")
+    },
+    {
+      id: "win_1",
+      title: "Win 1 Match Today",
+      reward: 200,
+      progress: Math.min(1, todayMatchWins),
+      target: 1,
+      claimed: claimedMissionIds.includes("win_1")
     },
     {
       id: "daily_spin",

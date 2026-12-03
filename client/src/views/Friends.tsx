@@ -10,6 +10,7 @@ interface FriendsViewProps {
   friends: Friend[];
   requests: FriendRequest[];
   busyId: string | null;
+  pendingJoinRoomCode?: string | null;
   initialView?: "friends" | "requests";
   onBack: () => void;
   onOpenAddFriend: () => void;
@@ -17,19 +18,22 @@ interface FriendsViewProps {
   onRejectRequest: (id: string) => Promise<void>;
   onRemoveFriend: (id: string) => Promise<void>;
   onInviteFriendToPlay: (friend: Friend) => void;
+  onAskToJoinFriend?: (friend: Friend) => void;
 }
 
 export function Friends({
   friends,
   requests,
   busyId,
+  pendingJoinRoomCode = null,
   initialView = "friends",
   onBack,
   onOpenAddFriend,
   onAcceptRequest,
   onRejectRequest,
   onRemoveFriend,
-  onInviteFriendToPlay
+  onInviteFriendToPlay,
+  onAskToJoinFriend
 }: FriendsViewProps) {
   const [section, setSection] = useState<"friends" | "requests">(initialView);
   const [filter, setFilter] = useState<"all" | FriendStatus>("all");
@@ -99,7 +103,7 @@ export function Friends({
         <>
           <FriendSearch value={search} onChange={setSearch} />
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-            {(["all", "online", "in-game", "offline"] as const).map((status) => (
+            {(["all", "online", "in-room", "in-game", "offline"] as const).map((status) => (
               <button
                 key={status}
                 type="button"
@@ -118,7 +122,9 @@ export function Friends({
           <FriendList
             friends={filteredFriends}
             busyId={busyId}
+            pendingJoinRoomCode={pendingJoinRoomCode}
             onInvite={onInviteFriendToPlay}
+            onAskToJoin={onAskToJoinFriend}
             onRemove={(id) => void onRemoveFriend(id)}
           />
         </>

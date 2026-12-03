@@ -1,5 +1,15 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { AlertCircle, MessageCircle, Mic, MicOff, PhoneOff, UserCheck } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  DoorOpen,
+  MessageCircle,
+  Mic,
+  MicOff,
+  PhoneOff,
+  UserCheck,
+  X
+} from "lucide-react";
 import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
@@ -11,6 +21,8 @@ import {
 } from "./hooks/useRoom";
 import { useVoiceChat } from "./hooks/useVoiceChat";
 import { useDashboard } from "./hooks/useDashboard";
+import { syncCareerStatsToCloud, useCareerStats } from "./hooks/useCareerStats";
+import { useSocialPresence } from "./hooks/useSocialPresence";
 import { useWakeLock } from "./hooks/useWakeLock";
 import { syncProfileToCloud } from "./services/cloudSyncService";
 import { Home } from "./views/Home";
@@ -77,7 +89,8 @@ export function App() {
   const prevChatLenRef = useRef<number>(0);
   const chatPreviewTimerRef = useRef<number | null>(null);
 
-  const { coins, addCoins } = useDashboard();
+  const { coins, addCoins, logActivity } = useDashboard();
+  const { recordFinishedMatch } = useCareerStats();
 
   const {
     snapshot,
@@ -97,6 +110,46 @@ export function App() {
   } = useRoom(roomCode, profile);
 
   useWakeLock(Boolean(roomCode && snapshot && snapshot.phase === "playing"));
+
+  const joinRoomRef = useRef<(code: string, initialGame?: GameId) => void>(() => {});
+  const {
+    incomingInvite,
+    dismissInvite,
+    joinNotice,
+    clearJoinNotice,
+    pendingJoinRoomCode,
+    setPendingJoinRoomCode
+  } = useSocialPresence({
+    profile,
+    roomCode,
+    snapshot,
+    onEnterRoom: (code, game) => joinRoomRef.current(code, game)
+  });
+
+  // Automatically track finished matches across all 8 games into persistent career stats + coins
+  useEffect(() => {
+    if (!snapshot || snapshot.phase !== "finished") return;
+    const { stats, reward } = recordFinishedMatch(snapshot);
+    if (!reward) return;
+
+    addCoins(reward.coinsEarned);
+    logActivity({
+      userId: profile.playerId,
+      username: profile.name,
+      avatar: profile.avatarUrl,
+      type:
+        snapshot.selectedGame === "uno" && reward.won
+          ? "uno_win"
+          : snapshot.selectedGame === "wordle" && reward.won
+            ? "wordle_solve"
+            : "room_join",
+      game: snapshot.selectedGame,
+      description: reward.won
+        ? `won ${snapshot.selectedGame.toUpperCase()} (+${reward.pointsEarned} pts)!`
+        : `finished ${snapshot.selectedGame.toUpperCase()} (+${reward.pointsEarned} pts)`
+    });
+    void syncCareerStatsToCloud(profile, stats, coins + reward.coinsEarned);
+  }, [snapshot, recordFinishedMatch, addCoins, logActivity, profile, coins]);
 
   const settledWagerKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -135,6 +188,7 @@ export function App() {
     url.searchParams.set("room", upper);
     window.history.replaceState({}, "", url.toString());
   };
+  joinRoomRef.current = joinRoom;
 
   const leaveRoom = () => {
     clearRoomCache(roomCode);
@@ -198,11 +252,67 @@ export function App() {
 
   if (!roomCode) {
     return (
-      <Home
-        profile={profile}
-        onUpdateProfile={updateProfile}
-        onJoinRoom={joinRoom}
-      />
+      <>
+        {incomingInvite && (
+          <div className="fixed left-1/2 top-3 z-[90] flex w-[min(94vw,420px)] -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[#FFD43B]/60 bg-[#230D40] px-3 py-2 text-xs text-white shadow-2xl">
+            <div className="flex min-w-0 items-center gap-2">
+              <img
+                src={incomingInvite.fromAvatar || "/assets/avatars/avatar-default.jpg"}
+                alt={incomingInvite.fromName}
+                className="h-8 w-8 shrink-0 rounded-full object-cover"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-extrabold text-[#FFD43B]">
+                  {incomingInvite.fromName} invited you!
+                </p>
+                <p className="truncate text-[11px] text-[#D8C9EA]">
+                  Room {incomingInvite.roomCode}
+                  {incomingInvite.game ? ` · ${incomingInvite.game.toUpperCase()}` : ""}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const inv = incomingInvite;
+                  dismissInvite();
+                  joinRoom(inv.roomCode, inv.game);
+                }}
+                className="rounded-xl bg-[#12C879] px-3 py-1.5 text-[11px] font-black text-[#052918] active:scale-95"
+              >
+                Join
+              </button>
+              <button
+                type="button"
+                onClick={dismissInvite}
+                className="rounded-lg bg-white/10 p-1 text-[#D8C9EA]"
+                aria-label="Dismiss room invite"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {joinNotice && (
+          <div
+            onClick={clearJoinNotice}
+            className="fixed left-1/2 top-16 z-[85] flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-2xl bg-[#942EFF] px-3.5 py-2 text-xs font-bold text-white shadow-xl"
+          >
+            <DoorOpen className="h-4 w-4 shrink-0 text-[#FFD43B]" />
+            <span>{joinNotice}</span>
+          </div>
+        )}
+
+        <Home
+          profile={profile}
+          pendingJoinRoomCode={pendingJoinRoomCode}
+          onMarkPendingJoinRoom={setPendingJoinRoomCode}
+          onUpdateProfile={updateProfile}
+          onJoinRoom={joinRoom}
+        />
+      </>
     );
   }
 
@@ -564,9 +674,58 @@ export function App() {
 
       <FloatingReactions reactions={reactions} />
 
+      {isHost && inGameView && (snapshot.joinRequests?.length ?? 0) > 0 && (() => {
+        const latestReq = snapshot.joinRequests![snapshot.joinRequests!.length - 1]!;
+        return (
+          <div className="fixed left-1/2 top-20 z-50 flex w-[min(92vw,380px)] -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[#FFD43B]/65 bg-[#230D40] px-3 py-2 text-xs text-white shadow-2xl">
+            <div className="flex min-w-0 items-center gap-2">
+              <DoorOpen className="h-4 w-4 shrink-0 text-[#FFD43B]" />
+              <span className="truncate font-bold">
+                <strong className="text-[#FFD43B]">{latestReq.name}</strong> asks to join
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  send({
+                    type: "respond_join_request",
+                    requestId: latestReq.id,
+                    accept: true
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-xl bg-[#12C879] px-2.5 py-1 text-[11px] font-black text-[#052918] active:scale-95"
+              >
+                <Check className="h-3 w-3" />
+                Accept
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  send({
+                    type: "respond_join_request",
+                    requestId: latestReq.id,
+                    accept: false
+                  })
+                }
+                className="rounded-lg bg-rose-500/25 p-1 text-rose-200"
+                title="Decline"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       <Suspense fallback={null}>
         {showInvite && (
-          <InviteModal roomCode={snapshot.roomCode} onClose={() => setShowInvite(false)} />
+          <InviteModal
+            roomCode={snapshot.roomCode}
+            selectedGame={snapshot.selectedGame}
+            existingPlayerIds={snapshot.players.map((p) => p.id)}
+            onClose={() => setShowInvite(false)}
+          />
         )}
       </Suspense>
 

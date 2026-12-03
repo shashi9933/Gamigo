@@ -1,0 +1,150 @@
+import type { RoomSnapshot } from "@shared/protocol";
+import type { RecordMatchInput } from "./careerStats";
+
+/**
+ * Extracts normalized match telemetry across all 8 Gamito engines once a room
+ * finishes (`snapshot.phase === "finished"`). Returns null if the match isn't
+ * over or if the viewer was only spectating.
+ */
+export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput | null {
+  if (snapshot.phase !== "finished" || !snapshot.gameState) return null;
+
+  const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
+  if (!me || me.isSpectator) return null;
+
+  const seated = snapshot.players.filter((p) => !p.isSpectator);
+  const opponents = seated.filter((p) => p.id !== me.id).map((p) => p.name);
+  const totalGamesSignature = seated.reduce((acc, p) => acc + p.gamesPlayed, 0);
+  const matchKey = `${snapshot.roomCode}_${snapshot.selectedGame}_${totalGamesSignature}`;
+
+  const gs = snapshot.gameState;
+  let won = false;
+  let gameScore = 0;
+  let highlight: string | undefined;
+  let bestWord: string | undefined;
+  let bestWordScore: number | undefined;
+  let solveGuesses: number | undefined;
+  let biggestPot: number | undefined;
+  let wordsSolved: number | undefined;
+  let winnerIds: string[] = [];
+
+  switch (gs.game) {
+    case "uno": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerId ? [s.matchWinnerId] : s.roundWinnerId ? [s.roundWinnerId] : [];
+      won = winnerIds.includes(me.id);
+      gameScore = s.scores[me.id] ?? 0;
+      highlight = `Round ${s.roundNumber}${gameScore > 0 ? ` · ${gameScore} card pts` : ""}`;
+      break;
+    }
+    case "poker": {
+      const s = gs.state;
+      winnerIds =
+        s.matchWinnerIds.length > 0
+          ? s.matchWinnerIds
+          : s.showdownWinners.flatMap((w) => w.playerIds);
+      won = winnerIds.includes(me.id);
+      const mySeat = s.players[me.id];
+      const stack = mySeat?.stack ?? 0;
+      gameScore = Math.max(0, stack);
+      const profit = stack - (s.config.startingStack ?? 1000);
+      biggestPot = Math.max(stack, s.potTotal ?? 0);
+      highlight = `${profit >= 0 ? `+${profit}` : profit} chips · Hand #${s.handNumber}`;
+      break;
+    }
+    case "ludo": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerId ? [s.matchWinnerId] : s.roundWinnerId ? [s.roundWinnerId] : [];
+      won = winnerIds.includes(me.id);
+      const lp = s.players[me.id];
+      const finished = lp?.finishedCount ?? 0;
+      gameScore = (lp?.roundWins ?? 0) * 100 + finished * 25;
+      highlight = `${finished}/${s.config.tokensPerPlayer} gotis home`;
+      break;
+    }
+    case "snakes": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerId ? [s.matchWinnerId] : s.roundWinnerId ? [s.roundWinnerId] : [];
+      won = winnerIds.includes(me.id);
+      const sp = s.players[me.id];
+      gameScore = sp?.position ?? 0;
+      highlight = `Tile ${sp?.position ?? 0}/${s.config.boardSize} · ${sp?.laddersClimbed ?? 0} ladders`;
+      break;
+    }
+    case "wordle": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerIds.length > 0 ? s.matchWinnerIds : s.roundWinnerIds;
+      won = winnerIds.includes(me.id);
+      const wp = s.players[me.id];
+      const guesses = wp?.guessesUsed || s.sharedGuesses.length || 0;
+      if (wp?.solved && guesses > 0) solveGuesses = guesses;
+      gameScore = wp?.solved ? Math.max(20, (s.config.maxGuesses - guesses + 1) * 30) : (wp?.hp ?? 0);
+      highlight = wp?.solved
+        ? `Solved in ${guesses}/${s.config.maxGuesses}`
+        : `Round ${s.roundNumber}/${s.config.bestOf}`;
+      break;
+    }
+    case "scribble": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = s.scores[me.id] ?? 0;
+      highlight = `${gameScore} pts · ${s.config.rounds} rounds`;
+      break;
+    }
+    case "crossword": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerIds.length > 0 ? s.matchWinnerIds : s.roundWinnerIds;
+      won = winnerIds.includes(me.id);
+      const cp = s.players[me.id];
+      gameScore = cp?.score ?? 0;
+      wordsSolved = cp?.cluesSolved ?? 0;
+      highlight = `${cp?.cluesSolved ?? 0} clues solved · ${cp?.progressPct ?? 0}%`;
+      break;
+    }
+    case "crossplay": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const cpp = s.players[me.id];
+      gameScore = cpp?.score ?? 0;
+      wordsSolved = cpp?.wordsPlayed ?? 0;
+      if (cpp?.bestWord) {
+        bestWord = cpp.bestWord;
+        bestWordScore = cpp.bestWordScore;
+      }
+      highlight = cpp?.bestWord
+        ? `${cpp.wordsPlayed} words · Best: ${cpp.bestWord} (${cpp.bestWordScore})`
+        : `${cpp?.wordsPlayed ?? 0} words placed`;
+      break;
+    }
+  }
+
+  const winnerNames = winnerIds
+    .map((id) => seated.find((p) => p.id === id)?.name)
+    .filter((n): n is string => Boolean(n));
+
+  // Career points: +100 for match win (+ scaled game performance bonus up to +50), +25 base for playing
+  const scoreBonus = Math.min(50, Math.floor(Math.max(0, gameScore) / 10));
+  const pointsEarned = (won ? 100 : 25) + scoreBonus;
+  const baseCoinsEarned = won ? 75 : 20;
+
+  return {
+    matchKey,
+    roomCode: snapshot.roomCode,
+    game: snapshot.selectedGame,
+    won,
+    gameScore,
+    pointsEarned,
+    baseCoinsEarned,
+    playersCount: seated.length,
+    opponentNames: opponents,
+    winnerNames,
+    highlight,
+    bestWord,
+    bestWordScore,
+    solveGuesses,
+    biggestPot,
+    wordsSolved
+  };
+}

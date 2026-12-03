@@ -70,11 +70,12 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
 ];
 
 interface GameCarouselProps {
+  winsByGame?: Record<string, number>;
   onSelectGame: (game: GameCardConfig["id"]) => void;
   onSeeAll: () => void;
 }
 
-export function GameCarousel({ onSelectGame, onSeeAll }: GameCarouselProps) {
+export function GameCarousel({ winsByGame, onSelectGame, onSeeAll }: GameCarouselProps) {
   return (
     <section className="mt-5 px-3">
       <SectionHeader
@@ -88,6 +89,7 @@ export function GameCarousel({ onSelectGame, onSeeAll }: GameCarouselProps) {
           <GameCard
             key={game.id}
             {...game}
+            wins={winsByGame?.[game.id] ?? 0}
             onPlay={onSelectGame}
             fullWidth={false}
           />

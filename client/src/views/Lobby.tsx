@@ -3,9 +3,11 @@ import {
   Bot,
   Check,
   Crown,
+  DoorOpen,
   Eye,
   Flame,
   Play,
+  Send,
   SlidersHorizontal,
   Trophy,
   UserCheck,
@@ -16,6 +18,8 @@ import {
   Zap
 } from "lucide-react";
 import { useFriends } from "../hooks/useFriends";
+import { sendRoomInviteToFriend } from "../services/friendService";
+import { loadProfile } from "../utils/profile";
 import type { GameId, TurnTimerOption } from "@shared/engine";
 import type { ClientMessage, RoomSnapshot } from "@shared/protocol";
 import type { WordleConfig } from "@shared/games/wordle/types";
@@ -185,10 +189,14 @@ const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
 
 export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [showCustomizer, setShowCustomizer] = useState(false);
+  const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(() => new Set());
   const { friends, requests, outgoingIds, sendRequest, cancelRequest, acceptRequest } =
     useFriends();
   const friendIds = new Set(friends.map((f) => f.id));
   const incomingByUserId = new Map(requests.map((r) => [r.fromUserId, r]));
+  const inRoomIds = new Set(snapshot.players.map((p) => p.id));
+  const invitableFriends = friends.filter((f) => !inRoomIds.has(f.id));
+  const pendingJoinReqs = snapshot.joinRequests ?? [];
 
   const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
   const isHost = Boolean(me?.isHost);
@@ -342,6 +350,63 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
             </div>
           </div>
 
+          {isHost && pendingJoinReqs.length > 0 && (
+            <div className="mt-3 space-y-1.5 rounded-2xl border border-[#FFD43B]/45 bg-[#FFD43B]/10 p-2.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#FFD43B]">
+                <DoorOpen className="h-3.5 w-3.5" />
+                <span>Requests to Join Room ({pendingJoinReqs.length})</span>
+              </p>
+              {pendingJoinReqs.map((req) => (
+                <div
+                  key={req.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-black/30 px-2.5 py-1.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm"
+                      style={{ backgroundColor: `${req.color}33` }}
+                    >
+                      {req.avatar}
+                    </span>
+                    <span className="truncate text-xs font-extrabold text-white">
+                      {req.name}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        send({
+                          type: "respond_join_request",
+                          requestId: req.id,
+                          accept: true
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#12C879] px-2.5 py-1 text-[11px] font-black text-[#052918] active:scale-95"
+                    >
+                      <Check className="h-3 w-3" />
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        send({
+                          type: "respond_join_request",
+                          requestId: req.id,
+                          accept: false
+                        })
+                      }
+                      className="inline-flex items-center justify-center rounded-lg bg-rose-500/25 p-1 text-rose-200 active:scale-95"
+                      title="Decline"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="mt-3 space-y-1.5">
             {seated.map((p) => (
               <div
@@ -481,6 +546,54 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   {s.avatar} {s.name}
                 </span>
               ))}
+            </div>
+          )}
+
+          {isHost && invitableFriends.length > 0 && (
+            <div className="mt-3 border-t border-white/10 pt-2.5">
+              <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Add / Invite Friends to Room
+              </p>
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+                {invitableFriends.map((f) => {
+                  const invited = invitedFriendIds.has(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      disabled={invited}
+                      onClick={async () => {
+                        const ok = await sendRoomInviteToFriend(
+                          loadProfile(),
+                          f.id,
+                          snapshot.roomCode,
+                          snapshot.selectedGame
+                        );
+                        if (ok || f.id.startsWith("fr_")) {
+                          setInvitedFriendIds((prev) => new Set(prev).add(f.id));
+                        }
+                      }}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${
+                        invited
+                          ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
+                          : "border-white/15 bg-black/30 text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <img
+                        src={f.avatar}
+                        alt={f.username}
+                        className="h-4 w-4 rounded-full object-cover"
+                      />
+                      <span>{f.username}</span>
+                      {invited ? (
+                        <Check className="h-3 w-3 text-emerald-300" />
+                      ) : (
+                        <Send className="h-3 w-3 text-[#BD83FF]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>

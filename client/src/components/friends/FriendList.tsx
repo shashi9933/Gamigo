@@ -1,18 +1,22 @@
-import { Gamepad2, Trash2 } from "lucide-react";
+import { Clock, DoorOpen, Gamepad2, Trash2 } from "lucide-react";
 import type { Friend } from "../../services/friendService";
 import { Avatar } from "../common/Avatar";
 
 interface FriendListProps {
   friends: Friend[];
   busyId: string | null;
+  pendingJoinRoomCode?: string | null;
   onInvite: (friend: Friend) => void;
+  onAskToJoin?: (friend: Friend) => void;
   onRemove: (userId: string) => void;
 }
 
 export function FriendList({
   friends,
   busyId,
+  pendingJoinRoomCode = null,
   onInvite,
+  onAskToJoin,
   onRemove
 }: FriendListProps) {
   if (friends.length === 0) {
@@ -29,9 +33,20 @@ export function FriendList({
         const badgeColor =
           f.status === "online"
             ? "#19E58B"
-            : f.status === "in-game"
-              ? "#942EFF"
-              : "#6B7280";
+            : f.status === "in-room"
+              ? "#FFD43B"
+              : f.status === "in-game"
+                ? "#942EFF"
+                : "#6B7280";
+
+        const inActiveRoom =
+          (f.status === "in-room" || f.status === "in-game") && Boolean(f.roomCode);
+        const alreadyRequested = Boolean(
+          inActiveRoom && pendingJoinRoomCode && f.roomCode === pendingJoinRoomCode
+        );
+
+        const seatInfo =
+          f.playerCount && f.maxPlayers ? ` (${f.playerCount}/${f.maxPlayers})` : "";
 
         return (
           <div
@@ -52,22 +67,49 @@ export function FriendList({
                 <p className="text-xs font-semibold text-[#D8C9EA]">
                   {f.status === "online"
                     ? "Online"
-                    : f.status === "in-game"
-                      ? `In Game${f.currentGame ? ` · ${f.currentGame.toUpperCase()}` : ""}`
-                      : "Offline"}
+                    : f.status === "in-room"
+                      ? `In Room${f.currentGame ? ` · ${f.currentGame.toUpperCase()}` : ""}${seatInfo}`
+                      : f.status === "in-game"
+                        ? `In Game${f.currentGame ? ` · ${f.currentGame.toUpperCase()}` : ""}${seatInfo}`
+                        : "Offline"}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onInvite(f)}
-                className="inline-flex items-center gap-1 rounded-xl bg-[#942EFF] px-3 py-1.5 text-xs font-bold text-white active:scale-95"
-              >
-                <Gamepad2 className="h-3.5 w-3.5" />
-                Play
-              </button>
+              {inActiveRoom && onAskToJoin ? (
+                <button
+                  type="button"
+                  disabled={alreadyRequested}
+                  onClick={() => onAskToJoin(f)}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold active:scale-95 ${
+                    alreadyRequested
+                      ? "bg-[#FFD43B]/20 text-[#FFD43B]"
+                      : "bg-[#12C879] text-[#052918] shadow"
+                  }`}
+                >
+                  {alreadyRequested ? (
+                    <>
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>Requested</span>
+                    </>
+                  ) : (
+                    <>
+                      <DoorOpen className="h-3.5 w-3.5" />
+                      <span>Ask to Join</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onInvite(f)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#942EFF] px-3 py-1.5 text-xs font-bold text-white active:scale-95"
+                >
+                  <Gamepad2 className="h-3.5 w-3.5" />
+                  Play
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busyId === f.id}

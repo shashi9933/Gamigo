@@ -19,6 +19,7 @@ export interface GameCardConfig {
 
 interface GameCardProps extends GameCardConfig {
   onPlay: (id: GameCardConfig["id"]) => void;
+  wins?: number;
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -32,6 +33,7 @@ export function GameCard({
   theme,
   buttonStyle,
   onPlay,
+  wins = 0,
   disabled = false,
   loading = false,
   fullWidth = false
@@ -58,6 +60,11 @@ export function GameCard({
           alt={title}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
+        {wins > 0 && (
+          <span className="absolute right-1.5 top-1.5 rounded-full bg-[#170B2B]/85 px-1.5 py-0.5 text-[10px] font-black text-[#FFD43B] ring-1 ring-[#FFD43B]/45">
+            {wins}W
+          </span>
+        )}
       </div>
 
       {/* Bottom Title, Subtitle & CTA */}

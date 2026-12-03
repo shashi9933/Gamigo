@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { CoinWallet } from "./CoinWallet";
 import { NotificationButton } from "./NotificationButton";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -11,6 +12,7 @@ interface DashboardHeaderProps {
   onAddCoins: () => void;
   onOpenNotifications: () => void;
   onOpenProfile: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function DashboardHeader({
@@ -21,7 +23,8 @@ export function DashboardHeader({
   onOpenWallet,
   onAddCoins,
   onOpenNotifications,
-  onOpenProfile
+  onOpenProfile,
+  onOpenSettings
 }: DashboardHeaderProps) {
   return (
     <header className="relative z-20 flex items-center justify-between gap-2 px-4 pt-3 pb-2">
@@ -33,7 +36,7 @@ export function DashboardHeader({
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <CoinWallet
           balance={coins}
           onOpenWallet={onOpenWallet}
@@ -43,6 +46,17 @@ export function DashboardHeader({
           unreadCount={unreadNotifications}
           onClick={onOpenNotifications}
         />
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Open Settings"
+            title="Settings & Profile"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#BD83FF]/25 bg-[#34145B]/85 text-[#D8C9EA] shadow active:scale-95 lg:hidden"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        )}
         <ProfileAvatar
           avatarUrl={profileAvatarUrl}
           name={profileName}

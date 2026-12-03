@@ -67,6 +67,17 @@ export interface SpectatorWager {
   settledWon?: boolean;
 }
 
+export interface RoomJoinRequest {
+  id: string;
+  playerId: string;
+  name: string;
+  avatar: string;
+  avatarUrl?: string;
+  color: string;
+  requestedAt: number;
+  status: "pending" | "accepted" | "rejected";
+}
+
 export interface RoomSnapshot {
   roomCode: string;
   phase: "lobby" | "playing" | "paused" | "finished";
@@ -80,6 +91,7 @@ export interface RoomSnapshot {
   gameState: PublicGameState | null;
   sessionStats: Record<string, SessionPlayerStat>;
   wagers?: SpectatorWager[];
+  joinRequests?: RoomJoinRequest[];
   viewerId: string;
 }
 
@@ -131,6 +143,7 @@ export type ClientMessage =
   | { type: "voice_signal"; targetId: string; signal: VoiceSignalPayload }
   | { type: "friend_invite"; targetId: string }
   | { type: "friend_accept"; targetId: string }
+  | { type: "respond_join_request"; requestId: string; accept: boolean }
   | { type: "request_sync" };
 
 export type ServerMessage =
@@ -244,6 +257,11 @@ export const ClientMessageSchema = v.variant("type", [
   v.object({
     type: v.literal("friend_accept"),
     targetId: v.pipe(v.string(), v.minLength(1), v.maxLength(64))
+  }),
+  v.object({
+    type: v.literal("respond_join_request"),
+    requestId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+    accept: v.boolean()
   }),
   v.object({ type: v.literal("request_sync") })
 ]);

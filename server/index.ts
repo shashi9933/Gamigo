@@ -1,4 +1,5 @@
 import {
+  getServerByName,
   routePartykitRequest,
   Server,
   type Connection,
@@ -14,12 +15,26 @@ import {
   type ClientMessage,
   type GameConfigs,
   type PublicGameState,
+  type RoomJoinRequest,
   type RoomSnapshot,
   type ServerMessage,
   type SessionPlayerStat,
   type SpectatorWager
 } from "../shared/protocol";
 import { cryptoRandomId } from "../shared/random";
+import {
+  ackHubSignals,
+  cancelHubFriendRequest,
+  getHubLeaderboard,
+  pushHubRoomSignal,
+  removeHubFriendship,
+  respondHubFriendRequest,
+  searchHubPlayers,
+  sendHubFriendRequest,
+  syncHubPresence,
+  upsertHubCareerStats,
+  type HubPresenceInput
+} from "./hub";
 
 interface Env {
   ArcadeRoom: DurableObjectNamespace<ArcadeRoom>;
@@ -48,6 +63,8 @@ interface PersistedRoomState {
   gameMasterState: any | null;
   sessionStats: Record<string, SessionPlayerStat>;
   wagers?: SpectatorWager[];
+  joinRequests?: RoomJoinRequest[];
+  approvedPlayerIds?: string[];
   matchStatsRecorded: boolean;
   /** Tracks timestamp when a player's socket closed (e.g. mobile minimize) before marking offline */
   backgroundedAt: Record<string, number>;
@@ -88,6 +105,8 @@ export class ArcadeRoom extends Server<Env> {
           };
           this.state.backgroundedAt = this.state.backgroundedAt ?? {};
           this.state.wagers = this.state.wagers ?? [];
+          this.state.joinRequests = this.state.joinRequests ?? [];
+          this.state.approvedPlayerIds = this.state.approvedPlayerIds ?? [];
         }
       } catch {
         this.state = null;
@@ -107,6 +126,8 @@ export class ArcadeRoom extends Server<Env> {
         gameMasterState: null,
         sessionStats: {},
         wagers: [],
+        joinRequests: [],
+        approvedPlayerIds: [],
         matchStatsRecorded: false,
         backgroundedAt: {}
       };
@@ -161,7 +182,127 @@ export class ArcadeRoom extends Server<Env> {
       gameState: projected,
       sessionStats: room.sessionStats,
       wagers: room.wagers ?? [],
+      joinRequests: (room.joinRequests ?? []).filter((r) => r.status === "pending"),
       viewerId
+    };
+  }
+
+  // --- Social Hub RPC helpers (invoked on __SOCIAL_HUB__ singleton DO) ---
+
+  async hubSyncPresence(input: HubPresenceInput) {
+    return syncHubPresence(this.ctx.storage.sql, input);
+  }
+
+  async hubSearchPlayers(query: string, viewerId: string) {
+    return searchHubPlayers(this.ctx.storage.sql, query, viewerId);
+  }
+
+  async hubSendFriendRequest(
+    from: { playerId: string; name: string; avatarUrl: string },
+    toId: string
+  ) {
+    return sendHubFriendRequest(this.ctx.storage.sql, from, toId);
+  }
+
+  async hubRespondFriendRequest(requestId: string, viewerId: string, accept: boolean) {
+    return respondHubFriendRequest(this.ctx.storage.sql, requestId, viewerId, accept);
+  }
+
+  async hubCancelFriendRequest(fromId: string, toId: string) {
+    return cancelHubFriendRequest(this.ctx.storage.sql, fromId, toId);
+  }
+
+  async hubRemoveFriendship(a: string, b: string) {
+    return removeHubFriendship(this.ctx.storage.sql, a, b);
+  }
+
+  async hubPushRoomSignal(signal: {
+    kind: "room_invite" | "join_accepted" | "join_rejected";
+    fromId: string;
+    fromName: string;
+    fromAvatar: string;
+    toId: string;
+    roomCode: string;
+    game?: GameId;
+  }) {
+    return pushHubRoomSignal(this.ctx.storage.sql, signal);
+  }
+
+  async hubAckSignals(viewerId: string, signalIds: string[]) {
+    return ackHubSignals(this.ctx.storage.sql, viewerId, signalIds);
+  }
+
+  async hubUpsertCareerStats(input: Parameters<typeof upsertHubCareerStats>[1]) {
+    return upsertHubCareerStats(this.ctx.storage.sql, input);
+  }
+
+  async hubGetLeaderboard(sort: "wins" | "points" | "coins" | "streak" = "points") {
+    return getHubLeaderboard(this.ctx.storage.sql, sort);
+  }
+
+  // --- Room-level Join Request RPC ---
+
+  async submitJoinRequest(requester: {
+    playerId: string;
+    name: string;
+    avatar: string;
+    avatarUrl?: string;
+    color: string;
+  }): Promise<{
+    ok: boolean;
+    status: "pending" | "accepted" | "already_in_room" | "empty_room";
+    roomCode: string;
+    game: GameId;
+  }> {
+    const room = this.getRoom();
+    if (room.players.length === 0) {
+      return {
+        ok: false,
+        status: "empty_room",
+        roomCode: room.roomCode,
+        game: room.selectedGame
+      };
+    }
+    if (room.players.some((p) => p.id === requester.playerId)) {
+      return {
+        ok: true,
+        status: "already_in_room",
+        roomCode: room.roomCode,
+        game: room.selectedGame
+      };
+    }
+    const approved = room.approvedPlayerIds ?? [];
+    if (approved.includes(requester.playerId)) {
+      return {
+        ok: true,
+        status: "accepted",
+        roomCode: room.roomCode,
+        game: room.selectedGame
+      };
+    }
+
+    const current = (room.joinRequests ?? []).filter(
+      (r) => r.status === "pending" && r.playerId !== requester.playerId
+    );
+    const req: RoomJoinRequest = {
+      id: `jr_${cryptoRandomId(6)}`,
+      playerId: requester.playerId.slice(0, 64),
+      name: requester.name.slice(0, 24),
+      avatar: requester.avatar.slice(0, 16),
+      avatarUrl: requester.avatarUrl?.slice(0, 256),
+      color: requester.color.slice(0, 24),
+      requestedAt: Date.now(),
+      status: "pending"
+    };
+    room.joinRequests = [...current.slice(-14), req];
+    this.pushSystemChat(`${requester.name} requested to join the room.`);
+    this.persistState();
+    this.broadcastSync();
+    return {
+      ok: true,
+      status: "pending",
+      roomCode: room.roomCode,
+      game: room.selectedGame
     };
   }
 
@@ -484,18 +625,20 @@ export class ArcadeRoom extends Server<Env> {
         );
       } else {
         const seatedCount = room.players.filter((p) => !p.isSpectator).length;
+        const isApproved = (room.approvedPlayerIds ?? []).includes(cmd.playerId);
         const shouldSpectate =
           Boolean(cmd.spectator) ||
           room.phase !== "lobby" ||
           seatedCount >= room.settings.maxPlayers;
 
-        if (shouldSpectate && !room.settings.allowSpectators) {
+        if (shouldSpectate && !room.settings.allowSpectators && !isApproved) {
           this.sendTo(connection, {
             type: "error",
             message: "Room is full or in progress and spectators are disabled."
           });
           return;
         }
+        room.joinRequests = (room.joinRequests ?? []).filter((r) => r.playerId !== cmd.playerId);
 
         const hasHumanHost = room.players.some((p) => p.isHost && !p.isBot);
         const priorStat = room.sessionStats[cmd.playerId];
@@ -742,6 +885,36 @@ export class ArcadeRoom extends Server<Env> {
       return;
     }
 
+    if (cmd.type === "respond_join_request") {
+      const targetReq = (room.joinRequests ?? []).find((r) => r.id === cmd.requestId);
+      if (!targetReq) return;
+      room.joinRequests = (room.joinRequests ?? []).filter((r) => r.id !== cmd.requestId);
+      if (cmd.accept) {
+        const nextApproved = new Set(room.approvedPlayerIds ?? []);
+        nextApproved.add(targetReq.playerId);
+        room.approvedPlayerIds = Array.from(nextApproved);
+        this.pushSystemChat(`${sender.name} accepted ${targetReq.name} to join.`);
+      }
+      this.persistState();
+      this.broadcastSync();
+
+      try {
+        const hub = await getServerByName(this.env.ArcadeRoom, "__SOCIAL_HUB__");
+        await hub.hubPushRoomSignal({
+          kind: cmd.accept ? "join_accepted" : "join_rejected",
+          fromId: sender.id,
+          fromName: sender.name,
+          fromAvatar: targetReq.avatarUrl ?? "/assets/avatars/avatar-default.jpg",
+          toId: targetReq.playerId,
+          roomCode: room.roomCode,
+          game: room.selectedGame
+        });
+      } catch {
+        // Ignore cross-DO transient failures
+      }
+      return;
+    }
+
     switch (cmd.type) {
       case "select_game": {
         if (room.phase === "playing" || room.phase === "paused") {
@@ -978,13 +1151,169 @@ export default {
     }
 
     if (url.pathname === "/api/leaderboard" && request.method === "GET") {
-      if (!env.DB) {
+      try {
+        const sortParam = url.searchParams.get("sort");
+        const sort =
+          sortParam === "wins" || sortParam === "coins" || sortParam === "streak"
+            ? sortParam
+            : "points";
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const entries = await hub.hubGetLeaderboard(sort);
+        return Response.json({ ok: true, mode: "hub", entries });
+      } catch {
         return Response.json({ ok: true, mode: "local", entries: [] });
       }
-      const result = await env.DB.prepare(
-        "SELECT player_id, name, avatar, avatar_url, coins, equipped_frame FROM profiles ORDER BY coins DESC LIMIT 20"
-      ).all();
-      return Response.json({ ok: true, mode: "d1", entries: result.results ?? [] });
+    }
+
+    if (url.pathname === "/api/stats/sync" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as Parameters<typeof upsertHubCareerStats>[1];
+        if (!body?.playerId || !body?.name) {
+          return Response.json({ error: "Invalid stats payload" }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const result = await hub.hubUpsertCareerStats(body);
+        return Response.json(result);
+      } catch {
+        return Response.json({ error: "Failed to sync stats" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/social/presence" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as HubPresenceInput;
+        if (!body?.playerId || !body?.name) {
+          return Response.json({ error: "Invalid presence payload" }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const data = await hub.hubSyncPresence(body);
+        return Response.json(data);
+      } catch {
+        return Response.json({ ok: false, presences: [], hubFriendIds: [], incomingRequests: [], outgoingIds: [], roomSignals: [] });
+      }
+    }
+
+    if (url.pathname === "/api/social/search" && request.method === "GET") {
+      const q = url.searchParams.get("q") ?? "";
+      const viewerId = url.searchParams.get("viewerId") ?? "";
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const players = await hub.hubSearchPlayers(q, viewerId);
+        return Response.json({ ok: true, players });
+      } catch {
+        return Response.json({ ok: false, players: [] });
+      }
+    }
+
+    if (url.pathname === "/api/social/friend-request" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          action?: "send" | "cancel" | "accept" | "reject" | "remove";
+          fromId?: string;
+          fromName?: string;
+          fromAvatar?: string;
+          toId?: string;
+          requestId?: string;
+          viewerId?: string;
+        };
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        if (body.action === "cancel" && body.fromId && body.toId) {
+          return Response.json(await hub.hubCancelFriendRequest(body.fromId, body.toId));
+        }
+        if ((body.action === "accept" || body.action === "reject") && body.requestId && body.viewerId) {
+          return Response.json(
+            await hub.hubRespondFriendRequest(body.requestId, body.viewerId, body.action === "accept")
+          );
+        }
+        if (body.action === "remove" && body.fromId && body.toId) {
+          return Response.json(await hub.hubRemoveFriendship(body.fromId, body.toId));
+        }
+        if (body.fromId && body.fromName && body.toId) {
+          return Response.json(
+            await hub.hubSendFriendRequest(
+              {
+                playerId: body.fromId,
+                name: body.fromName,
+                avatarUrl: body.fromAvatar ?? "/assets/avatars/avatar-default.jpg"
+              },
+              body.toId
+            )
+          );
+        }
+        return Response.json({ error: "Invalid friend request payload" }, { status: 400 });
+      } catch {
+        return Response.json({ ok: false }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/social/join-request" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          roomCode?: string;
+          playerId?: string;
+          name?: string;
+          avatar?: string;
+          avatarUrl?: string;
+          color?: string;
+        };
+        const code = body.roomCode?.trim().toUpperCase();
+        if (!code || !body.playerId || !body.name) {
+          return Response.json({ error: "Missing roomCode or requester" }, { status: 400 });
+        }
+        const roomStub = await getServerByName(env.ArcadeRoom, code);
+        const res = await roomStub.submitJoinRequest({
+          playerId: body.playerId,
+          name: body.name,
+          avatar: body.avatar ?? "😎",
+          avatarUrl: body.avatarUrl,
+          color: body.color ?? "#6366f1"
+        });
+        return Response.json(res);
+      } catch {
+        return Response.json({ ok: false, error: "Could not reach room" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/social/room-invite" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          fromId?: string;
+          fromName?: string;
+          fromAvatar?: string;
+          toId?: string;
+          roomCode?: string;
+          game?: GameId;
+        };
+        if (!body.fromId || !body.fromName || !body.toId || !body.roomCode) {
+          return Response.json({ error: "Invalid invite payload" }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const res = await hub.hubPushRoomSignal({
+          kind: "room_invite",
+          fromId: body.fromId,
+          fromName: body.fromName,
+          fromAvatar: body.fromAvatar ?? "/assets/avatars/avatar-default.jpg",
+          toId: body.toId,
+          roomCode: body.roomCode.toUpperCase(),
+          game: body.game
+        });
+        return Response.json(res);
+      } catch {
+        return Response.json({ ok: false }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/social/signal-ack" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { viewerId?: string; signalIds?: string[] };
+        if (!body.viewerId || !Array.isArray(body.signalIds)) {
+          return Response.json({ ok: false }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        return Response.json(await hub.hubAckSignals(body.viewerId, body.signalIds));
+      } catch {
+        return Response.json({ ok: false }, { status: 500 });
+      }
     }
 
     if (url.pathname === "/api/push/subscribe" && request.method === "POST") {

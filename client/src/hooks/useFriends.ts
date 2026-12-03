@@ -5,6 +5,7 @@ import {
   type Friend,
   type FriendRequest
 } from "../services/friendService";
+import { loadProfile } from "../utils/profile";
 
 export function useFriends() {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -40,30 +41,24 @@ export function useFriends() {
     return () => window.removeEventListener(FRIENDS_UPDATED_EVENT, handleUpdate);
   }, [refresh]);
 
-  const sendRequest = useCallback(
-    async (userId: string) => {
-      setBusyId(userId);
-      await localFriendService.sendRequest(userId);
-      setOutgoingIds(localFriendService.getOutgoingIds());
-      setBusyId(null);
-    },
-    []
-  );
+  const sendRequest = useCallback(async (userId: string) => {
+    setBusyId(userId);
+    await localFriendService.sendRequest(userId, loadProfile());
+    setOutgoingIds(localFriendService.getOutgoingIds());
+    setBusyId(null);
+  }, []);
 
-  const cancelRequest = useCallback(
-    async (userId: string) => {
-      setBusyId(userId);
-      await localFriendService.cancelOutgoingRequest(userId);
-      setOutgoingIds(localFriendService.getOutgoingIds());
-      setBusyId(null);
-    },
-    []
-  );
+  const cancelRequest = useCallback(async (userId: string) => {
+    setBusyId(userId);
+    await localFriendService.cancelOutgoingRequest(userId, loadProfile().playerId);
+    setOutgoingIds(localFriendService.getOutgoingIds());
+    setBusyId(null);
+  }, []);
 
   const acceptRequest = useCallback(
     async (requestId: string) => {
       setBusyId(requestId);
-      await localFriendService.acceptRequest(requestId);
+      await localFriendService.acceptRequest(requestId, loadProfile().playerId);
       await refresh();
       setBusyId(null);
     },
@@ -73,7 +68,7 @@ export function useFriends() {
   const rejectRequest = useCallback(
     async (requestId: string) => {
       setBusyId(requestId);
-      await localFriendService.rejectRequest(requestId);
+      await localFriendService.rejectRequest(requestId, loadProfile().playerId);
       await refresh();
       setBusyId(null);
     },
@@ -83,7 +78,7 @@ export function useFriends() {
   const removeFriend = useCallback(
     async (userId: string) => {
       setBusyId(userId);
-      await localFriendService.removeFriend(userId);
+      await localFriendService.removeFriend(userId, loadProfile().playerId);
       await refresh();
       setBusyId(null);
     },
@@ -91,7 +86,7 @@ export function useFriends() {
   );
 
   const searchPlayers = useCallback(async (query: string) => {
-    return localFriendService.searchFriends(query);
+    return localFriendService.searchFriends(query, loadProfile().playerId);
   }, []);
 
   return {

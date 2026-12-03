@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  BarChart3,
   Bell,
   CheckCheck,
+  Clock,
+  Flame,
   Gamepad2,
   Home as HomeIcon,
   QrCode,
   Settings as SettingsIcon,
   Sparkles,
+  Star,
+  Trophy,
   Users
 } from "lucide-react";
 import type { GameId } from "@shared/engine";
@@ -21,7 +26,8 @@ import {
 } from "../utils/profile";
 import { useFriends } from "../hooks/useFriends";
 import { formatRelativeTime, useDashboard } from "../hooks/useDashboard";
-import type { Friend } from "../services/friendService";
+import { useCareerStats } from "../hooks/useCareerStats";
+import { askToJoinFriendRoom, type Friend } from "../services/friendService";
 import { DashboardHeader } from "../components/dashboard/DashboardHeader";
 import { DashboardHero } from "../components/dashboard/DashboardHero";
 import { DASHBOARD_GAMES, GameCarousel } from "../components/dashboard/GameCarousel";
@@ -37,14 +43,23 @@ import { BottomSheet } from "../components/common/BottomSheet";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
 import { Friends } from "./Friends";
+import { Stats } from "./Stats";
 
 interface HomeProps {
   profile: GuestProfile;
+  pendingJoinRoomCode?: string | null;
+  onMarkPendingJoinRoom?: (roomCode: string | null) => void;
   onUpdateProfile: (next: GuestProfile) => void;
   onJoinRoom: (roomCode: string, preferredGame?: GameId) => void;
 }
 
-export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
+export function Home({
+  profile,
+  pendingJoinRoomCode = null,
+  onMarkPendingJoinRoom,
+  onUpdateProfile,
+  onJoinRoom
+}: HomeProps) {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [friendsInitialSection, setFriendsInitialSection] = useState<"friends" | "requests">("friends");
 
@@ -61,6 +76,12 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
   const [showCustomAvatar, setShowCustomAvatar] = useState(false);
   const [showAllActivity, setShowAllActivity] = useState(false);
   const [heroCelebrating, setHeroCelebrating] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  const { stats, rank } = useCareerStats();
+  const winsByGame = Object.fromEntries(
+    Object.entries(stats.perGame).map(([k, v]) => [k, v.wins])
+  );
 
   const {
     friends,
@@ -161,6 +182,27 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
     setShowCreateSheet(true);
   };
 
+  const handleAskToJoinFriend = async (friend: Friend) => {
+    if (!friend.roomCode) {
+      handleInviteFriend(friend);
+      return;
+    }
+    const res = await askToJoinFriendRoom(friend.roomCode, profile);
+    if (res.status === "accepted" || res.status === "already_in_room") {
+      onMarkPendingJoinRoom?.(null);
+      onJoinRoom(friend.roomCode, res.game ?? friend.currentGame);
+      return;
+    }
+    if (res.ok && res.status === "pending") {
+      onMarkPendingJoinRoom?.(friend.roomCode);
+      setStatusNotice(`Asked ${friend.username} to join room ${friend.roomCode}!`);
+      window.setTimeout(() => setStatusNotice(null), 4000);
+      return;
+    }
+    setStatusNotice(`${friend.username}'s room is no longer open.`);
+    window.setTimeout(() => setStatusNotice(null), 3200);
+  };
+
   return (
     <div className="mobile-dashboard-root flex">
       {/* Desktop / Tablet Sidebar (Part 8.5) */}
@@ -177,6 +219,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
               [
                 { id: "home", label: "Home", icon: HomeIcon },
                 { id: "games", label: "Our Games", icon: Gamepad2 },
+                { id: "stats", label: "Stats & Ranks", icon: BarChart3 },
                 { id: "friends", label: "Friends", icon: Users, badge: requests.length },
                 { id: "settings", label: "Settings", icon: SettingsIcon }
               ] as const
@@ -230,7 +273,29 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
             onAddCoins={() => setShowWallet(true)}
             onOpenNotifications={() => setShowNotifications(true)}
             onOpenProfile={() => setShowProfileMenu(true)}
+            onOpenSettings={() => setActiveTab("settings")}
           />
+
+          {(statusNotice || pendingJoinRoomCode) && (
+            <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-2xl border border-[#FFD43B]/45 bg-[#34145B] px-3 py-2 text-xs font-bold text-white shadow-lg">
+              <div className="flex items-center gap-2">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#FFD43B] animate-pulse" />
+                <span>
+                  {statusNotice ??
+                    `Waiting for host approval to join room ${pendingJoinRoomCode}...`}
+                </span>
+              </div>
+              {pendingJoinRoomCode && (
+                <button
+                  type="button"
+                  onClick={() => onMarkPendingJoinRoom?.(null)}
+                  className="rounded-lg bg-white/15 px-2 py-0.5 text-[10px] font-black text-[#D8C9EA]"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          )}
 
           {activeTab === "home" && (
             <main>
@@ -240,7 +305,36 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                 celebrating={heroCelebrating}
               />
 
+              {/* Compact Career Summary Strip */}
+              <div className="mx-3 mt-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("stats")}
+                  className="gm-panel flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition active:scale-[0.99]"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs font-extrabold">
+                    <span className="inline-flex items-center gap-1 text-[#FFD43B]">
+                      <Trophy className="h-3.5 w-3.5" />
+                      {stats.totalWins} Wins
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#E9D5FF]">
+                      <Star className="h-3.5 w-3.5 fill-[#FFD43B] text-[#FFD43B]" />
+                      {stats.totalPoints.toLocaleString()} pts
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#FF9E24]">
+                      <Flame className="h-3.5 w-3.5 fill-[#FF9E24]" />
+                      {stats.bestStreak} Streak
+                    </span>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#942EFF]/35 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                    <span>{rank.badge} Stats</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </button>
+              </div>
+
               <GameCarousel
+                winsByGame={winsByGame}
                 onSelectGame={handleQuickGameClick}
                 onSeeAll={() => setActiveTab("games")}
               />
@@ -257,7 +351,16 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                   setFriendsInitialSection("requests");
                   setActiveTab("friends");
                 }}
-                onSelectFriend={handleInviteFriend}
+                onSelectFriend={(friend) => {
+                  if (
+                    (friend.status === "in-room" || friend.status === "in-game") &&
+                    friend.roomCode
+                  ) {
+                    void handleAskToJoinFriend(friend);
+                  } else {
+                    handleInviteFriend(friend);
+                  }
+                }}
               />
 
               <RecentActivity
@@ -286,6 +389,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
                   <GameCard
                     key={game.id}
                     {...game}
+                    wins={winsByGame[game.id] ?? 0}
                     fullWidth
                     onPlay={handleQuickGameClick}
                   />
@@ -294,11 +398,22 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
             </main>
           )}
 
+          {activeTab === "stats" && (
+            <Stats
+              stats={stats}
+              profile={profile}
+              coins={coins}
+              onBack={() => setActiveTab("home")}
+              onPlayGame={handleQuickGameClick}
+            />
+          )}
+
           {activeTab === "friends" && (
             <Friends
               friends={friends}
               requests={requests}
               busyId={busyId}
+              pendingJoinRoomCode={pendingJoinRoomCode}
               initialView={friendsInitialSection}
               onBack={() => setActiveTab("home")}
               onOpenAddFriend={() => setShowAddFriendSheet(true)}
@@ -306,6 +421,7 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
               onRejectRequest={rejectRequest}
               onRemoveFriend={removeFriend}
               onInviteFriendToPlay={handleInviteFriend}
+              onAskToJoinFriend={(friend) => void handleAskToJoinFriend(friend)}
             />
           )}
 
@@ -698,16 +814,28 @@ export function Home({ profile, onUpdateProfile, onJoinRoom }: HomeProps) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setShowProfileMenu(false);
-              setActiveTab("settings");
-            }}
-            className="w-full rounded-2xl bg-[#942EFF] py-2.5 text-sm font-extrabold text-white"
-          >
-            Edit Profile & Avatar
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowProfileMenu(false);
+                setActiveTab("stats");
+              }}
+              className="w-full rounded-2xl bg-[#34145B] py-2.5 text-sm font-extrabold text-[#FFD43B] ring-1 ring-[#FFD43B]/40"
+            >
+              View Stats
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowProfileMenu(false);
+                setActiveTab("settings");
+              }}
+              className="w-full rounded-2xl bg-[#942EFF] py-2.5 text-sm font-extrabold text-white"
+            >
+              Edit Profile
+            </button>
+          </div>
         </div>
       </Modal>
 

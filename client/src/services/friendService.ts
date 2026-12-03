@@ -1,6 +1,7 @@
 import type { GameId } from "@shared/engine";
+import type { GuestProfile } from "../utils/profile";
 
-export type FriendStatus = "online" | "offline" | "in-game";
+export type FriendStatus = "online" | "offline" | "in-room" | "in-game";
 export type FriendRequestStatus = "pending" | "accepted" | "rejected" | "cancelled";
 export type ActivityType =
   | "uno_win"
@@ -17,6 +18,10 @@ export interface Friend {
   friendCode: string;
   status: FriendStatus;
   currentGame?: GameId;
+  roomCode?: string;
+  roomPhase?: string;
+  playerCount?: number;
+  maxPlayers?: number;
 }
 
 export interface FriendRequest {
@@ -38,16 +43,28 @@ export interface FriendActivity {
   createdAt: number;
 }
 
+export interface IncomingRoomSignal {
+  id: string;
+  kind: "room_invite" | "join_accepted" | "join_rejected";
+  fromId: string;
+  fromName: string;
+  fromAvatar: string;
+  toId: string;
+  roomCode: string;
+  game?: GameId;
+  createdAt: number;
+}
+
 export interface FriendService {
   getFriends(): Promise<Friend[]>;
   getRequests(): Promise<FriendRequest[]>;
   getSuggestedPlayers(): Promise<Friend[]>;
-  searchFriends(query: string): Promise<Friend[]>;
-  sendRequest(userId: string): Promise<void>;
-  cancelOutgoingRequest(userId: string): Promise<void>;
-  acceptRequest(requestId: string): Promise<void>;
-  rejectRequest(requestId: string): Promise<void>;
-  removeFriend(userId: string): Promise<void>;
+  searchFriends(query: string, viewerId?: string): Promise<Friend[]>;
+  sendRequest(userId: string, viewer?: GuestProfile): Promise<void>;
+  cancelOutgoingRequest(userId: string, viewerId?: string): Promise<void>;
+  acceptRequest(requestId: string, viewerId?: string): Promise<void>;
+  rejectRequest(requestId: string, viewerId?: string): Promise<void>;
+  removeFriend(userId: string, viewerId?: string): Promise<void>;
   receiveRoomFriendRequest(player: { id: string; username: string; avatar: string }): Promise<void>;
   upsertRoomFriend(player: { id: string; username: string; avatar: string }): Promise<void>;
 }
@@ -157,15 +174,178 @@ function saveStore(store: SocialStore): void {
   }
 }
 
-/**
- * Local client-side friend service preview.
- * Real cross-device presence & friendships require a persistent backend service.
- */
+export function applyServerSocialSnapshot(payload: {
+  presences?: Friend[];
+  hubFriendIds?: string[];
+  incomingRequests?: FriendRequest[];
+  outgoingIds?: string[];
+}): void {
+  const store = loadStore();
+  let changed = false;
+
+  const presenceMap = new Map<string, Friend>();
+  for (const p of payload.presences ?? []) {
+    presenceMap.set(p.id, p);
+  }
+
+  // Merge live presence updates for existing friends & add any confirmed hub friends
+  const nextFriendsMap = new Map<string, Friend>();
+  for (const f of store.friends) {
+    const live = presenceMap.get(f.id);
+    if (live) {
+      const merged: Friend = {
+        ...f,
+        username: live.username || f.username,
+        avatar: live.avatar || f.avatar,
+        friendCode: live.friendCode || f.friendCode,
+        status: live.status,
+        currentGame: live.currentGame,
+        roomCode: live.roomCode,
+        roomPhase: live.roomPhase,
+        playerCount: live.playerCount,
+        maxPlayers: live.maxPlayers
+      };
+      if (JSON.stringify(merged) !== JSON.stringify(f)) changed = true;
+      nextFriendsMap.set(f.id, merged);
+    } else {
+      nextFriendsMap.set(f.id, f);
+    }
+  }
+
+  for (const hubId of payload.hubFriendIds ?? []) {
+    if (!nextFriendsMap.has(hubId)) {
+      const live = presenceMap.get(hubId);
+      nextFriendsMap.set(
+        hubId,
+        live ?? {
+          id: hubId,
+          username: hubId.slice(0, 12),
+          avatar: "/assets/avatars/avatar-default.jpg",
+          friendCode: `GAMIGO-${hubId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`,
+          status: "offline"
+        }
+      );
+      changed = true;
+    }
+  }
+
+  // Merge incoming friend requests from server (keeping local demo requests)
+  const nextReqMap = new Map<string, FriendRequest>();
+  for (const r of store.requests) {
+    if (!r.id.startsWith("frq_")) {
+      nextReqMap.set(r.id, r);
+    }
+  }
+  for (const srvReq of payload.incomingRequests ?? []) {
+    if (!nextFriendsMap.has(srvReq.fromUserId)) {
+      nextReqMap.set(srvReq.id, srvReq);
+    }
+  }
+  const nextReqs = Array.from(nextReqMap.values()).sort((a, b) => b.createdAt - a.createdAt);
+  if (JSON.stringify(nextReqs) !== JSON.stringify(store.requests)) {
+    changed = true;
+  }
+
+  const nextOutgoing = Array.from(
+    new Set([...store.outgoingIds.filter((id) => id.startsWith("sug_") || id.startsWith("fr_")), ...(payload.outgoingIds ?? [])])
+  ).filter((id) => !nextFriendsMap.has(id));
+  if (JSON.stringify(nextOutgoing) !== JSON.stringify(store.outgoingIds)) {
+    changed = true;
+  }
+
+  if (changed) {
+    saveStore({
+      friends: Array.from(nextFriendsMap.values()),
+      requests: nextReqs,
+      outgoingIds: nextOutgoing
+    });
+  }
+}
+
+export async function askToJoinFriendRoom(
+  roomCode: string,
+  profile: GuestProfile
+): Promise<{
+  ok: boolean;
+  status?: "pending" | "accepted" | "already_in_room" | "empty_room";
+  game?: GameId;
+}> {
+  try {
+    const res = await fetch("/api/social/join-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        roomCode,
+        playerId: profile.playerId,
+        name: profile.name,
+        avatar: profile.avatar,
+        avatarUrl: profile.avatarUrl.startsWith("data:")
+          ? "/assets/avatars/avatar-default.jpg"
+          : profile.avatarUrl,
+        color: profile.color
+      })
+    });
+    if (!res.ok) return { ok: false };
+    return (await res.json()) as {
+      ok: boolean;
+      status?: "pending" | "accepted" | "already_in_room" | "empty_room";
+      game?: GameId;
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function sendRoomInviteToFriend(
+  profile: GuestProfile,
+  toFriendId: string,
+  roomCode: string,
+  game?: GameId
+): Promise<boolean> {
+  try {
+    const res = await fetch("/api/social/room-invite", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fromId: profile.playerId,
+        fromName: profile.name,
+        fromAvatar: profile.avatarUrl.startsWith("data:")
+          ? "/assets/avatars/avatar-default.jpg"
+          : profile.avatarUrl,
+        toId: toFriendId,
+        roomCode,
+        game
+      })
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function ackRoomSignals(viewerId: string, signalIds: string[]): Promise<void> {
+  if (signalIds.length === 0) return;
+  try {
+    await fetch("/api/social/signal-ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ viewerId, signalIds })
+    });
+  } catch {
+    // Ignore offline errors
+  }
+}
+
 export const localFriendService: FriendService & {
   getOutgoingIds(): string[];
+  getLocalFriendIds(): string[];
 } = {
   getOutgoingIds() {
     return loadStore().outgoingIds;
+  },
+
+  getLocalFriendIds() {
+    return loadStore().friends.map((f) => f.id);
   },
 
   async getFriends() {
@@ -179,65 +359,165 @@ export const localFriendService: FriendService & {
   async getSuggestedPlayers() {
     const store = loadStore();
     const existingIds = new Set(store.friends.map((f) => f.id));
+    try {
+      const res = await fetch("/api/social/search?q=");
+      if (res.ok) {
+        const data = (await res.json()) as { players?: Friend[] };
+        if (Array.isArray(data.players) && data.players.length > 0) {
+          const merged = new Map<string, Friend>();
+          for (const p of data.players) {
+            if (!existingIds.has(p.id)) merged.set(p.id, p);
+          }
+          for (const s of SUGGESTED_DIRECTORY) {
+            if (!existingIds.has(s.id) && !merged.has(s.id)) merged.set(s.id, s);
+          }
+          return Array.from(merged.values());
+        }
+      }
+    } catch {
+      // Offline fallback
+    }
     return SUGGESTED_DIRECTORY.filter((p) => !existingIds.has(p.id));
   },
 
-  async searchFriends(query: string) {
+  async searchFriends(query: string, viewerId = "") {
     const q = query.trim().toLowerCase();
     const store = loadStore();
-    const all = [...SUGGESTED_DIRECTORY, ...store.friends];
-    if (!q) return SUGGESTED_DIRECTORY;
-    return all.filter(
-      (f) =>
-        f.username.toLowerCase().includes(q) ||
-        f.friendCode.toLowerCase().includes(q)
-    );
+    const map = new Map<string, Friend>();
+    try {
+      const res = await fetch(
+        `/api/social/search?q=${encodeURIComponent(query)}&viewerId=${encodeURIComponent(viewerId)}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { players?: Friend[] };
+        for (const p of data.players ?? []) {
+          map.set(p.id, p);
+        }
+      }
+    } catch {
+      // Offline fallback
+    }
+    for (const s of SUGGESTED_DIRECTORY) {
+      if (!q || s.username.toLowerCase().includes(q) || s.friendCode.toLowerCase().includes(q)) {
+        if (!map.has(s.id)) map.set(s.id, s);
+      }
+    }
+    for (const f of store.friends) {
+      if (!q || f.username.toLowerCase().includes(q) || f.friendCode.toLowerCase().includes(q)) {
+        if (!map.has(f.id)) map.set(f.id, f);
+      }
+    }
+    return Array.from(map.values());
   },
 
-  async sendRequest(userId: string) {
+  async sendRequest(userId: string, viewer?: GuestProfile) {
     const store = loadStore();
     if (!store.outgoingIds.includes(userId)) {
       store.outgoingIds = [...store.outgoingIds, userId];
       saveStore(store);
     }
+    if (viewer && !userId.startsWith("sug_") && !userId.startsWith("fr_")) {
+      try {
+        await fetch("/api/social/friend-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send",
+            fromId: viewer.playerId,
+            fromName: viewer.name,
+            fromAvatar: viewer.avatarUrl.startsWith("data:")
+              ? "/assets/avatars/avatar-default.jpg"
+              : viewer.avatarUrl,
+            toId: userId
+          })
+        });
+      } catch {
+        // Offline fallback
+      }
+    }
   },
 
-  async cancelOutgoingRequest(userId: string) {
+  async cancelOutgoingRequest(userId: string, viewerId?: string) {
     const store = loadStore();
     store.outgoingIds = store.outgoingIds.filter((id) => id !== userId);
     saveStore(store);
+    if (viewerId) {
+      try {
+        await fetch("/api/social/friend-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "cancel", fromId: viewerId, toId: userId })
+        });
+      } catch {
+        // Ignore
+      }
+    }
   },
 
-  async acceptRequest(requestId: string) {
+  async acceptRequest(requestId: string, viewerId?: string) {
     const store = loadStore();
     const req = store.requests.find((r) => r.id === requestId);
-    if (!req) return;
-    store.requests = store.requests.filter((r) => r.id !== requestId);
-    if (!store.friends.some((f) => f.id === req.fromUserId)) {
-      store.friends = [
-        {
-          id: req.fromUserId,
-          username: req.username,
-          avatar: req.avatar,
-          friendCode: `GAMIGO-${Math.floor(1000 + Math.random() * 8999)}`,
-          status: "online"
-        },
-        ...store.friends
-      ];
+    if (req) {
+      store.requests = store.requests.filter((r) => r.id !== requestId);
+      if (!store.friends.some((f) => f.id === req.fromUserId)) {
+        store.friends = [
+          {
+            id: req.fromUserId,
+            username: req.username,
+            avatar: req.avatar,
+            friendCode: `GAMIGO-${req.fromUserId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`,
+            status: "online"
+          },
+          ...store.friends
+        ];
+      }
+      saveStore(store);
     }
-    saveStore(store);
+    if (viewerId && requestId.startsWith("frq_")) {
+      try {
+        await fetch("/api/social/friend-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "accept", requestId, viewerId })
+        });
+      } catch {
+        // Ignore
+      }
+    }
   },
 
-  async rejectRequest(requestId: string) {
+  async rejectRequest(requestId: string, viewerId?: string) {
     const store = loadStore();
     store.requests = store.requests.filter((r) => r.id !== requestId);
     saveStore(store);
+    if (viewerId && requestId.startsWith("frq_")) {
+      try {
+        await fetch("/api/social/friend-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reject", requestId, viewerId })
+        });
+      } catch {
+        // Ignore
+      }
+    }
   },
 
-  async removeFriend(userId: string) {
+  async removeFriend(userId: string, viewerId?: string) {
     const store = loadStore();
     store.friends = store.friends.filter((f) => f.id !== userId);
     saveStore(store);
+    if (viewerId) {
+      try {
+        await fetch("/api/social/friend-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "remove", fromId: viewerId, toId: userId })
+        });
+      } catch {
+        // Ignore
+      }
+    }
   },
 
   async receiveRoomFriendRequest(player: { id: string; username: string; avatar: string }) {
@@ -274,7 +554,7 @@ export const localFriendService: FriendService & {
           id: player.id,
           username: player.username,
           avatar: player.avatar,
-          friendCode: `GAMIGO-${Math.floor(1000 + Math.random() * 8999)}`,
+          friendCode: `GAMIGO-${player.id.replace(/^p_/, "").slice(0, 5).toUpperCase()}`,
           status: "online"
         },
         ...store.friends

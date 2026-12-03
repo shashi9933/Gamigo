@@ -1,15 +1,30 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, MessageCircle, Share2, X } from "lucide-react";
+import { Check, Copy, MessageCircle, Send, Share2, X } from "lucide-react";
+import type { GameId } from "@shared/engine";
+import { useFriends } from "../hooks/useFriends";
+import { sendRoomInviteToFriend } from "../services/friendService";
+import { loadProfile } from "../utils/profile";
 
 interface InviteModalProps {
   roomCode: string;
+  selectedGame?: GameId;
+  existingPlayerIds?: string[];
   onClose: () => void;
 }
 
-export function InviteModal({ roomCode, onClose }: InviteModalProps) {
+export function InviteModal({
+  roomCode,
+  selectedGame,
+  existingPlayerIds = [],
+  onClose
+}: InviteModalProps) {
   const [copied, setCopied] = useState(false);
+  const [invitedIds, setInvitedIds] = useState<Set<string>>(() => new Set());
+  const { friends } = useFriends();
   const shareUrl = `${window.location.origin}/?room=${roomCode}`;
+  const inRoomSet = new Set(existingPlayerIds);
+  const invitableFriends = friends.filter((f) => !inRoomSet.has(f.id));
 
   const handleCopy = async () => {
     try {
@@ -94,6 +109,71 @@ export function InviteModal({ roomCode, onClose }: InviteModalProps) {
               <span>Share</span>
             </button>
           </div>
+
+          {invitableFriends.length > 0 && (
+            <div className="mt-2 w-full border-t border-white/10 pt-3">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Add / Invite Friends Directly
+              </p>
+              <div className="max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+                {invitableFriends.map((f) => {
+                  const invited = invitedIds.has(f.id);
+                  return (
+                    <div
+                      key={f.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-2.5 py-1.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <img
+                          src={f.avatar}
+                          alt={f.username}
+                          className="h-7 w-7 rounded-full object-cover"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-white">{f.username}</p>
+                          <p className="text-[10px] text-[var(--text-muted)] capitalize">
+                            {f.status.replace("-", " ")}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={invited}
+                        onClick={async () => {
+                          const ok = await sendRoomInviteToFriend(
+                            loadProfile(),
+                            f.id,
+                            roomCode,
+                            selectedGame
+                          );
+                          if (ok || f.id.startsWith("fr_")) {
+                            setInvitedIds((prev) => new Set(prev).add(f.id));
+                          }
+                        }}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold active:scale-95 ${
+                          invited
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-[#942EFF] text-white"
+                        }`}
+                      >
+                        {invited ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            <span>Invited</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3 w-3" />
+                            <span>Invite</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

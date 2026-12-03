@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Crown, RotateCcw } from "lucide-react";
+import { Coins, Crown, Flame, RotateCcw, Star } from "lucide-react";
+import { useLastMatchReward } from "../../../hooks/useCareerStats";
 
 interface GameResultModalProps {
   open: boolean;
@@ -28,7 +29,9 @@ export function GameResultModal({
   onBackToLobby,
   extraContent
 }: GameResultModalProps) {
+  const lastReward = useLastMatchReward();
   if (!open) return null;
+  const showReward = Boolean(lastReward && Date.now() - lastReward.recordedAt < 10 * 60_000);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
@@ -73,6 +76,38 @@ export function GameResultModal({
         )}
 
         <p className="mt-1.5 text-xs font-semibold text-[#D8C9EA]">{subtitle}</p>
+
+        {showReward && lastReward && (
+          <div className="mt-3 space-y-1.5 rounded-2xl border border-[#BD83FF]/30 bg-[#170B2B]/90 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-black">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#942EFF]/30 px-2 py-0.5 text-[#E9D5FF]">
+                <Star className="h-3 w-3 fill-[#FFD43B] text-[#FFD43B]" />+
+                {lastReward.pointsEarned} Pts
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD43B]/20 px-2 py-0.5 text-[#FFD43B]">
+                <Coins className="h-3 w-3" />+{lastReward.coinsEarned}
+              </span>
+              {lastReward.newStreak >= 2 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FF9E24]/25 px-2 py-0.5 text-[#FF9E24]">
+                  <Flame className="h-3 w-3 fill-[#FF9E24]" />
+                  {lastReward.newStreak} Streak
+                </span>
+              )}
+            </div>
+            {lastReward.newlyUnlockedAchievements.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
+                {lastReward.newlyUnlockedAchievements.map((ach) => (
+                  <span
+                    key={ach.id}
+                    className="rounded-full bg-[#19E58B]/20 px-2 py-0.5 text-[10px] font-extrabold text-[#19E58B]"
+                  >
+                    {ach.badge} Unlocked: {ach.title} (+{ach.rewardCoins})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {extraContent && <div className="mt-3">{extraContent}</div>}
 

@@ -1,7 +1,7 @@
-import { Gamepad2, Home, Settings, Users } from "lucide-react";
+import { BarChart3, Gamepad2, Home, Users } from "lucide-react";
 import { Badge } from "../common/Badge";
 
-export type NavTab = "home" | "games" | "friends" | "settings";
+export type NavTab = "home" | "games" | "stats" | "friends" | "settings";
 
 interface MobileBottomNavProps {
   activeTab: NavTab;
@@ -64,6 +64,16 @@ export function MobileBottomNav({
             </button>
           </div>
 
+          {/* Stats */}
+          <button
+            type="button"
+            onClick={() => onSelectTab("stats")}
+            className={`flex h-12 w-16 flex-col items-center justify-center gap-0.5 transition active:scale-95 ${tabClass("stats")}`}
+          >
+            <BarChart3 className="h-5 w-5" />
+            <span className="text-[11px] font-bold">Stats</span>
+          </button>
+
           {/* Friends */}
           <button
             type="button"
@@ -76,16 +86,6 @@ export function MobileBottomNav({
               count={pendingFriendCount}
               className="absolute right-2 top-0.5"
             />
-          </button>
-
-          {/* Settings */}
-          <button
-            type="button"
-            onClick={() => onSelectTab("settings")}
-            className={`flex h-12 w-16 flex-col items-center justify-center gap-0.5 transition active:scale-95 ${tabClass("settings")}`}
-          >
-            <Settings className="h-5 w-5" />
-            <span className="text-[11px] font-bold">Settings</span>
           </button>
         </div>
       </div>
