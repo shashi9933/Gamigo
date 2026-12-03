@@ -33,10 +33,10 @@ export function PokerPlayerSeats({
   const winnerIds = new Set(state.showdownWinners.flatMap((w) => w.playerIds));
   const highlightSet = new Set(state.winningCardsHighlight);
   const seats = computeOvalSeats(state.playerOrder, viewerId, {
-    rx: 43,
-    ry: 37,
+    rx: 45,
+    ry: 42,
     cx: 50,
-    cy: 56
+    cy: 53
   });
 
   return (
@@ -51,14 +51,18 @@ export function PokerPlayerSeats({
         const isSB = idx === state.smallBlindIndex;
         const isBB = idx === state.bigBlindIndex;
 
-        const { style: posStyle, isRightSide } = getOvalSeatPlacement(seat, 56);
+        const { style: posStyle, isRightSide, isTopSeat } = getOvalSeatPlacement(seat, 53);
 
         return (
           <div
             key={pid}
             style={posStyle}
-            className={`pointer-events-auto absolute flex items-center gap-1.5 transition-transform duration-200 ${
-              isRightSide ? "flex-row-reverse" : "flex-row"
+            className={`pointer-events-auto absolute flex items-center transition-transform duration-200 ${
+              isTopSeat
+                ? "flex-row gap-1.5"
+                : isRightSide
+                  ? "flex-row-reverse gap-1 sm:gap-1.5"
+                  : "flex-row gap-1 sm:gap-1.5"
             }`}
           >
             <div className="relative flex flex-col items-center">

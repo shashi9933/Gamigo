@@ -57,10 +57,10 @@ export function UnoPlayerSeats({
 }: UnoPlayerSeatsProps) {
   const currentTurnId = state.playerOrder[state.currentTurnIndex];
   const seats = computeOvalSeats(state.playerOrder, viewerId, {
-    rx: 43,
-    ry: 37,
+    rx: 45,
+    ry: 42,
     cx: 50,
-    cy: 56
+    cy: 53
   });
 
   return (
@@ -72,14 +72,18 @@ export function UnoPlayerSeats({
         const isTurn = state.phase === "playing" && currentTurnId === pid;
         const isCatchable = state.catchablePlayerIds.includes(pid);
         const isWinner = state.roundWinnerId === pid;
-        const { style: posStyle, isRightSide } = getOvalSeatPlacement(seat, 56);
+        const { style: posStyle, isRightSide, isTopSeat } = getOvalSeatPlacement(seat, 53);
 
         return (
           <div
             key={pid}
             style={posStyle}
-            className={`pointer-events-auto absolute flex items-center gap-1.5 transition-transform duration-200 ${
-              isRightSide ? "flex-row-reverse" : "flex-row"
+            className={`pointer-events-auto absolute flex items-center transition-transform duration-200 ${
+              isTopSeat
+                ? "flex-col gap-0.5 sm:flex-row sm:gap-1.5"
+                : isRightSide
+                  ? "flex-row-reverse gap-1 sm:gap-1.5"
+                  : "flex-row gap-1 sm:gap-1.5"
             }`}
           >
             <div className="flex flex-col items-center">

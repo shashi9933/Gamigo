@@ -60,10 +60,10 @@ export function Uno3DTable({
   useEffect(() => {
     const actingId = prevTurnIdRef.current;
     const seats = computeOvalSeats(state.playerOrder, viewerId, {
-      rx: 43,
-      ry: 37,
+      rx: 45,
+      ry: 42,
       cx: 50,
-      cy: 56
+      cy: 53
     });
     const actingSeat = seats.find((s) => s.playerId === actingId);
     const vec = actingSeat
@@ -102,21 +102,26 @@ export function Uno3DTable({
       style={
         {
           left: "50%",
-          top: "56%",
-          transform: "translate(-50%, -50%)",
+          top: "54%",
           background:
             boardTheme?.tableFeltBg ??
             "radial-gradient(ellipse at center, #25194d 0%, #150d30 100%)",
-          border: `4px solid ${ringColor}`,
-          boxShadow: `0 0 30px ${ringColor}88, inset 0 0 32px rgba(0,0,0,0.55)`
+          "--uno-ring-color": ringColor,
+          "--uno-ring-glow": `${ringColor}88`
         } as React.CSSProperties
       }
-      className="uno-wooden-table absolute z-10 flex h-[50%] min-h-[132px] max-h-[212px] w-[clamp(200px,68vw,520px)] items-center justify-center rounded-[999px] transition-[background,border-color,box-shadow] duration-300 sm:w-[54%]"
+      className="uno-wooden-table absolute z-10 flex h-[52%] min-h-[120px] max-h-[370px] w-[56%] min-w-[186px] max-w-[680px] items-center justify-center rounded-[999px] transition-[background,box-shadow] duration-300 sm:w-[58%] landscape:w-[54%] lg:w-[60%]"
     >
+      {/* Inner recessed 3D tabletop border track + center spotlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-3 rounded-[999px] border border-white/15 bg-[radial-gradient(circle_at_50%_42%,rgba(255,255,255,0.12),transparent_68%)] shadow-inner"
+      />
+
       {/* Animated Glowing Direction Elliptical Ring */}
       <svg
         viewBox="0 0 260 150"
-        className={`pointer-events-none absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)] opacity-75 ${
+        className={`pointer-events-none absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)] opacity-85 ${
           state.direction === 1 ? "animate-uno-ring-cw" : "animate-uno-ring-ccw"
         }`}
       >
@@ -127,7 +132,7 @@ export function Uno3DTable({
           ry="60"
           fill="none"
           stroke={ringColor}
-          strokeWidth="2.5"
+          strokeWidth="3"
           strokeDasharray="24 18"
           strokeLinecap="round"
         />
@@ -135,20 +140,25 @@ export function Uno3DTable({
 
       {/* Pending Draw Stack Badge */}
       {state.pendingDrawCount > 0 && (
-        <div className="absolute -top-3 z-20 rounded-full bg-[#FF304D] px-3 py-0.5 text-xs font-black text-white shadow-lg ring-2 ring-white animate-bounce">
+        <div
+          style={{ transform: "translateZ(26px) rotateX(-12deg)" }}
+          className="absolute -top-4 z-20 rounded-full bg-[#FF304D] px-3 py-0.5 text-xs font-black text-white shadow-lg ring-2 ring-white animate-bounce"
+        >
           +{state.pendingDrawCount} STACK
         </div>
       )}
 
-      {/* Draw Deck + Visibly Stacked Center Discard Pile */}
-      <div className="relative z-10 flex items-center gap-4 sm:gap-7">
+      {/* Draw Deck + Visibly Stacked Center Discard Pile (3D Elevated off tabletop) */}
+      <div
+        style={{ transform: "translateZ(18px) rotateX(-12deg)" }}
+        className="relative z-10 flex items-center gap-4 sm:gap-8"
+      >
         <div className="relative">
-          <span className="pointer-events-none absolute left-1 top-1 h-20 w-14 rounded-2xl border border-white/40 bg-[#1B1722] sm:h-24 sm:w-16" />
           <button
             type="button"
             disabled={!canDraw}
             onClick={onDrawCard}
-            className="uno-card-3d relative flex h-20 w-14 flex-col items-center justify-center rounded-2xl border-[3px] border-white bg-[#24202B] text-white transition active:scale-95 disabled:opacity-65 sm:h-24 sm:w-16"
+            className="uno-card-3d uno-deck-stack relative flex h-20 w-14 flex-col items-center justify-center rounded-2xl border-[3px] border-white bg-[#24202B] text-white transition active:scale-95 disabled:opacity-65 sm:h-24 sm:w-16"
             aria-label="Draw card"
           >
             <div className="flex h-10 w-8 -rotate-12 items-center justify-center rounded-full bg-[#FF304D] sm:h-12 sm:w-10">

@@ -746,7 +746,11 @@ export function LudoBoard({
     const totalSegs = Math.max(1, waypoints.length - 1);
     const totalHopMs = totalSegs * STEP_MS;
 
+    let moveCompleted = false;
+
     const finishMove = () => {
+      if (moveCompleted) return;
+      moveCompleted = true;
       if (flashElRef.current) flashElRef.current.style.opacity = "0";
       const hopInner = tokenHopElsRef.current.get(moverKey);
       if (hopInner) hopInner.style.transform = "translate3d(-50%, -52%, 0)";
@@ -789,17 +793,26 @@ export function LudoBoard({
     };
 
     sched(() => {
-      const startedAt = performance.now();
+      let startedAt: number | null = null;
       let lastSeg = -1;
 
       const stepFrame = (now: number) => {
-        const elapsed = now - startedAt;
+        if (moveCompleted) return;
+        if (startedAt === null) startedAt = now;
+        const elapsed = Math.max(0, now - startedAt);
         const clamped = Math.min(elapsed, totalHopMs);
-        const rawSeg = Math.min(totalSegs - 1, Math.floor(clamped / STEP_MS));
-        const segT = Math.min(1, (clamped - rawSeg * STEP_MS) / STEP_MS);
+        const rawSeg = Math.max(0, Math.min(totalSegs - 1, Math.floor(clamped / STEP_MS)));
+        const segT = Math.max(0, Math.min(1, (clamped - rawSeg * STEP_MS) / STEP_MS));
 
-        const [x0, y0] = waypoints[rawSeg]!;
-        const [x1, y1] = waypoints[rawSeg + 1]!;
+        const pt0 = waypoints[rawSeg];
+        const pt1 = waypoints[rawSeg + 1];
+        if (!pt0 || !pt1) {
+          rafRef.current = null;
+          finishMove();
+          return;
+        }
+        const [x0, y0] = pt0;
+        const [x1, y1] = pt1;
 
         if (rawSeg !== lastSeg) {
           lastSeg = rawSeg;
@@ -837,6 +850,16 @@ export function LudoBoard({
       rafRef.current = window.requestAnimationFrame(stepFrame);
     }, rollWaitMs + 15);
 
+    // Watchdog: guarantee animation unlocks even if rAF is throttled/paused on mobile OS
+    sched(() => {
+      if (moveCompleted) return;
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      finishMove();
+    }, rollWaitMs + totalHopMs + 600);
+
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       timersRef.current = [];
@@ -844,6 +867,7 @@ export function LudoBoard({
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      if (flashElRef.current) flashElRef.current.style.opacity = "0";
       if (!finished && metaRef.current.lastMove && metaRef.current.lastMove.seq !== move.seq) {
         completedSeqRef.current = move.seq;
       }

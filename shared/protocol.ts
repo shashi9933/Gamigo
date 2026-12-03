@@ -127,6 +127,9 @@ export type ClientMessage =
       color: string;
     }
   | { type: "toggle_spectator"; spectator: boolean }
+  | { type: "toggle_ready" }
+  | { type: "suggest_game"; game: GameId }
+  | { type: "seat_poker_player"; playerId: string }
   | { type: "select_game"; game: GameId }
   | { type: "update_room_settings"; settings: Partial<RoomSettings> }
   | { type: "update_game_config"; game: GameId; config: Record<string, unknown> }
@@ -182,6 +185,17 @@ export const ClientMessageSchema = v.variant("type", [
   v.object({
     type: v.literal("toggle_spectator"),
     spectator: v.boolean()
+  }),
+  v.object({
+    type: v.literal("toggle_ready")
+  }),
+  v.object({
+    type: v.literal("suggest_game"),
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"])
+  }),
+  v.object({
+    type: v.literal("seat_poker_player"),
+    playerId: v.pipe(v.string(), v.minLength(1), v.maxLength(64))
   }),
   v.object({
     type: v.literal("select_game"),

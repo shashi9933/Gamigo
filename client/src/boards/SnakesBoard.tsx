@@ -808,12 +808,21 @@ export function SnakesBoard({
     }, 930);
 
     // Start single smooth 60/120fps rAF loop after 3D dice settle
+    let walkCompleted = false;
+    const runFinish = () => {
+      if (walkCompleted) return;
+      walkCompleted = true;
+      finishAnimation();
+    };
+
     sched(() => {
-      const startedAt = performance.now();
+      let startedAt: number | null = null;
       let lastSegIdx = -1;
 
       const stepFrame = (now: number) => {
-        const elapsed = now - startedAt;
+        if (walkCompleted) return;
+        if (startedAt === null) startedAt = now;
+        const elapsed = Math.max(0, now - startedAt);
         const clamped = Math.min(elapsed, totalWalkMs);
 
         let segIdx = segments.length - 1;
@@ -876,12 +885,22 @@ export function SnakesBoard({
           rafRef.current = window.requestAnimationFrame(stepFrame);
         } else {
           rafRef.current = null;
-          finishAnimation();
+          runFinish();
         }
       };
 
       rafRef.current = window.requestAnimationFrame(stepFrame);
     }, 960);
+
+    // Watchdog: guarantee animation unlocks even if rAF pauses on mobile OS
+    sched(() => {
+      if (walkCompleted) return;
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      runFinish();
+    }, 960 + totalWalkMs + 600);
 
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));

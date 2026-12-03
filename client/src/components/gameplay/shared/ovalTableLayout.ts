@@ -13,26 +13,29 @@ export interface OvalSeatPosition {
 export interface OvalSeatPlacement {
   style: CSSProperties;
   isRightSide: boolean;
+  isTopSeat: boolean;
 }
 
 /**
- * Returns non-clipping anchor CSS and horizontal orientation (`isRightSide`) for an opponent pod
- * so cards always sit beside the avatar facing inward toward the table without hitting the top rim.
+ * Returns non-clipping anchor CSS and horizontal orientation (`isRightSide`, `isTopSeat`) for an
+ * opponent pod so avatars & miniature cards stay completely outside the 3D oval table rim
+ * across portrait mobile, landscape mobile, tablet, and desktop.
  */
 export function getOvalSeatPlacement(
   seat: OvalSeatPosition,
-  centerYPct = 56
+  centerYPct = 54
 ): OvalSeatPlacement {
-  const isTopSeat = seat.yPct < 36;
+  const isTopSeat = seat.yPct < 33;
   const isRightSide = !isTopSeat && seat.xPct > 55;
-  const isSideMid = !isTopSeat && Math.abs(seat.yPct - centerYPct) < 18;
+  const isSideMid = !isTopSeat && Math.abs(seat.yPct - centerYPct) < 22;
 
   if (isTopSeat) {
     return {
       isRightSide: false,
+      isTopSeat: true,
       style: {
-        left: `${seat.xPct}%`,
-        top: "2%",
+        left: `${Math.max(16, Math.min(84, seat.xPct))}%`,
+        top: "1%",
         transform: "translate(-50%, 0)"
       }
     };
@@ -41,17 +44,22 @@ export function getOvalSeatPlacement(
   if (isSideMid) {
     return {
       isRightSide,
+      isTopSeat: false,
       style: isRightSide
-        ? { right: "1%", top: `${seat.yPct}%`, transform: "translate(0, -50%)" }
-        : { left: "1%", top: `${seat.yPct}%`, transform: "translate(0, -50%)" }
+        ? { right: "1.5%", top: `${seat.yPct}%`, transform: "translate(0, -50%)" }
+        : { left: "1.5%", top: `${seat.yPct}%`, transform: "translate(0, -50%)" }
     };
   }
 
+  const clampedX =
+    seat.xPct < 50 ? Math.max(4, Math.min(22, seat.xPct)) : Math.max(78, Math.min(96, seat.xPct));
+
   return {
     isRightSide,
+    isTopSeat: false,
     style: {
-      left: `${Math.max(14, Math.min(86, seat.xPct))}%`,
-      top: `${seat.yPct}%`,
+      left: `${clampedX}%`,
+      top: `${Math.max(16, Math.min(88, seat.yPct))}%`,
       transform: "translate(-50%, -50%)"
     }
   };

@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameId } from "@shared/engine";
-import type { ActivityType, FriendActivity } from "../services/friendService";
+import {
+  FRIENDS_UPDATED_EVENT,
+  localFriendService,
+  type ActivityType,
+  type FriendActivity,
+  type FriendRequest
+} from "../services/friendService";
 import { CAREER_STATS_EVENT, loadCareerStats } from "../utils/careerStats";
 
 export interface DashboardNotification {
@@ -34,6 +40,10 @@ function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function startOfTodayMs(dayKey: string): number {
+  return new Date(`${dayKey}T00:00:00`).getTime();
+}
+
 function loadClaimedMissions(): string[] {
   try {
     const raw = localStorage.getItem(MISSIONS_KEY);
@@ -45,38 +55,7 @@ function loadClaimedMissions(): string[] {
   }
 }
 
-const DEFAULT_ACTIVITIES: FriendActivity[] = [
-  {
-    id: "act_1",
-    userId: "fr_rohan",
-    username: "Rohan",
-    avatar: "/assets/avatars/avatar-boy-01.jpg",
-    type: "uno_win",
-    game: "uno",
-    description: "won a UNO match!",
-    createdAt: Date.now() - 2 * 60_000
-  },
-  {
-    id: "act_2",
-    userId: "fr_priya",
-    username: "Priya",
-    avatar: "/assets/avatars/avatar-girl-01.jpg",
-    type: "poker_join",
-    game: "poker",
-    description: "joined a Poker room",
-    createdAt: Date.now() - 5 * 60_000
-  },
-  {
-    id: "act_3",
-    userId: "fr_aman",
-    username: "Aman",
-    avatar: "/assets/avatars/avatar-boy-02.jpg",
-    type: "wordle_solve",
-    game: "wordle",
-    description: "solved the Wordle!",
-    createdAt: Date.now() - 8 * 60_000
-  }
-];
+const LEGACY_MOCK_ACTIVITY_IDS = new Set(["act_1", "act_2", "act_3"]);
 
 function loadCoins(): number {
   try {
@@ -96,12 +75,14 @@ function loadActivities(): FriendActivity[] {
     const raw = localStorage.getItem(ACTIVITY_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as FriendActivity[];
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item) => !LEGACY_MOCK_ACTIVITY_IDS.has(item.id));
+      }
     }
   } catch {
     // Ignore
   }
-  return DEFAULT_ACTIVITIES;
+  return [];
 }
 
 export function formatRelativeTime(timestamp: number): string {
@@ -148,32 +129,52 @@ export function useDashboard() {
       window.removeEventListener(CAREER_STATS_EVENT, syncWins);
     };
   }, []);
-  const [notifications, setNotifications] = useState<DashboardNotification[]>([
-    {
-      id: "n_1",
-      title: "New Friend Request",
-      body: "Kavya wants to play UNO & Poker with you.",
-      createdAt: Date.now() - 4 * 60_000,
-      read: false,
-      actionType: "friends"
-    },
-    {
-      id: "n_2",
-      title: "Room Invite",
-      body: "Priya opened a Texas Hold'em table.",
-      createdAt: Date.now() - 9 * 60_000,
-      read: false,
-      actionType: "games"
-    },
-    {
-      id: "n_3",
-      title: "Daily Bonus Ready",
-      body: "Claim +250 Gamigo Coins in your wallet!",
-      createdAt: Date.now() - 25 * 60_000,
-      read: false,
-      actionType: "room"
+  const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    const refreshRequests = () => {
+      void localFriendService.getRequests().then((reqs) => {
+        if (mounted) setPendingRequests(reqs);
+      });
+    };
+    refreshRequests();
+    window.addEventListener(FRIENDS_UPDATED_EVENT, refreshRequests);
+    return () => {
+      mounted = false;
+      window.removeEventListener(FRIENDS_UPDATED_EVENT, refreshRequests);
+    };
+  }, []);
+
+  const canSpinToday = lastSpinDate !== todayKey();
+
+  const notifications = useMemo<DashboardNotification[]>(() => {
+    const items: DashboardNotification[] = [];
+    for (const req of pendingRequests) {
+      const id = `freq_${req.id}`;
+      items.push({
+        id,
+        title: "Friend Request",
+        body: `${req.username} wants to connect with you on Gamigo.`,
+        createdAt: req.createdAt,
+        read: readNotifIds.includes(id),
+        actionType: "friends"
+      });
     }
-  ]);
+    if (canSpinToday) {
+      const id = `daily_spin_${todayKey()}`;
+      items.push({
+        id,
+        title: "Daily Spin Available",
+        body: "Spin the Daily Wheel in your Wallet to claim free coins.",
+        createdAt: startOfTodayMs(todayKey()),
+        read: readNotifIds.includes(id),
+        actionType: "room"
+      });
+    }
+    return items;
+  }, [pendingRequests, canSpinToday, readNotifIds]);
 
   const addCoins = useCallback((delta: number) => {
     setCoins((prev) => {
@@ -219,11 +220,10 @@ export function useDashboard() {
   );
 
   const markAllRead = useCallback(() => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  }, []);
+    setReadNotifIds((prev) => Array.from(new Set([...prev, ...notifications.map((n) => n.id)])));
+  }, [notifications]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const canSpinToday = lastSpinDate !== todayKey();
 
   const spinDailyWheel = useCallback((): { index: number; prize: number } | null => {
     const today = todayKey();

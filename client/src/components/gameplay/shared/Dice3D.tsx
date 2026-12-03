@@ -104,6 +104,13 @@ export function useDiceLifecycle({
 
   // Server confirmed rollSeq change: allow full ~940ms smooth 3D cube spin onto true face
   useEffect(() => {
+    if (rollSeq === 0) {
+      prevSeqRef.current = 0;
+      stopTimers();
+      setOptimisticPending(false);
+      setLifecycle("waiting");
+      return;
+    }
     if (rollSeq === prevSeqRef.current) return;
     prevSeqRef.current = rollSeq;
 

@@ -17,6 +17,7 @@ export interface Player {
   isHost: boolean;
   isBot: boolean;
   isSpectator: boolean;
+  isReady?: boolean;
   connected: boolean;
   botTakeover: boolean;
   score: number;

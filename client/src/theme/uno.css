@@ -1,12 +1,29 @@
+.uno-3d-stage {
+  perspective: 960px;
+  transform-style: preserve-3d;
+}
+
 .uno-wooden-table {
-  background: radial-gradient(circle at 50% 42%, #d17c3a 0%, #9b4f1f 55%, #5c2a0c 100%);
+  background: radial-gradient(ellipse at 50% 40%, #d17c3a 0%, #9b4f1f 55%, #5c2a0c 100%);
   border: 6px solid #753914;
+  transform: translate(-50%, -50%) perspective(920px) rotateX(18deg);
+  transform-style: preserve-3d;
   box-shadow:
-    0 0 0 3px rgba(189, 131, 255, 0.65),
-    0 0 36px rgba(148, 46, 255, 0.45),
-    0 18px 40px rgba(0, 0, 0, 0.65),
-    inset 0 6px 18px rgba(255, 200, 140, 0.32),
-    inset 0 -10px 24px rgba(45, 14, 0, 0.65);
+    0 11px 0 #451c08,
+    0 16px 0 rgba(16, 4, 30, 0.9),
+    0 0 0 3px var(--uno-ring-color, rgba(189, 131, 255, 0.7)),
+    0 0 42px var(--uno-ring-glow, rgba(148, 46, 255, 0.48)),
+    0 28px 54px rgba(0, 0, 0, 0.78),
+    inset 0 8px 20px rgba(255, 210, 155, 0.35),
+    inset 0 -14px 28px rgba(45, 14, 0, 0.72);
+}
+
+.uno-deck-stack {
+  box-shadow:
+    0 3px 0 #e2e8f0,
+    0 5px 0 #1e1b26,
+    0 7px 0 #cbd5e1,
+    0 14px 24px rgba(0, 0, 0, 0.6);
 }
 
 .uno-card-3d {

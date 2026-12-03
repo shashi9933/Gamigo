@@ -14,7 +14,8 @@ import {
 import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
-import { playSound, setSoundEnabled } from "./utils/sound";
+import { playSound, setHapticsEnabled, setSoundEnabled } from "./utils/sound";
+import { setRoomActionBridge } from "./utils/roomActionBridge";
 import { applyAppUpdate, setPwaMidMatch, useAppUpdateReady } from "./utils/pwaUpdater";
 import {
   clearRoomCache,
@@ -76,10 +77,13 @@ export function App() {
   const [profile, setProfile] = useState<GuestProfile>(() => {
     const p = loadProfile();
     setSoundEnabled(p.soundEnabled);
+    setHapticsEnabled(p.hapticsEnabled);
     return p;
   });
   const [roomCode, setRoomCode] = useState<string | null>(getInitialRoomFromUrl);
   const [preferredGame, setPreferredGame] = useState<GameId | null>(null);
+  const [soloBotsTarget, setSoloBotsTarget] = useState<number>(0);
+  const soloBotsAddedRoomRef = useRef<string | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showGameSettings, setShowGameSettings] = useState(false);
@@ -194,12 +198,15 @@ export function App() {
     setProfile(next);
     saveProfile(next);
     setSoundEnabled(next.soundEnabled);
+    setHapticsEnabled(next.hapticsEnabled);
     void syncProfileToCloud(next, coins);
   };
 
-  const joinRoom = (code: string, initialGame?: GameId) => {
+  const joinRoom = (code: string, initialGame?: GameId, soloBots = 0) => {
     const upper = code.toUpperCase();
+    soloBotsAddedRoomRef.current = null;
     setPreferredGame(initialGame ?? null);
+    setSoloBotsTarget(soloBots);
     setRoomCode(upper);
     const url = new URL(window.location.href);
     url.searchParams.set("room", upper);
@@ -211,6 +218,8 @@ export function App() {
     clearRoomCache(roomCode);
     setRoomCode(null);
     setPreferredGame(null);
+    setSoloBotsTarget(0);
+    soloBotsAddedRoomRef.current = null;
     setShowInvite(false);
     setShowChat(false);
     setShowGameSettings(false);
@@ -220,15 +229,55 @@ export function App() {
   };
 
   useEffect(() => {
-    if (!snapshot || !preferredGame) return;
+    if (!snapshot) return;
     const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
-    if (me?.isHost && snapshot.phase === "lobby") {
-      if (snapshot.selectedGame !== preferredGame) {
-        send({ type: "select_game", game: preferredGame });
-      }
+    if (!me?.isHost || snapshot.phase !== "lobby") return;
+
+    if (preferredGame && snapshot.selectedGame !== preferredGame) {
+      send({ type: "select_game", game: preferredGame });
+      return;
+    }
+    if (preferredGame && snapshot.selectedGame === preferredGame) {
       setPreferredGame(null);
     }
-  }, [snapshot, preferredGame, send]);
+
+    if (soloBotsTarget > 0) {
+      const botCount = snapshot.players.filter((p) => p.isBot).length;
+      if (soloBotsAddedRoomRef.current !== snapshot.roomCode && botCount < soloBotsTarget) {
+        soloBotsAddedRoomRef.current = snapshot.roomCode;
+        const needed = soloBotsTarget - botCount;
+        for (let i = 0; i < needed; i++) {
+          send({ type: "add_bot" });
+        }
+        return;
+      }
+      const seatedCountNow = snapshot.players.filter((p) => !p.isSpectator).length;
+      if (botCount >= soloBotsTarget && seatedCountNow >= 2) {
+        setSoloBotsTarget(0);
+        send({ type: "start_game" });
+      }
+    }
+  }, [snapshot, preferredGame, soloBotsTarget, send]);
+
+  useEffect(() => {
+    if (!snapshot) {
+      setRoomActionBridge({
+        isSpectator: false,
+        hostName: "Host",
+        send: null,
+        onLeaveRoom: null
+      });
+      return;
+    }
+    const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
+    const host = snapshot.players.find((p) => p.isHost);
+    setRoomActionBridge({
+      isSpectator: Boolean(me?.isSpectator),
+      hostName: host?.name ?? "Host",
+      send,
+      onLeaveRoom: leaveRoom
+    });
+  }, [snapshot, send]);
 
   useEffect(() => {
     if (showChat) {
@@ -669,8 +718,11 @@ export function App() {
             players={snapshot.players}
             viewerId={snapshot.viewerId}
             viewerAvatarUrl={profile.avatarUrl}
+            roomCode={snapshot.roomCode}
+            maxPlayers={snapshot.settings.maxPlayers}
             boardThemeId={currentBoardThemeId}
             onChangeBoardTheme={(id) => handleSelectBoardTheme("poker", id)}
+            onOpenInvite={() => setShowInvite(true)}
             unreadChat={unreadChat}
             onOpenChat={() => setShowChat(true)}
             voice={voice}

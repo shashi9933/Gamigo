@@ -1111,3 +1111,74 @@ export const pokerModule: GameModule<
     return state.matchWinnerIds;
   }
 };
+
+/**
+ * Seats a newly added bot or spectator onto an in-progress Poker table.
+ * They sit out the active street (if any) and receive cards automatically on the next hand.
+ */
+export function injectPokerPlayer(
+  state: PokerMasterState,
+  playerId: string
+): PokerMasterState {
+  if (state.playerOrder.includes(playerId) && state.players[playerId]) {
+    return state;
+  }
+  const waitingNextHand = state.phase === "playing" || state.phase === "run_it_twice_vote";
+  const nextPlayer: PokerPlayerState = {
+    playerId,
+    stack: state.config.startingStack,
+    betThisStreet: 0,
+    totalCommitted: 0,
+    folded: waitingNextHand,
+    allIn: false,
+    busted: false,
+    hasActedThisStreet: waitingNextHand,
+    lastActionText: waitingNextHand ? "Next Hand" : null,
+    holeCards: [],
+    revealedAtShowdown: false,
+    showCardsOverride: false,
+    timeBankRemaining: state.config.timeBankSeconds
+  };
+  return {
+    ...state,
+    playerOrder: state.playerOrder.includes(playerId)
+      ? state.playerOrder
+      : [...state.playerOrder, playerId],
+    players: {
+      ...state.players,
+      [playerId]: nextPlayer
+    }
+  };
+}
+
+/**
+ * Safely retires a removed bot/player from an active Poker table without stalling the current hand.
+ */
+export function removePokerPlayer(
+  state: PokerMasterState,
+  playerId: string
+): PokerMasterState {
+  if (!state.players[playerId]) return state;
+  let nextState = state;
+  if (
+    nextState.phase === "playing" &&
+    nextState.currentTurnIndex !== null &&
+    nextState.playerOrder[nextState.currentTurnIndex] === playerId
+  ) {
+    nextState = pokerModule.applyAction(nextState, playerId, { type: "fold" });
+  }
+  const existing = nextState.players[playerId];
+  if (!existing) return nextState;
+  return {
+    ...nextState,
+    players: {
+      ...nextState.players,
+      [playerId]: {
+        ...existing,
+        folded: true,
+        busted: true,
+        lastActionText: "Left"
+      }
+    }
+  };
+}

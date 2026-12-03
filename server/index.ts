@@ -10,6 +10,11 @@ import * as v from "valibot";
 import type { GameId, Player, RoomSettings } from "../shared/engine";
 import { GAME_REGISTRY, createDefaultGameConfigs } from "../shared/games/registry";
 import {
+  injectPokerPlayer,
+  removePokerPlayer,
+  type PokerMasterState
+} from "../shared/games/poker/engine";
+import {
   ClientMessageSchema,
   type ChatMessage,
   type ClientMessage,
@@ -741,8 +746,8 @@ export class ArcadeRoom extends Server<Env> {
     }
 
     if (cmd.type === "toggle_spectator") {
-      if (room.phase !== "lobby" && !cmd.spectator) {
-        this.sendTo(connection, { type: "error", message: "Can only take a seat in Lobby." });
+      if (room.phase !== "lobby" && room.phase !== "finished" && !cmd.spectator) {
+        this.sendTo(connection, { type: "error", message: "Can only take a seat between games." });
         return;
       }
       if (!cmd.spectator) {
@@ -753,8 +758,26 @@ export class ArcadeRoom extends Server<Env> {
         }
       }
       room.players = room.players.map((p) =>
-        p.id === senderId ? { ...p, isSpectator: cmd.spectator } : p
+        p.id === senderId ? { ...p, isSpectator: cmd.spectator, isReady: false } : p
       );
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
+    if (cmd.type === "toggle_ready") {
+      if (room.phase !== "lobby") return;
+      room.players = room.players.map((p) =>
+        p.id === senderId ? { ...p, isReady: !p.isReady } : p
+      );
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
+    if (cmd.type === "suggest_game") {
+      if (room.phase !== "lobby") return;
+      this.pushSystemChat(`${sender.name} suggested playing ${cmd.game.toUpperCase()}!`);
       this.persistState();
       this.broadcastSync();
       return;
@@ -978,6 +1001,7 @@ export class ArcadeRoom extends Server<Env> {
         room.selectedGame = cmd.game;
         room.phase = "lobby";
         room.gameMasterState = null;
+        room.players = room.players.map((p) => ({ ...p, isReady: false }));
         this.pushSystemChat(`Host switched game to ${cmd.game.toUpperCase()}.`);
         break;
       }
@@ -1027,11 +1051,60 @@ export class ArcadeRoom extends Server<Env> {
           gamesPlayed: 0
         };
         room.players = [...room.players, bot];
-        this.pushSystemChat(`${bot.name} joined the table.`);
+        if (
+          room.selectedGame === "poker" &&
+          (room.phase === "playing" || room.phase === "paused") &&
+          room.gameMasterState
+        ) {
+          room.gameMasterState = injectPokerPlayer(
+            room.gameMasterState as PokerMasterState,
+            botId
+          );
+          this.pushSystemChat(`${bot.name} joined the Poker table (dealt next hand).`);
+        } else {
+          this.pushSystemChat(`${bot.name} joined the table.`);
+        }
+        break;
+      }
+      case "seat_poker_player": {
+        if (room.selectedGame !== "poker") return;
+        const target = room.players.find((p) => p.id === cmd.playerId);
+        if (!target || !target.isSpectator) return;
+        const seated = room.players.filter((p) => !p.isSpectator).length;
+        if (seated >= room.settings.maxPlayers) {
+          this.sendTo(connection, { type: "error", message: "Max player limit reached." });
+          return;
+        }
+        room.players = room.players.map((p) =>
+          p.id === cmd.playerId ? { ...p, isSpectator: false } : p
+        );
+        if ((room.phase === "playing" || room.phase === "paused") && room.gameMasterState) {
+          room.gameMasterState = injectPokerPlayer(
+            room.gameMasterState as PokerMasterState,
+            cmd.playerId
+          );
+          this.pushSystemChat(`${target.name} took a seat at the Poker table (dealt next hand).`);
+        } else {
+          this.pushSystemChat(`${target.name} took a seat at the table.`);
+        }
         break;
       }
       case "remove_bot": {
+        const target = room.players.find((p) => p.id === cmd.botId && p.isBot);
+        if (!target) break;
         room.players = room.players.filter((p) => !(p.id === cmd.botId && p.isBot));
+        if (
+          room.selectedGame === "poker" &&
+          (room.phase === "playing" || room.phase === "paused") &&
+          room.gameMasterState
+        ) {
+          room.gameMasterState = removePokerPlayer(
+            room.gameMasterState as PokerMasterState,
+            cmd.botId
+          );
+          await this.scheduleNextAlarm();
+        }
+        this.pushSystemChat(`${target.name} left the table.`);
         break;
       }
       case "kick_player": {
@@ -1078,7 +1151,7 @@ export class ArcadeRoom extends Server<Env> {
         room.pausedRemainingMs = null;
         room.matchStatsRecorded = false;
         room.wagers = [];
-        room.players = room.players.map((p) => ({ ...p, botTakeover: false }));
+        room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
         room.gameMasterState = mod.init(seated, room.gameConfigs[room.selectedGame]);
         this.pushSystemChat(
           cmd.type === "rematch"
@@ -1118,7 +1191,7 @@ export class ArcadeRoom extends Server<Env> {
         room.pausedRemainingMs = null;
         room.matchStatsRecorded = false;
         room.wagers = [];
-        room.players = room.players.map((p) => ({ ...p, botTakeover: false }));
+        room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
         await this.ctx.storage.deleteAlarm();
         this.pushSystemChat("Returned to lobby.");
         break;

@@ -1,12 +1,21 @@
+.poker-3d-stage {
+  perspective: 960px;
+  transform-style: preserve-3d;
+}
+
 .poker-oval-table {
-  background: radial-gradient(ellipse at 50% 46%, #561d9c 0%, #3a126e 56%, #230948 100%);
+  background: radial-gradient(ellipse at 50% 44%, #561d9c 0%, #3a126e 56%, #230948 100%);
   border: 7px solid #592b18;
+  transform: translate(-50%, -50%) perspective(920px) rotateX(18deg);
+  transform-style: preserve-3d;
   box-shadow:
-    0 0 0 3px #FFD43B,
-    0 0 32px rgba(255, 158, 36, 0.4),
-    0 20px 44px rgba(0, 0, 0, 0.7),
-    inset 0 0 26px rgba(189, 131, 255, 0.35),
-    inset 0 -10px 26px rgba(10, 0, 26, 0.75);
+    0 12px 0 #38180a,
+    0 18px 0 rgba(14, 4, 28, 0.92),
+    0 0 0 3px var(--poker-rim-border, #FFD43B),
+    0 0 38px var(--poker-rim-glow, rgba(255, 158, 36, 0.42)),
+    0 28px 56px rgba(0, 0, 0, 0.8),
+    inset 0 6px 26px rgba(189, 131, 255, 0.38),
+    inset 0 -14px 30px rgba(10, 0, 26, 0.78);
 }
 
 [data-theme="emerald"] .poker-oval-table {

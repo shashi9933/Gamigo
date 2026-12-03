@@ -251,9 +251,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
         {/* Game Picker */}
         <section className="glass-panel rounded-3xl p-3">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Choose Game
-            </h2>
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                {isHost ? "Choose Game" : "Game Library (Tap to Suggest)"}
+              </h2>
+            </div>
             <button
               onClick={() => setShowCustomizer(true)}
               className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-strong)]"
@@ -269,13 +271,18 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               return (
                 <button
                   key={g.id}
-                  disabled={!isHost}
-                  onClick={() => send({ type: "select_game", game: g.id })}
-                  className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition ${
+                  onClick={() => {
+                    if (isHost) {
+                      send({ type: "select_game", game: g.id });
+                    } else if (!active) {
+                      send({ type: "suggest_game", game: g.id });
+                    }
+                  }}
+                  className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition active:scale-95 ${
                     active
                       ? "border-[var(--accent)] bg-[var(--accent)]/20 shadow-lg"
                       : "border-[var(--border-subtle)] bg-black/20 opacity-75 hover:opacity-100"
-                  } ${!isHost ? "cursor-default" : "active:scale-95"}`}
+                  }`}
                 >
                   <span className="text-2xl">{g.icon}</span>
                   <span className="mt-1 text-sm font-bold">{g.title}</span>
@@ -532,6 +539,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           You
                         </span>
                       )}
+                      {!p.isHost && !p.isBot && p.isReady && (
+                        <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                          Ready ✓
+                        </span>
+                      )}
                       {(p.winStreak ?? 0) >= 2 && (
                         <span
                           title={`Best streak: ${p.bestStreak ?? p.winStreak}`}
@@ -740,8 +752,26 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               Start {snapshot.selectedGame.toUpperCase()}
             </button>
           ) : (
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-black/25 py-3 text-center text-sm font-semibold text-[var(--text-muted)]">
-              Waiting for host to start {snapshot.selectedGame.toUpperCase()}...
+            <div className="flex items-center gap-2">
+              {me && !me.isSpectator && (
+                <button
+                  type="button"
+                  onClick={() => send({ type: "toggle_ready" })}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${
+                    me.isReady
+                      ? "border border-[#19E58B]/60 bg-[#12C879] text-[#052918]"
+                      : "bg-[var(--accent)] text-[var(--accent-fg)]"
+                  }`}
+                >
+                  <Check className="h-4 w-4" />
+                  {me.isReady ? "Ready ✓ (Tap to Unready)" : "Tap when Ready"}
+                </button>
+              )}
+              {(!me || me.isSpectator) && (
+                <div className="w-full rounded-2xl border border-[var(--border-subtle)] bg-black/25 py-3 text-center text-sm font-semibold text-[var(--text-muted)]">
+                  Waiting for host to start {snapshot.selectedGame.toUpperCase()}...
+                </div>
+              )}
             </div>
           )}
         </div>

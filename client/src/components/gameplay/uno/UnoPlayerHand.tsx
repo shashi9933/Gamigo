@@ -14,6 +14,19 @@ interface UnoPlayerHandProps {
   onSlidePlay?: (card: UnoCard) => void;
 }
 
+function getOverlapMarginPx(count: number): number {
+  if (count <= 4) return 6;
+  if (count === 5) return -10;
+  if (count === 6) return -18;
+  if (count === 7) return -24;
+  if (count === 8) return -29;
+  if (count === 9) return -33;
+  if (count === 10) return -37;
+  if (count === 11) return -40;
+  if (count === 12) return -43;
+  return -36;
+}
+
 const COLOR_BADGES: { color: UnoColor; label: string; hex: string }[] = [
   { color: "red", label: "Red", hex: "#FF304D" },
   { color: "blue", label: "Blue", hex: "#1687FF" },
@@ -109,123 +122,150 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
         </span>
       </div>
 
-      {/* Horizontal Uniform Slideable Hand Tray */}
-      <div className="relative flex items-center">
-        {state.myHand.length > 5 && (
-          <button
-            type="button"
-            onClick={() => slideRail(-1)}
-            aria-label="Slide cards left"
-            className="z-20 mr-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/80 active:scale-90"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-        )}
+      {/* Fanned Overlapping Card Hand (All <= 12 cards visible at once, slide only for 13+) */}
+      {(() => {
+        const count = state.myHand.length;
+        const showScrollArrows = count > 12;
+        const overlapPx = getOverlapMarginPx(count);
+        return (
+          <div className="relative flex items-center">
+            {showScrollArrows && (
+              <button
+                type="button"
+                onClick={() => slideRail(-1)}
+                aria-label="Slide cards left"
+                className="z-20 mr-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/80 active:scale-90"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            )}
 
-        <div
-          ref={railRef}
-          className="no-scrollbar flex-1 snap-x overflow-x-auto overscroll-x-contain scroll-smooth touch-pan-x px-3 pb-1 pt-5"
-        >
-          <div className="flex w-max min-w-full items-end justify-center gap-2">
-            {state.myHand.map((card) => {
-              const jumpIn = canJumpInCard(card);
-              const playable = (isMyTurn && canPlayCard(card)) || jumpIn;
-              const matchesTable =
-                card.color === state.activeColor ||
-                card.value === state.topCard.value ||
-                card.color === "wild";
+            <div
+              ref={railRef}
+              className={`no-scrollbar flex-1 pb-1.5 pt-6 ${
+                showScrollArrows
+                  ? "snap-x overflow-x-auto overscroll-x-contain scroll-smooth touch-pan-x px-3"
+                  : "overflow-visible px-1"
+              }`}
+            >
+              <div
+                className={`flex items-end justify-center ${
+                  showScrollArrows ? "w-max min-w-full" : "w-full"
+                }`}
+              >
+                {state.myHand.map((card, idx) => {
+                  const jumpIn = canJumpInCard(card);
+                  const playable = (isMyTurn && canPlayCard(card)) || jumpIn;
+                  const isSelected = selectedCardId === card.id;
+                  const matchesTable =
+                    card.color === state.activeColor ||
+                    card.value === state.topCard.value ||
+                    card.color === "wild";
+                  const spreadDeg = count <= 12 ? (idx - (count - 1) / 2) * (count <= 6 ? 1.8 : 1.05) : 0;
+                  const arcLiftY = count <= 12 ? Math.abs(idx - (count - 1) / 2) * 1.1 : 0;
 
-              return (
-                <div
-                  key={card.id}
-                  style={{ willChange: playable ? "transform" : undefined }}
-                  onPointerDown={
-                    playable
-                      ? (e) => {
-                          dragRef.current = {
-                            cardId: card.id,
-                            startX: e.clientX,
-                            startY: e.clientY,
-                            offsetY: 0,
-                            horizontalSwipe: false,
-                            el: e.currentTarget
-                          };
-                          e.currentTarget.style.transition = "none";
-                        }
-                      : undefined
-                  }
-                  onPointerMove={
-                    playable
-                      ? (e) => {
-                          const d = dragRef.current;
-                          if (!d || d.cardId !== card.id || d.horizontalSwipe) return;
-                          const dx = Math.abs(e.clientX - d.startX);
-                          const dy = e.clientY - d.startY;
-                          if (dx > 10 && dx > Math.abs(dy)) {
-                            d.horizontalSwipe = true;
-                            d.offsetY = 0;
-                            resetDragEl(d.el);
-                            return;
-                          }
-                          d.offsetY = dy;
-                          const liftY = Math.max(-52, Math.min(6, dy));
-                          d.el.style.transform =
-                            liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : "";
-                        }
-                      : undefined
-                  }
-                  onPointerUp={() => {
-                    const d = dragRef.current;
-                    dragRef.current = null;
-                    if (!d) return;
-                    resetDragEl(d.el);
-                    if (!d.horizontalSwipe && d.offsetY <= -32 && playable) {
-                      if (onSlidePlay) {
-                        onSlidePlay(card);
-                      } else {
-                        onCardTap(card);
+                  return (
+                    <div
+                      key={card.id}
+                      style={{
+                        marginLeft: idx === 0 ? 0 : `${overlapPx}px`,
+                        zIndex: isSelected ? 50 : playable ? 25 + idx : idx + 1,
+                        transform: isSelected
+                          ? "translateY(-6px)"
+                          : `translateY(${arcLiftY}px) rotate(${spreadDeg}deg)`,
+                        willChange: playable ? "transform" : undefined
+                      }}
+                      onPointerDown={
+                        playable
+                          ? (e) => {
+                              dragRef.current = {
+                                cardId: card.id,
+                                startX: e.clientX,
+                                startY: e.clientY,
+                                offsetY: 0,
+                                horizontalSwipe: false,
+                                el: e.currentTarget
+                              };
+                              e.currentTarget.style.transition = "none";
+                            }
+                          : undefined
                       }
-                    }
-                  }}
-                  onPointerCancel={() => {
-                    const d = dragRef.current;
-                    dragRef.current = null;
-                    if (d) resetDragEl(d.el);
-                  }}
-                  className="relative shrink-0 snap-center touch-pan-x"
-                >
-                  <UnoCard3D
-                    card={card}
-                    size="md"
-                    highContrast={highContrast}
-                    playable={playable}
-                    matchesTable={matchesTable}
-                    selected={selectedCardId === card.id}
-                    disabled={!playable}
-                    onClick={() => onCardTap(card)}
-                  />
-                  {jumpIn && (
-                    <span className="pointer-events-none absolute -top-3 right-0 flex items-center gap-0.5 rounded-full bg-[#FFD43B] px-1.5 py-0.5 text-[9px] font-black text-[#170B2B] shadow">
-                      <Zap className="h-2.5 w-2.5" /> JUMP
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+                      onPointerMove={
+                        playable
+                          ? (e) => {
+                              const d = dragRef.current;
+                              if (!d || d.cardId !== card.id || d.horizontalSwipe) return;
+                              const dx = Math.abs(e.clientX - d.startX);
+                              const dy = e.clientY - d.startY;
+                              if (showScrollArrows && dx > 10 && dx > Math.abs(dy)) {
+                                d.horizontalSwipe = true;
+                                d.offsetY = 0;
+                                resetDragEl(d.el);
+                                return;
+                              }
+                              d.offsetY = dy;
+                              const liftY = Math.max(-52, Math.min(6, dy));
+                              d.el.style.transform =
+                                liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : "";
+                            }
+                          : undefined
+                      }
+                      onPointerUp={() => {
+                        const d = dragRef.current;
+                        dragRef.current = null;
+                        if (!d) return;
+                        resetDragEl(d.el);
+                        if (!d.horizontalSwipe && d.offsetY <= -32 && playable) {
+                          if (onSlidePlay) {
+                            onSlidePlay(card);
+                          } else {
+                            onCardTap(card);
+                          }
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        const d = dragRef.current;
+                        dragRef.current = null;
+                        if (d) resetDragEl(d.el);
+                      }}
+                      className={`relative shrink-0 transition-transform duration-150 hover:z-50 ${
+                        showScrollArrows ? "snap-center touch-pan-x" : ""
+                      }`}
+                    >
+                      <UnoCard3D
+                        card={card}
+                        size="md"
+                        highContrast={highContrast}
+                        playable={playable}
+                        matchesTable={matchesTable}
+                        selected={isSelected}
+                        disabled={!playable}
+                        onClick={() => onCardTap(card)}
+                      />
+                      {jumpIn && (
+                        <span className="pointer-events-none absolute -top-3 right-0 flex items-center gap-0.5 rounded-full bg-[#FFD43B] px-1.5 py-0.5 text-[9px] font-black text-[#170B2B] shadow">
+                          <Zap className="h-2.5 w-2.5" /> JUMP
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
-        {state.myHand.length > 5 && (
-          <button
-            type="button"
-            onClick={() => slideRail(1)}
-            aria-label="Slide cards right"
-            className="z-20 ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/80 active:scale-90"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+            {showScrollArrows && (
+              <button
+                type="button"
+                onClick={() => slideRail(1)}
+                aria-label="Slide cards right"
+                className="z-20 ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/80 active:scale-90"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 });

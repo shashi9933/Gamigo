@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { Coins, Crown, Flame, RotateCcw, Star } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Check, Coins, Crown, DoorOpen, Flame, Hand, RotateCcw, Star, UserPlus } from "lucide-react";
 import { useLastMatchReward } from "../../../hooks/useCareerStats";
+import { useRoomActionBridge } from "../../../utils/roomActionBridge";
 
 interface GameResultModalProps {
   open: boolean;
@@ -30,6 +31,17 @@ export function GameResultModal({
   extraContent
 }: GameResultModalProps) {
   const lastReward = useLastMatchReward();
+  const roomActions = useRoomActionBridge();
+  const [votedRematch, setVotedRematch] = useState(false);
+  const [sentGg, setSentGg] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setVotedRematch(false);
+      setSentGg(false);
+    }
+  }, [open]);
+
   if (!open) return null;
   const showReward = Boolean(lastReward && Date.now() - lastReward.recordedAt < 10 * 60_000);
 
@@ -140,6 +152,77 @@ export function GameResultModal({
               <RotateCcw className="h-3.5 w-3.5" />
               Back to Lobby
             </button>
+          )}
+          {!isHost && (
+            <>
+              <div className="rounded-xl border border-white/12 bg-black/25 px-3 py-1.5 text-[11px] font-semibold text-[#D8C9EA]">
+                Waiting for <span className="font-extrabold text-[#FFD43B]">{roomActions.hostName}</span> to rematch or return to lobby
+              </div>
+              {roomActions.send && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={votedRematch}
+                    onClick={() => {
+                      setVotedRematch(true);
+                      roomActions.send?.({
+                        type: "reaction",
+                        emoji: "🔥",
+                        label: "Rematch!"
+                      });
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs font-extrabold transition active:scale-95 ${
+                      votedRematch
+                        ? "border border-[#12C879]/50 bg-[#12C879]/20 text-[#19E58B]"
+                        : "bg-[#942EFF] text-white"
+                    }`}
+                  >
+                    {votedRematch ? <Check className="h-3.5 w-3.5" /> : <Flame className="h-3.5 w-3.5 text-[#FFD43B]" />}
+                    {votedRematch ? "Voted!" : "Vote Rematch"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sentGg}
+                    onClick={() => {
+                      setSentGg(true);
+                      roomActions.send?.({
+                        type: "reaction",
+                        emoji: "👏",
+                        label: "GG!"
+                      });
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs font-extrabold transition active:scale-95 ${
+                      sentGg
+                        ? "border border-[#FFD43B]/50 bg-[#FFD43B]/20 text-[#FFD43B]"
+                        : "bg-white/12 text-white"
+                    }`}
+                  >
+                    <Hand className="h-3.5 w-3.5" />
+                    {sentGg ? "GG Sent!" : "Send GG"}
+                  </button>
+                </div>
+              )}
+              {roomActions.isSpectator && roomActions.send && (
+                <button
+                  type="button"
+                  onClick={() => roomActions.send?.({ type: "toggle_spectator", spectator: false })}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#12C879] py-2.5 text-xs font-black text-[#052918] active:scale-95"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Take Seat Next Match
+                </button>
+              )}
+              {roomActions.onLeaveRoom && (
+                <button
+                  type="button"
+                  onClick={roomActions.onLeaveRoom}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-rose-400/35 bg-rose-500/15 py-2 text-xs font-bold text-rose-200 active:scale-95"
+                >
+                  <DoorOpen className="h-3.5 w-3.5" />
+                  Leave Room
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>

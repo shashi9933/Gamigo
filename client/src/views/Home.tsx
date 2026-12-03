@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BarChart3,
   Bell,
+  Bot,
   CheckCheck,
   Clock,
   Flame,
@@ -51,7 +52,7 @@ interface HomeProps {
   pendingJoinRoomCode?: string | null;
   onMarkPendingJoinRoom?: (roomCode: string | null) => void;
   onUpdateProfile: (next: GuestProfile) => void;
-  onJoinRoom: (roomCode: string, preferredGame?: GameId) => void;
+  onJoinRoom: (roomCode: string, preferredGame?: GameId, soloBots?: number) => void;
 }
 
 export function Home({
@@ -130,11 +131,13 @@ export function Home({
 
   const myFriendCode = `GAMIGO-${profile.playerId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`;
 
-  const launchNewRoom = (game: GameId, shareViaWhatsApp = false) => {
+  const launchNewRoom = (game: GameId, shareViaWhatsApp = false, soloBots = 0) => {
     setHeroCelebrating(true);
     const code = cryptoRandomId(6);
     const url = `${window.location.origin}/?room=${code}`;
-    void navigator.clipboard?.writeText(url).catch(() => {});
+    if (soloBots === 0) {
+      void navigator.clipboard?.writeText(url).catch(() => {});
+    }
     if (shareViaWhatsApp) {
       const friendHint = inviteFriendTarget ? `Hey ${inviteFriendTarget.username}! ` : "";
       const wa = `https://wa.me/?text=${encodeURIComponent(
@@ -149,11 +152,14 @@ export function Home({
       avatar: profile.avatarUrl,
       type: "room_join",
       game,
-      description: `created a ${game.toUpperCase()} room`
+      description:
+        soloBots > 0
+          ? `started Solo ${game.toUpperCase()} vs ${soloBots} AI Bot${soloBots > 1 ? "s" : ""}`
+          : `created a ${game.toUpperCase()} room`
     });
     setTimeout(() => {
       setHeroCelebrating(false);
-      onJoinRoom(code, game);
+      onJoinRoom(code, game, soloBots);
     }, 180);
   };
 
@@ -715,6 +721,26 @@ export function Home({
             <ArrowRight className="h-4 w-4" />
           </button>
 
+          {!inviteFriendTarget && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateSheet(false);
+                const soloCount =
+                  createGameChoice === "wordle" ||
+                  createGameChoice === "crossword" ||
+                  createGameChoice === "crossplay"
+                    ? 1
+                    : 3;
+                launchNewRoom(createGameChoice, false, soloCount);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FFD43B]/45 bg-[#2A114B] py-3 text-xs font-extrabold text-[#FFD43B] shadow active:scale-95"
+            >
+              <Bot className="h-4 w-4 text-[#FFD43B]" />
+              <span>Play Solo vs AI Bots (Instant Start)</span>
+            </button>
+          )}
+
           {inviteFriendTarget && (
             <button
               type="button"
@@ -787,7 +813,12 @@ export function Home({
           </button>
         </div>
         <div className="space-y-2">
-          {notifications.map((n) => (
+          {notifications.length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-[#170B2B]/60 p-5 text-center text-xs text-[#D8C9EA]/80">
+              All caught up! Friend requests and daily rewards will show up here.
+            </div>
+          ) : (
+            notifications.map((n) => (
             <button
               key={n.id}
               type="button"
@@ -817,7 +848,8 @@ export function Home({
                 {formatRelativeTime(n.createdAt)}
               </span>
             </button>
-          ))}
+          ))
+          )}
         </div>
       </BottomSheet>
 

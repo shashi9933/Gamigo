@@ -77,72 +77,18 @@ interface SocialStore {
   outgoingIds: string[];
 }
 
-const INITIAL_FRIENDS: Friend[] = [
-  {
-    id: "fr_rohan",
-    username: "Rohan",
-    avatar: "/assets/avatars/avatar-boy-01.jpg",
-    friendCode: "GAMIGO-4821",
-    status: "online"
-  },
-  {
-    id: "fr_priya",
-    username: "Priya",
-    avatar: "/assets/avatars/avatar-girl-01.jpg",
-    friendCode: "GAMIGO-7392",
-    status: "in-game",
-    currentGame: "poker"
-  },
-  {
-    id: "fr_aman",
-    username: "Aman",
-    avatar: "/assets/avatars/avatar-boy-02.jpg",
-    friendCode: "GAMIGO-1954",
-    status: "online"
-  }
-];
-
-const INITIAL_REQUESTS: FriendRequest[] = [
-  {
-    id: "req_1",
-    fromUserId: "fr_kavya",
-    username: "Kavya",
-    avatar: "/assets/avatars/avatar-girl-01.jpg",
-    createdAt: Date.now() - 4 * 60_000
-  },
-  {
-    id: "req_2",
-    fromUserId: "fr_dev",
-    username: "DevX",
-    avatar: "/assets/avatars/avatar-boy-02.jpg",
-    createdAt: Date.now() - 18 * 60_000
-  }
-];
-
-const SUGGESTED_DIRECTORY: Friend[] = [
-  {
-    id: "sug_1",
-    username: "PlayerOne",
-    avatar: "/assets/avatars/avatar-boy-01.jpg",
-    friendCode: "GAMIGO-8810",
-    status: "online"
-  },
-  {
-    id: "sug_2",
-    username: "GamerX",
-    avatar: "/assets/avatars/avatar-boy-02.jpg",
-    friendCode: "GAMIGO-5509",
-    status: "in-game",
-    currentGame: "uno"
-  },
-  {
-    id: "sug_3",
-    username: "ZaraPlay",
-    avatar: "/assets/avatars/avatar-girl-01.jpg",
-    friendCode: "GAMIGO-3142",
-    status: "offline"
-  }
-];
+const LEGACY_MOCK_IDS = new Set([
+  "fr_rohan",
+  "fr_priya",
+  "fr_aman",
+  "fr_kavya",
+  "fr_dev",
+  "sug_1",
+  "sug_2",
+  "sug_3",
+  "req_1",
+  "req_2"
+]);
 
 function loadStore(): SocialStore {
   try {
@@ -150,15 +96,26 @@ function loadStore(): SocialStore {
     if (raw) {
       const parsed = JSON.parse(raw) as SocialStore;
       if (Array.isArray(parsed.friends) && Array.isArray(parsed.requests)) {
-        return parsed;
+        const cleanedFriends = parsed.friends.filter((f) => !LEGACY_MOCK_IDS.has(f.id));
+        const cleanedRequests = parsed.requests.filter(
+          (r) => !LEGACY_MOCK_IDS.has(r.id) && !LEGACY_MOCK_IDS.has(r.fromUserId)
+        );
+        const cleanedOutgoing = Array.isArray(parsed.outgoingIds)
+          ? parsed.outgoingIds.filter((id) => !LEGACY_MOCK_IDS.has(id))
+          : [];
+        return {
+          friends: cleanedFriends,
+          requests: cleanedRequests,
+          outgoingIds: cleanedOutgoing
+        };
       }
     }
   } catch {
-    // Fallback to initial seed
+    // Fallback to empty real store
   }
   return {
-    friends: INITIAL_FRIENDS,
-    requests: INITIAL_REQUESTS,
+    friends: [],
+    requests: [],
     outgoingIds: []
   };
 }
@@ -354,28 +311,24 @@ export const localFriendService: FriendService & {
     return loadStore().requests;
   },
 
-  async getSuggestedPlayers() {
+  async getSuggestedPlayers(viewerId = "") {
     const store = loadStore();
     const existingIds = new Set(store.friends.map((f) => f.id));
+    if (viewerId) existingIds.add(viewerId);
     try {
-      const res = await fetch("/api/social/search?q=");
+      const res = await fetch(
+        `/api/social/search?q=&viewerId=${encodeURIComponent(viewerId)}`
+      );
       if (res.ok) {
         const data = (await res.json()) as { players?: Friend[] };
-        if (Array.isArray(data.players) && data.players.length > 0) {
-          const merged = new Map<string, Friend>();
-          for (const p of data.players) {
-            if (!existingIds.has(p.id)) merged.set(p.id, p);
-          }
-          for (const s of SUGGESTED_DIRECTORY) {
-            if (!existingIds.has(s.id) && !merged.has(s.id)) merged.set(s.id, s);
-          }
-          return Array.from(merged.values());
+        if (Array.isArray(data.players)) {
+          return data.players.filter((p) => !existingIds.has(p.id));
         }
       }
     } catch {
-      // Offline fallback
+      // Offline / network unavailable — return no fake players
     }
-    return SUGGESTED_DIRECTORY.filter((p) => !existingIds.has(p.id));
+    return [];
   },
 
   async searchFriends(query: string, viewerId = "") {
@@ -389,16 +342,11 @@ export const localFriendService: FriendService & {
       if (res.ok) {
         const data = (await res.json()) as { players?: Friend[] };
         for (const p of data.players ?? []) {
-          map.set(p.id, p);
+          if (p.id !== viewerId) map.set(p.id, p);
         }
       }
     } catch {
-      // Offline fallback
-    }
-    for (const s of SUGGESTED_DIRECTORY) {
-      if (!q || s.username.toLowerCase().includes(q) || s.friendCode.toLowerCase().includes(q)) {
-        if (!map.has(s.id)) map.set(s.id, s);
-      }
+      // Offline fallback — search only real saved friends
     }
     for (const f of store.friends) {
       if (!q || f.username.toLowerCase().includes(q) || f.friendCode.toLowerCase().includes(q)) {

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENT_DEFS, ALL_GAME_IDS, getCareerRankTier } from "./stats";
 import { ClientMessageSchema } from "./protocol";
-import { defaultPokerConfig, pokerModule } from "./games/poker/engine";
+import {
+  defaultPokerConfig,
+  injectPokerPlayer,
+  pokerModule,
+  removePokerPlayer
+} from "./games/poker/engine";
 import * as v from "valibot";
 
 describe("Career Stats & Protocol Extensions", () => {
@@ -75,5 +80,38 @@ describe("Career Stats & Protocol Extensions", () => {
     expect(next.handNumber).toBe(2);
     expect(next.players.p1?.holeCards.length).toBe(2);
     expect(next.players.p2?.holeCards.length).toBe(2);
+  });
+
+  it("seats new Poker bots/players via injectPokerPlayer and cleanly retires via removePokerPlayer", () => {
+    const p1 = {
+      id: "p1",
+      name: "Alice",
+      avatar: "😎",
+      color: "#6366f1",
+      isHost: true,
+      isBot: false,
+      isSpectator: false,
+      connected: true,
+      botTakeover: false,
+      score: 0,
+      wins: 0,
+      gamesPlayed: 0
+    };
+    const p2 = { ...p1, id: "p2", name: "Bob", isHost: false };
+    let state = pokerModule.init([p1, p2], defaultPokerConfig);
+    state = injectPokerPlayer(state, "bot_1");
+    expect(state.playerOrder).toContain("bot_1");
+    expect(state.players.bot_1?.folded).toBe(true);
+
+    // Next hand deals bot_1 into the game with full hole cards
+    const actingId = state.playerOrder[state.currentTurnIndex!]!;
+    state = pokerModule.applyAction(state, actingId, { type: "fold" });
+    state = pokerModule.onTimeout(state);
+    expect(state.players.bot_1?.holeCards.length).toBe(2);
+    expect(state.players.bot_1?.folded).toBe(false);
+
+    // Removing bot_1 mid-hand safely folds/busts it without crashing
+    const retired = removePokerPlayer(state, "bot_1");
+    expect(retired.players.bot_1?.busted).toBe(true);
   });
 });

@@ -94,9 +94,9 @@ export function UnoCard3D({
         className="pointer-events-none absolute -left-4 -top-4 h-14 w-20 rotate-12 rounded-full bg-white/20"
       />
 
-      {/* Top-left corner index */}
+      {/* Top-left corner index — kept bold & tight at left edge for overlapping fan readability */}
       <span
-        className={`absolute left-1 top-0.5 font-display text-[10px] font-bold leading-none ${
+        className={`absolute left-1.5 top-1 font-display text-[11px] font-black leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] ${
           isYellow ? "text-[#2B1700]" : "text-white"
         }`}
       >

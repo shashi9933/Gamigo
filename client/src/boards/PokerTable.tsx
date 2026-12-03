@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Clock, Crown } from "lucide-react";
+import { Clock, Crown, SlidersHorizontal } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { PokerPublicState } from "@shared/games/poker/types";
@@ -15,6 +15,7 @@ import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { PokerPlayerSeats } from "../components/gameplay/poker/PokerPlayerSeats";
 import { Poker3DTable } from "../components/gameplay/poker/Poker3DTable";
+import { PokerTableEditorModal } from "../components/gameplay/poker/PokerTableEditorModal";
 import { PokerPlayerCards } from "../components/gameplay/poker/PokerPlayerCards";
 import { PokerBetControls } from "../components/gameplay/poker/PokerBetControls";
 import { HandStrengthIndicator } from "../components/gameplay/poker/HandStrengthIndicator";
@@ -25,8 +26,11 @@ interface PokerTableProps {
   players: Player[];
   viewerId: string;
   viewerAvatarUrl: string;
+  roomCode?: string;
+  maxPlayers?: number;
   boardThemeId?: BoardThemeId;
   onChangeBoardTheme?: (id: BoardThemeId) => void;
+  onOpenInvite?: () => void;
   unreadChat?: boolean;
   onOpenChat: () => void;
   voice?: VoiceChatController;
@@ -41,8 +45,11 @@ export function PokerTable({
   players,
   viewerId,
   viewerAvatarUrl,
+  roomCode,
+  maxPlayers = 8,
   boardThemeId = "emerald-jade",
   onChangeBoardTheme,
+  onOpenInvite,
   unreadChat = false,
   onOpenChat,
   voice,
@@ -54,6 +61,7 @@ export function PokerTable({
   const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const [raiseAmount, setRaiseAmount] = useState(state.minRaiseTo);
   const [betSliderOpen, setBetSliderOpen] = useState(false);
+  const [showTableEditor, setShowTableEditor] = useState(false);
   const prevPhaseRef = useRef(state.phase);
   const prevHandRef = useRef(state.handNumber);
 
@@ -104,9 +112,21 @@ export function PokerTable({
     <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
+      {meHost && (
+        <button
+          type="button"
+          onClick={() => setShowTableEditor(true)}
+          className="absolute left-2 top-1.5 z-30 inline-flex items-center gap-1.5 rounded-full border border-[#00D9A0]/55 bg-[#09271F]/90 px-2.5 py-1 text-[11px] font-extrabold text-[#7CFFE0] shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#0D382C] active:scale-95 sm:left-3"
+          title="Edit Table — add bots, seat players, or invite"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 text-[#00D9A0]" />
+          <span>Edit Table</span>
+        </button>
+      )}
+
       {/* Center Horizontal Oval Poker Table + Equal-Spaced Player Seats */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1">
-        <div className="relative mx-auto min-h-[168px] w-full max-w-[820px] flex-1 landscape:max-h-[240px]">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-9 sm:pt-10">
+        <div className="poker-3d-stage relative mx-auto min-h-[192px] w-full max-w-[1140px] flex-1">
           <Poker3DTable
             state={state}
             viewerId={viewerId}
@@ -307,6 +327,18 @@ export function PokerTable({
             )}
         </>
       )}
+
+      <PokerTableEditorModal
+        open={showTableEditor}
+        onClose={() => setShowTableEditor(false)}
+        roomCode={roomCode}
+        maxPlayers={maxPlayers}
+        players={players}
+        viewerId={viewerId}
+        viewerAvatarUrl={viewerAvatarUrl}
+        send={send}
+        onOpenInvite={onOpenInvite}
+      />
 
       {/* Tournament Champion Modal (only when entire match finishes) */}
       <GameResultModal
