@@ -1,7 +1,6 @@
 .crossword-board-frame {
   border-radius: 22px;
   padding: clamp(8px, 2vw, 14px);
-  backdrop-filter: blur(14px);
 }
 
 .crossword-grid-matrix {
@@ -46,9 +45,8 @@
   user-select: none;
   transition:
     transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease,
-    border-color 160ms ease,
-    box-shadow 180ms ease;
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .crossword-tile-playable {

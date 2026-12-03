@@ -55,7 +55,7 @@ export function WordleKeyboard({
                 disabled={!canGuess || (isEnter && !canSubmit)}
                 onClick={() => onKey(key)}
                 aria-label={isEnter ? "Submit guess" : isBack ? "Backspace" : key}
-                className={`wordle-key-3d wordle-key-btn flex min-w-0 items-center justify-center rounded-[clamp(8px,2vw,12px)] font-ui font-extrabold transition active:scale-95 disabled:opacity-45 ${
+                className={`wordle-key-3d wordle-key-btn flex min-w-0 touch-manipulation items-center justify-center rounded-[clamp(8px,2vw,12px)] font-ui font-extrabold transition active:scale-95 disabled:opacity-45 ${
                   isEnter
                     ? canSubmit
                       ? "flex-[1.55] bg-gradient-to-r from-[#12C879] to-[#00A86B] px-1 text-white shadow-[0_0_14px_rgba(18,200,121,0.5)]"

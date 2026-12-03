@@ -41,7 +41,7 @@ export function SoundEmoteDock({
   const isMini = size === "mini";
 
   return (
-    <div className="pointer-events-auto relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/88 px-1 py-0.5 shadow-lg backdrop-blur-md">
+    <div className="pointer-events-auto relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/95 px-1 py-0.5 shadow-lg">
       <button
         type="button"
         onPointerDown={(e) => {
@@ -85,7 +85,7 @@ export function SoundEmoteDock({
             aria-hidden="true"
           />
           <div
-            className={`fixed z-50 w-[min(94vw,360px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/95 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.78)] backdrop-blur-xl ${
+            className={`fixed z-50 w-[min(94vw,360px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/98 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.78)] ${
               placement === "top"
                 ? "right-2 top-[92px] sm:right-3"
                 : "bottom-20 left-1/2 -translate-x-1/2"

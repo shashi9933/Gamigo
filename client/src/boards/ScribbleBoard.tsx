@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Eraser, Paintbrush, Send, Trash2, Undo2 } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -40,6 +40,36 @@ const BRUSH_COLORS = [
 
 const BRUSH_SIZES = [4, 8, 14, 22];
 
+function drawStroke(
+  ctx: CanvasRenderingContext2D,
+  stroke: { color: string; size: number; points: [number, number][] },
+  w: number,
+  h: number
+) {
+  if (stroke.points.length === 0) return;
+  const lineWidth = Math.max(2, (stroke.size * w) / 420);
+  ctx.strokeStyle = stroke.color;
+  ctx.fillStyle = stroke.color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (stroke.points.length === 1) {
+    const [px, py] = stroke.points[0]!;
+    ctx.beginPath();
+    ctx.arc(px * w, py * h, lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  ctx.beginPath();
+  stroke.points.forEach(([px, py], i) => {
+    if (i === 0) ctx.moveTo(px * w, py * h);
+    else ctx.lineTo(px * w, py * h);
+  });
+  ctx.stroke();
+}
+
 export function ScribbleBoard({
   state,
   players,
@@ -55,10 +85,14 @@ export function ScribbleBoard({
 }: ScribbleBoardProps) {
   const boardTheme = getBoardTheme(boardThemeId);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const activePointsRef = useRef<[number, number][]>([]);
+  const isDrawingRef = useRef(false);
+  const strokesRef = useRef<ScribbleStroke[]>(state.strokes);
+  strokesRef.current = state.strokes;
+
   const [brushColor, setBrushColor] = useState("#170B2B");
   const [brushSize, setBrushSize] = useState(8);
-  const [activePoints, setActivePoints] = useState<[number, number][]>([]);
-  const [isDrawing, setIsDrawing] = useState(false);
   const [guessText, setGuessText] = useState("");
   const [customWord, setCustomWord] = useState("");
 
@@ -68,14 +102,15 @@ export function ScribbleBoard({
   const hasGuessed = state.guessedPlayerIds.includes(viewerId);
   const canGuess = state.phase === "drawing" && !isDrawer && !hasGuessed;
 
-  // Render all committed strokes + active preview stroke
-  useEffect(() => {
+  // Redraw committed strokes only when server strokes change or container resizes (never per pointermove)
+  const syncAndRedraw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(240, Math.floor(rect.width * dpr));
-    const h = Math.max(180, Math.floor(rect.height * dpr));
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.floor(rect.width * dpr);
+    const h = Math.floor(rect.height * dpr);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -86,43 +121,32 @@ export function ScribbleBoard({
     ctx.fillStyle = "#FFFDF9";
     ctx.fillRect(0, 0, w, h);
 
-    const drawList: ScribbleStroke[] =
-      activePoints.length > 0
-        ? [
-            ...state.strokes,
-            {
-              id: "preview",
-              color: brushColor,
-              size: brushSize,
-              points: activePoints
-            }
-          ]
-        : state.strokes;
-
-    for (const stroke of drawList) {
-      if (stroke.points.length === 0) continue;
-      ctx.strokeStyle = stroke.color;
-      ctx.fillStyle = stroke.color;
-      ctx.lineWidth = stroke.size * dpr;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      if (stroke.points.length === 1) {
-        const [px, py] = stroke.points[0]!;
-        ctx.beginPath();
-        ctx.arc(px * w, py * h, (stroke.size * dpr) / 2, 0, Math.PI * 2);
-        ctx.fill();
-        continue;
-      }
-
-      ctx.beginPath();
-      stroke.points.forEach(([px, py], i) => {
-        if (i === 0) ctx.moveTo(px * w, py * h);
-        else ctx.lineTo(px * w, py * h);
-      });
-      ctx.stroke();
+    for (const stroke of strokesRef.current) {
+      drawStroke(ctx, stroke, w, h);
     }
-  }, [state.strokes, activePoints, brushColor, brushSize]);
+    if (activePointsRef.current.length > 0) {
+      drawStroke(
+        ctx,
+        { color: brushColor, size: brushSize, points: activePointsRef.current },
+        w,
+        h
+      );
+    }
+  }, [brushColor, brushSize]);
+
+  useEffect(() => {
+    syncAndRedraw();
+  }, [state.strokes, syncAndRedraw]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      syncAndRedraw();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncAndRedraw]);
 
   const toNormalizedPoint = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -133,32 +157,66 @@ export function ScribbleBoard({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!canDraw) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setIsDrawing(true);
-    setActivePoints([toNormalizedPoint(e)]);
+    const pt = toNormalizedPoint(e);
+    isDrawingRef.current = true;
+    activePointsRef.current = [pt];
+
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const lineWidth = Math.max(2, (brushSize * canvas.width) / 420);
+      ctx.fillStyle = brushColor;
+      ctx.beginPath();
+      ctx.arc(pt[0] * canvas.width, pt[1] * canvas.height, lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawing || !canDraw) return;
+    if (!isDrawingRef.current || !canDraw) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const pts = activePointsRef.current;
+    const prev = pts[pts.length - 1];
     const pt = toNormalizedPoint(e);
-    setActivePoints((prev) => [...prev.slice(-399), pt]);
+    if (prev && Math.abs(prev[0] - pt[0]) < 0.0015 && Math.abs(prev[1] - pt[1]) < 0.0015) {
+      return;
+    }
+    if (pts.length >= 400) return;
+    pts.push(pt);
+
+    const ctx = canvas.getContext("2d");
+    if (ctx && prev) {
+      const lineWidth = Math.max(2, (brushSize * canvas.width) / 420);
+      ctx.strokeStyle = brushColor;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(prev[0] * canvas.width, prev[1] * canvas.height);
+      ctx.lineTo(pt[0] * canvas.width, pt[1] * canvas.height);
+      ctx.stroke();
+    }
   };
 
   const finishStroke = () => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
-    if (activePoints.length > 0 && canDraw) {
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+    const points = activePointsRef.current;
+    activePointsRef.current = [];
+    if (points.length > 0 && canDraw) {
       sendGameAction({
         type: "draw_stroke",
         stroke: {
           id: cryptoRandomId(6),
           color: brushColor,
           size: brushSize,
-          points: activePoints
+          points
         }
       });
     }
-    setActivePoints([]);
   };
 
   const handleGuessSubmit = (e: React.FormEvent) => {
@@ -221,14 +279,15 @@ export function ScribbleBoard({
         </div>
       </div>
 
-      {/* Center Touch Sketchpad */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-1">
+      {/* Center Touch Sketchpad (responsive 4:3 scaled to viewport height & width) */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 py-1">
         <div
+          ref={containerRef}
           style={{
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className="relative h-full max-h-[320px] w-full max-w-md overflow-hidden rounded-[22px] border-2 bg-[#FFFDF9]"
+          className="gm-board-contain relative aspect-[4/3] w-[min(95vw,580px,calc(46dvh*1.3333))] overflow-hidden rounded-[22px] border-2 bg-[#FFFDF9] md:w-[min(92vw,680px,calc(54dvh*1.3333))]"
         >
           <canvas
             ref={canvasRef}
@@ -242,7 +301,7 @@ export function ScribbleBoard({
 
           {/* Choosing Word Overlay */}
           {state.phase === "choosing_word" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-[#170B2B]/88 p-4 backdrop-blur-sm">
+            <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#170B2B]/94 p-3">
               {isDrawer && state.wordChoices ? (
                 <div className="w-full max-w-xs space-y-2.5 text-center">
                   <p className="font-display text-base font-bold text-[#FFD43B]">

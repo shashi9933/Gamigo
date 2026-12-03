@@ -107,7 +107,7 @@ export function Poker3DTable({
       </div>
 
       {tableTagline && (
-        <div className="pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-2.5 py-0.5 text-[9.5px] font-bold uppercase text-[#D8C9EA] shadow-md backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/95 px-2.5 py-0.5 text-[9.5px] font-bold uppercase text-[#D8C9EA] shadow-md">
           {tableTagline}
         </div>
       )}

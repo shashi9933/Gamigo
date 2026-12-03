@@ -4,7 +4,7 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { SnakesPublicState } from "@shared/games/snakes/types";
-import type { VoiceChatController } from "../hooks/useVoiceChat";
+import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
 import { useSmoothTurnHandoff } from "../hooks/useSmoothTurnHandoff";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
@@ -29,7 +29,6 @@ interface SnakesBoardProps {
   voice?: VoiceChatController;
   voicePeerIds?: string[];
   voiceMutedIds?: string[];
-  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -472,10 +471,10 @@ export function SnakesBoard({
   voice,
   voicePeerIds = [],
   voiceMutedIds = [],
-  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: SnakesBoardProps) {
+  const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const boardTheme = getBoardTheme(boardThemeId);
   const me = players.find((p) => p.id === viewerId);
   const meHost = Boolean(me?.isHost);

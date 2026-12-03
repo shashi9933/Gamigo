@@ -3,7 +3,7 @@ import { Clock, Eye, Rabbit } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { PokerPublicState } from "@shared/games/poker/types";
-import type { VoiceChatController } from "../hooks/useVoiceChat";
+import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
@@ -32,7 +32,6 @@ interface PokerTableProps {
   voice?: VoiceChatController;
   voicePeerIds?: string[];
   voiceMutedIds?: string[];
-  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -49,10 +48,10 @@ export function PokerTable({
   voice,
   voicePeerIds = [],
   voiceMutedIds = [],
-  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: PokerTableProps) {
+  const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const [raiseAmount, setRaiseAmount] = useState(state.minRaiseTo);
   const [betSliderOpen, setBetSliderOpen] = useState(false);
 

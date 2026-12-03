@@ -221,7 +221,7 @@ export function Uno3DTable({
 
       {/* Status Event Pill pinned cleanly below oval rim */}
       {statusBanner && (
-        <div className="pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/90 px-3 py-0.5 text-[10px] font-bold text-[#D8C9EA] shadow-md backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#170B2B]/95 px-3 py-0.5 text-[10px] font-bold text-[#D8C9EA] shadow-md">
           {statusBanner}
         </div>
       )}

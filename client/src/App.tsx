@@ -333,7 +333,7 @@ export function App() {
             setChatPreview(null);
             setShowChat(true);
           }}
-          className="fixed left-1/2 top-24 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-[#19E58B]/50 bg-[#170B2B]/95 px-3.5 py-1.5 text-left text-xs shadow-2xl backdrop-blur-md transition active:scale-95"
+          className="fixed left-1/2 top-24 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-[#19E58B]/50 bg-[#170B2B]/98 px-3.5 py-1.5 text-left text-xs shadow-2xl transition active:scale-95"
         >
           <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#19E58B]" />
           <span className="truncate font-extrabold text-[#FFD43B]">
@@ -344,7 +344,7 @@ export function App() {
       )}
 
       {voice.inVoice && !showChat && (
-        <div className="fixed bottom-20 right-3 z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-slate-950/90 px-2.5 py-1.5 text-xs font-bold text-emerald-200 shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-20 right-3 z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-slate-950/95 px-2.5 py-1.5 text-xs font-bold text-emerald-200 shadow-2xl">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
           <button
             type="button"
@@ -384,7 +384,7 @@ export function App() {
             className={
               (activeGame === "poker" || activeGame === "uno") && seatedCount <= 4
                 ? "pointer-events-none absolute right-2 top-1.5 z-30 flex justify-end sm:right-3"
-                : "relative z-30 flex w-full shrink-0 items-center justify-end bg-[#170B2B]/55 px-2 pb-1 pt-0.5 backdrop-blur-sm sm:px-3"
+                : "relative z-30 flex w-full shrink-0 items-center justify-end bg-[#170B2B]/70 px-2 pb-1 pt-0.5 sm:px-3"
             }
           >
             <SoundEmoteDock
@@ -448,7 +448,6 @@ export function App() {
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
-            voiceSpeakingIds={voice.speakingIds}
             sendGameAction={sendGameAction}
             send={send}
           />
@@ -467,7 +466,6 @@ export function App() {
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
-            voiceSpeakingIds={voice.speakingIds}
             sendGameAction={sendGameAction}
             send={send}
           />
@@ -486,7 +484,6 @@ export function App() {
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
-            voiceSpeakingIds={voice.speakingIds}
             sendGameAction={sendGameAction}
             send={send}
           />
@@ -546,7 +543,6 @@ export function App() {
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
-            voiceSpeakingIds={voice.speakingIds}
             sendGameAction={sendGameAction}
             send={send}
           />

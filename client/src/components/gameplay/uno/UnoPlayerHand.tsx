@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { memo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import type { UnoCard, UnoColor, UnoPublicState } from "@shared/games/uno/types";
 import { UnoCard3D } from "./UnoCard3D";
@@ -21,7 +21,7 @@ const COLOR_BADGES: { color: UnoColor; label: string; hex: string }[] = [
   { color: "yellow", label: "Yellow", hex: "#FFD43B" }
 ];
 
-export function UnoPlayerHand({
+export const UnoPlayerHand = memo(function UnoPlayerHand({
   state,
   isMyTurn,
   highContrast,
@@ -32,12 +32,13 @@ export function UnoPlayerHand({
   onSlidePlay
 }: UnoPlayerHandProps) {
   const railRef = useRef<HTMLDivElement | null>(null);
-  const [dragState, setDragState] = useState<{
+  const dragRef = useRef<{
     cardId: string;
     startX: number;
     startY: number;
     offsetY: number;
     horizontalSwipe: boolean;
+    el: HTMLDivElement;
   } | null>(null);
 
   if (state.myHand.length === 0) {
@@ -59,6 +60,11 @@ export function UnoPlayerHand({
     railRef.current?.scrollBy({ left: dir * 150, behavior: "smooth" });
   };
 
+  const resetDragEl = (el: HTMLDivElement) => {
+    el.style.transition = "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transform = "";
+  };
+
   return (
     <div className="min-w-0 flex-1">
       {/* Compact Color Inventory + Slide Prompt */}
@@ -74,7 +80,7 @@ export function UnoPlayerHand({
                   borderColor: isActive ? "#FFFFFF" : `${hex}66`,
                   boxShadow: isActive ? `0 0 10px ${hex}` : undefined
                 }}
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 transition-all ${
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 transition-colors ${
                   isActive ? "bg-white/15 text-white" : "bg-black/35 opacity-80"
                 }`}
                 title={`${label}: ${count} card${count === 1 ? "" : "s"}`}
@@ -110,7 +116,7 @@ export function UnoPlayerHand({
             type="button"
             onClick={() => slideRail(-1)}
             aria-label="Slide cards left"
-            className="z-20 mr-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 active:scale-90"
+            className="z-20 mr-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/80 active:scale-90"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -128,63 +134,64 @@ export function UnoPlayerHand({
                 card.color === state.activeColor ||
                 card.value === state.topCard.value ||
                 card.color === "wild";
-              const isDragging = dragState?.cardId === card.id && !dragState.horizontalSwipe;
-              const liftY = isDragging ? Math.max(-52, Math.min(6, dragState.offsetY)) : 0;
 
               return (
                 <div
                   key={card.id}
-                  style={{
-                    transform: liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : undefined,
-                    transition: isDragging ? "none" : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)"
-                  }}
+                  style={{ willChange: playable ? "transform" : undefined }}
                   onPointerDown={
                     playable
                       ? (e) => {
-                          setDragState({
+                          dragRef.current = {
                             cardId: card.id,
                             startX: e.clientX,
                             startY: e.clientY,
                             offsetY: 0,
-                            horizontalSwipe: false
-                          });
+                            horizontalSwipe: false,
+                            el: e.currentTarget
+                          };
+                          e.currentTarget.style.transition = "none";
                         }
                       : undefined
                   }
                   onPointerMove={
-                    playable && isDragging
+                    playable
                       ? (e) => {
-                          const dx = Math.abs(e.clientX - dragState.startX);
-                          const dy = e.clientY - dragState.startY;
+                          const d = dragRef.current;
+                          if (!d || d.cardId !== card.id || d.horizontalSwipe) return;
+                          const dx = Math.abs(e.clientX - d.startX);
+                          const dy = e.clientY - d.startY;
                           if (dx > 10 && dx > Math.abs(dy)) {
-                            setDragState((prev) =>
-                              prev && prev.cardId === card.id
-                                ? { ...prev, horizontalSwipe: true, offsetY: 0 }
-                                : prev
-                            );
+                            d.horizontalSwipe = true;
+                            d.offsetY = 0;
+                            resetDragEl(d.el);
                             return;
                           }
-                          setDragState((prev) =>
-                            prev && prev.cardId === card.id
-                              ? { ...prev, offsetY: dy }
-                              : prev
-                          );
+                          d.offsetY = dy;
+                          const liftY = Math.max(-52, Math.min(6, dy));
+                          d.el.style.transform =
+                            liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : "";
                         }
                       : undefined
                   }
                   onPointerUp={() => {
-                    if (isDragging && dragState.offsetY <= -32 && playable) {
-                      setDragState(null);
+                    const d = dragRef.current;
+                    dragRef.current = null;
+                    if (!d) return;
+                    resetDragEl(d.el);
+                    if (!d.horizontalSwipe && d.offsetY <= -32 && playable) {
                       if (onSlidePlay) {
                         onSlidePlay(card);
                       } else {
                         onCardTap(card);
                       }
-                      return;
                     }
-                    setDragState(null);
                   }}
-                  onPointerCancel={() => setDragState(null)}
+                  onPointerCancel={() => {
+                    const d = dragRef.current;
+                    dragRef.current = null;
+                    if (d) resetDragEl(d.el);
+                  }}
                   className="relative shrink-0 snap-center touch-pan-x"
                 >
                   <UnoCard3D
@@ -213,7 +220,7 @@ export function UnoPlayerHand({
             type="button"
             onClick={() => slideRail(1)}
             aria-label="Slide cards right"
-            className="z-20 ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 active:scale-90"
+            className="z-20 ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/80 active:scale-90"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -221,4 +228,4 @@ export function UnoPlayerHand({
       </div>
     </div>
   );
-}
+});

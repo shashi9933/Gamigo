@@ -82,7 +82,7 @@ export function UnoCard3D({
   const content = (
     <div
       style={{ backgroundColor: bg, boxShadow }}
-      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[2.5px] border-white select-none transition-all duration-300 ease-out ${dims} ${
+      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[2.5px] border-white select-none transition-transform duration-150 ease-out ${dims} ${
         playable ? "-translate-y-3.5 cursor-pointer" : matchesTable ? "-translate-y-1" : ""
       } ${selected ? "!-translate-y-5 ring-4 ring-[#FFD43B]" : ""} ${
         disabled && !matchesTable ? "opacity-65" : disabled ? "opacity-85" : ""

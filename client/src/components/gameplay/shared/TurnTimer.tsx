@@ -16,7 +16,8 @@ export function TurnTimer({
 
   useEffect(() => {
     if (!turnDeadline || !isPlaying) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [turnDeadline, isPlaying]);
 

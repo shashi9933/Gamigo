@@ -1,7 +1,6 @@
 .crossplay-board-shell {
   border-radius: 18px;
   padding: clamp(5px, 1.3vw, 10px);
-  backdrop-filter: blur(14px);
 }
 
 .crossplay-grid-matrix {
@@ -45,7 +44,7 @@
   justify-content: center;
   border-radius: clamp(4px, 0.9vw, 7px);
   user-select: none;
-  transition: transform 110ms ease, box-shadow 140ms ease, border-color 140ms ease;
+  transition: transform 110ms ease, border-color 140ms ease;
 }
 
 .crossplay-tile-chip {

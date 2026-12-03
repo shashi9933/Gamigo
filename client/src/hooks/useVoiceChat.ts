@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ClientMessage } from "@shared/protocol";
 import type { VoiceSignalEvent } from "./useRoom";
 
@@ -20,11 +20,28 @@ export interface VoiceChatController {
   muted: boolean;
   connecting: boolean;
   voiceError: string | null;
-  speakingIds: string[];
+  getSpeakingIds: () => string[];
+  subscribeSpeaking: (listener: () => void) => () => void;
   joinVoice: () => Promise<void>;
   leaveVoice: () => void;
   toggleMute: () => void;
   clearVoiceError: () => void;
+}
+
+const EMPTY_SPEAKING: string[] = [];
+const NOOP_SUBSCRIBE = () => () => {};
+const EMPTY_SNAPSHOT = () => EMPTY_SPEAKING;
+
+/**
+ * Isolated subscription hook so RMS speaking-level ticks only re-render components
+ * that actually display speaking rings, without re-rendering App or game boards.
+ */
+export function useVoiceSpeakingIds(voice?: VoiceChatController): string[] {
+  return useSyncExternalStore(
+    voice?.subscribeSpeaking ?? NOOP_SUBSCRIBE,
+    voice?.getSpeakingIds ?? EMPTY_SNAPSHOT,
+    EMPTY_SNAPSHOT
+  );
 }
 
 /**
@@ -41,7 +58,26 @@ export function useVoiceChat({
   const [muted, setMuted] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [speakingIds, setSpeakingIds] = useState<string[]>([]);
+
+  const speakingIdsRef = useRef<string[]>(EMPTY_SPEAKING);
+  const speakingListenersRef = useRef<Set<() => void>>(new Set());
+
+  const setSpeakingIds = useCallback((next: string[]) => {
+    const prev = speakingIdsRef.current;
+    if (prev.length === next.length && prev.every((v, i) => v === next[i])) {
+      return;
+    }
+    speakingIdsRef.current = next;
+    speakingListenersRef.current.forEach((fn) => fn());
+  }, []);
+
+  const getSpeakingIds = useCallback(() => speakingIdsRef.current, []);
+  const subscribeSpeaking = useCallback((listener: () => void) => {
+    speakingListenersRef.current.add(listener);
+    return () => {
+      speakingListenersRef.current.delete(listener);
+    };
+  }, []);
 
   const inVoiceRef = useRef(false);
   const mutedRef = useRef(false);
@@ -353,10 +389,10 @@ export function useVoiceChat({
     });
   }, [viewerId, createPeerConnection, flushPendingIce, send, subscribeVoiceSignal]);
 
-  // Poll Web Audio RMS levels every 120ms to drive live speaking indicators
+  // Poll Web Audio RMS levels every 200ms without re-rendering App.tsx
   useEffect(() => {
     if (!inVoice) {
-      setSpeakingIds([]);
+      setSpeakingIds(EMPTY_SPEAKING);
       return;
     }
     const id = window.setInterval(() => {
@@ -375,14 +411,10 @@ export function useVoiceChat({
         }
       }
       next.sort();
-      setSpeakingIds((prev) =>
-        prev.length === next.length && prev.every((v, i) => v === next[i])
-          ? prev
-          : next
-      );
-    }, 120);
+      setSpeakingIds(next);
+    }, 200);
     return () => window.clearInterval(id);
-  }, [inVoice, viewerId]);
+  }, [inVoice, setSpeakingIds, viewerId]);
 
   // Stop microphone & peer connections on unmount
   useEffect(() => {
@@ -391,15 +423,32 @@ export function useVoiceChat({
     };
   }, [cleanupAll]);
 
-  return {
-    inVoice,
-    muted,
-    connecting,
-    voiceError,
-    speakingIds,
-    joinVoice,
-    leaveVoice,
-    toggleMute,
-    clearVoiceError: () => setVoiceError(null)
-  };
+  const clearVoiceError = useCallback(() => setVoiceError(null), []);
+
+  return useMemo(
+    () => ({
+      inVoice,
+      muted,
+      connecting,
+      voiceError,
+      getSpeakingIds,
+      subscribeSpeaking,
+      joinVoice,
+      leaveVoice,
+      toggleMute,
+      clearVoiceError
+    }),
+    [
+      clearVoiceError,
+      connecting,
+      getSpeakingIds,
+      inVoice,
+      joinVoice,
+      leaveVoice,
+      muted,
+      subscribeSpeaking,
+      toggleMute,
+      voiceError
+    ]
+  );
 }

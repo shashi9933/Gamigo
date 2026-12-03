@@ -54,7 +54,7 @@ export function GamePlayerAvatar({
       )}
 
       <div
-        className={`relative rounded-full p-0.5 transition-all ${
+        className={`relative rounded-full p-0.5 transition-colors duration-150 ${
           isSpeaking
             ? "bg-gradient-to-tr from-[#19E58B] via-[#34D399] to-[#10B981] ring-4 ring-[#19E58B]/45 shadow-[0_0_16px_rgba(25,229,139,0.75)]"
             : isActive

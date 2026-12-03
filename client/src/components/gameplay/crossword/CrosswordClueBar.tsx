@@ -33,7 +33,7 @@ export function CrosswordClueBar({
         <ChevronLeft className="h-4 w-4" />
       </button>
 
-      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-[#BD83FF]/35 bg-[#230E44]/95 px-2.5 py-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md">
+      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-[#BD83FF]/35 bg-[#230E44]/95 px-2.5 py-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
         <button
           type="button"
           onClick={onFlipDirection}

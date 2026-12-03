@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { UnoCard, UnoColor, UnoPublicState } from "@shared/games/uno/types";
-import type { VoiceChatController } from "../hooks/useVoiceChat";
+import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
 import type { ThemeId } from "../utils/profile";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
@@ -33,7 +33,6 @@ interface UnoTableProps {
   voice?: VoiceChatController;
   voicePeerIds?: string[];
   voiceMutedIds?: string[];
-  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -68,10 +67,10 @@ export function UnoTable({
   voice,
   voicePeerIds = [],
   voiceMutedIds = [],
-  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: UnoTableProps) {
+  const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [wildPickerCard, setWildPickerCard] = useState<{
     card: UnoCard;

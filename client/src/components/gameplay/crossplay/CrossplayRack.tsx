@@ -69,7 +69,7 @@ export function CrossplayRack({
       )}
 
       {/* 7-Tile Tray */}
-      <div className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-[#1B0C35]/90 px-2 py-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md">
+      <div className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-[#1B0C35]/95 px-2 py-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
         {visibleRack.length === 0 ? (
           <span className="text-xs font-bold text-[#D8C9EA]/60">
             All tiles placed on board!

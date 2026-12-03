@@ -27,7 +27,7 @@ export function BoardThemePicker({
           triggerHaptic(10);
           setOpen((v) => !v);
         }}
-        className={`flex cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-white/25 bg-black/35 text-white shadow backdrop-blur-md transition active:scale-90 ${
+        className={`flex cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-white/25 bg-[#170B2B]/90 text-white shadow transition active:scale-90 ${
           compact ? "h-7 w-7" : "h-7 px-2 text-[10.5px] font-extrabold"
         }`}
         aria-label="Choose board & background theme"
@@ -45,7 +45,7 @@ export function BoardThemePicker({
             aria-hidden="true"
           />
           <div
-            className={`fixed z-50 w-[min(92vw,340px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/95 p-3 shadow-[0_18px_46px_rgba(0,0,0,0.75)] backdrop-blur-xl ${
+            className={`fixed z-50 w-[min(92vw,340px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/98 p-3 shadow-[0_18px_46px_rgba(0,0,0,0.75)] ${
               placement === "top"
                 ? "right-2 top-[92px] sm:right-3"
                 : "bottom-20 left-1/2 -translate-x-1/2"

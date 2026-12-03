@@ -4,7 +4,7 @@ import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { getGotiStyle } from "@shared/games/gotiPalette";
 import type { LudoPublicState } from "@shared/games/ludo/types";
-import type { VoiceChatController } from "../hooks/useVoiceChat";
+import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
 import { useSmoothTurnHandoff } from "../hooks/useSmoothTurnHandoff";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
@@ -29,7 +29,6 @@ interface LudoBoardProps {
   voice?: VoiceChatController;
   voicePeerIds?: string[];
   voiceMutedIds?: string[];
-  voiceSpeakingIds?: string[];
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
@@ -451,10 +450,10 @@ export function LudoBoard({
   voice,
   voicePeerIds = [],
   voiceMutedIds = [],
-  voiceSpeakingIds = [],
   sendGameAction,
   send
 }: LudoBoardProps) {
+  const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const boardTheme = getBoardTheme(boardThemeId);
   const me = players.find((p) => p.id === viewerId);
   const meHost = Boolean(me?.isHost);
@@ -1437,7 +1436,7 @@ export function LudoBoard({
                       handleMoveToken(tokIdx);
                     }
                   }}
-                  className="inline-flex cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#FFD43B] bg-[#34145B]/90 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-md backdrop-blur active:scale-95"
+                  className="inline-flex cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#FFD43B] bg-[#34145B]/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-md active:scale-95"
                 >
                   <GotiToken slotIndex={myLP.slotIndex} size="xs" variant="badge" />
                   <span>

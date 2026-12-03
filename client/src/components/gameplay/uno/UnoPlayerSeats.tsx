@@ -78,7 +78,7 @@ export function UnoPlayerSeats({
           <div
             key={pid}
             style={posStyle}
-            className={`pointer-events-auto absolute flex items-center gap-1.5 transition-all duration-300 ${
+            className={`pointer-events-auto absolute flex items-center gap-1.5 transition-transform duration-200 ${
               isRightSide ? "flex-row-reverse" : "flex-row"
             }`}
           >

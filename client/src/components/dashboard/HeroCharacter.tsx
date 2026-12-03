@@ -14,7 +14,7 @@ export function HeroCharacter({ celebrating = false }: HeroCharacterProps) {
         celebrating ? "scale-110" : "animate-gm-hero-float"
       }`}
     >
-      <div className="animate-gm-ambient h-full w-full rounded-full bg-radial from-[#FF9E24]/20 via-[#942EFF]/15 to-transparent blur-2xl" />
+      <div className="animate-gm-ambient h-full w-full rounded-full bg-radial from-[#FF9E24]/25 via-[#942EFF]/15 to-transparent" />
     </div>
   );
 }

@@ -390,10 +390,10 @@ export function CrossplayBoard({
             return (
               <div
                 key={pid}
-                className={`flex shrink-0 items-center gap-1.5 rounded-2xl border px-2.5 py-1 backdrop-blur-md transition ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-2xl border px-2.5 py-1 transition-colors ${
                   active
                     ? "border-[#FFD43B] bg-[#361666]/95 ring-2 ring-[#FFD43B]/45"
-                    : "border-white/15 bg-[#1B0C35]/85 opacity-85"
+                    : "border-white/15 bg-[#1B0C35]/95 opacity-85"
                 }`}
               >
                 <img

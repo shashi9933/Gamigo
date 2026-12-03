@@ -33,7 +33,7 @@ export function RoomInfoBar({
   onOpenChat
 }: RoomInfoBarProps) {
   return (
-    <div className="gm-hud-infobar relative z-20 flex w-full shrink-0 items-center justify-between gap-1.5 bg-[#170B2B]/75 px-2 py-1 text-[10px] backdrop-blur-sm sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[11px]">
+    <div className="gm-hud-infobar relative z-20 flex w-full shrink-0 items-center justify-between gap-1.5 bg-[#170B2B]/92 px-2 py-1 text-[10px] sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[11px]">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <button
           type="button"

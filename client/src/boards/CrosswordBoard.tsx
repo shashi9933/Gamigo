@@ -579,7 +579,7 @@ export function CrosswordBoard({
                 style={{
                   borderColor: isTurn ? "#FFD43B" : `${pl.color}66`
                 }}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border bg-[#1B0C35]/88 px-2 py-0.5 shadow-md backdrop-blur-md transition ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-full border bg-[#1B0C35]/95 px-2 py-0.5 shadow-md transition-colors ${
                   isTurn ? "ring-2 ring-[#FFD43B]/70" : ""
                 }`}
               >

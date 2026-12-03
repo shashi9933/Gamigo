@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { memo, useMemo, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, Star } from "lucide-react";
 import type { BoardThemeSpec } from "../../../utils/boardThemes";
 import type {
@@ -53,6 +53,122 @@ const BONUS_STYLES: Record<
   }
 };
 
+interface CrossplaySquareProps {
+  r: number;
+  c: number;
+  bonus: BonusSquare;
+  placed: PlacedTile | null;
+  stagedItem: StagedItem | undefined;
+  isLastMove: boolean;
+  cursorDir: "H" | "V" | null;
+  canInteract: boolean;
+  onClickSquare: (r: number, c: number) => void;
+  onDropTileOnSquare: (tileId: string, r: number, c: number) => void;
+}
+
+const CrossplaySquare = memo(function CrossplaySquare({
+  r,
+  c,
+  bonus,
+  placed,
+  stagedItem,
+  isLastMove,
+  cursorDir,
+  canInteract,
+  onClickSquare,
+  onDropTileOnSquare
+}: CrossplaySquareProps) {
+  if (placed) {
+    return (
+      <div
+        className={`crossplay-square crossplay-tile-chip ${
+          isLastMove ? "ring-2 ring-[#FFD43B] shadow-[0_0_10px_rgba(255,212,59,0.55)]" : ""
+        }`}
+      >
+        <span
+          style={{ fontSize: "calc(var(--cp-cell) * 0.5)" }}
+          className={`font-display font-black leading-none ${
+            placed.isBlank ? "text-[#0284C7]" : "text-[#29160A]"
+          }`}
+        >
+          {placed.letter}
+        </span>
+        <span
+          className={`crossplay-tile-pts ${
+            placed.isBlank ? "text-[#0284C7]" : "text-[#78350F]"
+          }`}
+        >
+          {placed.points}
+        </span>
+      </div>
+    );
+  }
+
+  if (stagedItem) {
+    const letter = stagedItem.assignedLetter ?? stagedItem.tile.letter;
+    const pts = stagedItem.tile.letter === "?" ? 0 : stagedItem.tile.points;
+    return (
+      <button
+        type="button"
+        disabled={!canInteract}
+        onClick={() => onClickSquare(r, c)}
+        title="Tap to return tile to tray"
+        className="crossplay-square crossplay-tile-staged animate-cp-pop active:scale-95"
+      >
+        <span
+          style={{ fontSize: "calc(var(--cp-cell) * 0.5)" }}
+          className="font-display font-black leading-none"
+        >
+          {letter}
+        </span>
+        <span className="crossplay-tile-pts text-[#0369A1]">{pts}</span>
+      </button>
+    );
+  }
+
+  const spec = BONUS_STYLES[bonus];
+  return (
+    <button
+      type="button"
+      disabled={!canInteract}
+      onClick={() => onClickSquare(r, c)}
+      onDragOver={(e) => {
+        if (canInteract) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (!canInteract) return;
+        const tileId = e.dataTransfer.getData("text/crossplay-tile");
+        if (tileId) onDropTileOnSquare(tileId, r, c);
+      }}
+      className={`crossplay-square ${spec.cls} ${
+        cursorDir
+          ? "ring-2 ring-[#FFD43B] brightness-125 shadow-[0_0_12px_rgba(255,212,59,0.6)]"
+          : ""
+      }`}
+    >
+      {cursorDir ? (
+        cursorDir === "H" ? (
+          <ArrowRight className="h-[60%] w-[60%] text-[#FFD43B]" />
+        ) : (
+          <ArrowDown className="h-[60%] w-[60%] text-[#FFD43B]" />
+        )
+      ) : bonus === "START" ? (
+        <Star className="h-[58%] w-[58%] fill-[#451A03] text-[#451A03]" />
+      ) : (
+        spec.label && (
+          <span
+            style={{ fontSize: "calc(var(--cp-cell) * 0.34)" }}
+            className="font-display font-black tracking-tighter"
+          >
+            {spec.label}
+          </span>
+        )
+      )}
+    </button>
+  );
+});
+
 export function CrossplayBoardGrid({
   size,
   bonusGrid,
@@ -66,11 +182,15 @@ export function CrossplayBoardGrid({
   onClickSquare,
   onDropTileOnSquare
 }: CrossplayBoardGridProps) {
-  const stagedByIdx = new Map<number, StagedItem>();
-  for (const s of staged) {
-    stagedByIdx.set(s.row * size + s.col, s);
-  }
-  const lastMoveSet = new Set(lastMoveCells);
+  const stagedByIdx = useMemo(() => {
+    const map = new Map<number, StagedItem>();
+    for (const s of staged) {
+      map.set(s.row * size + s.col, s);
+    }
+    return map;
+  }, [staged, size]);
+
+  const lastMoveSet = useMemo(() => new Set(lastMoveCells), [lastMoveCells]);
 
   return (
     <div
@@ -79,7 +199,7 @@ export function CrossplayBoardGrid({
         border: `2px solid ${boardTheme.boardFrameBorder}`,
         boxShadow: boardTheme.boardFrameGlow
       }}
-      className={`crossplay-board-shell mx-auto max-w-full ${
+      className={`crossplay-board-shell gm-board-contain mx-auto max-w-full ${
         zoomed ? "max-h-[54dvh] w-full overflow-auto" : "w-fit overflow-hidden"
       }`}
     >
@@ -90,102 +210,20 @@ export function CrossplayBoardGrid({
         {bonusGrid.map((bonus, idx) => {
           const r = Math.floor(idx / size);
           const c = idx % size;
-          const placed = board[idx];
-          const stagedItem = stagedByIdx.get(idx);
-          const isLastMove = lastMoveSet.has(idx);
-          const isCursor = cursor?.r === r && cursor?.c === c;
-
-          if (placed) {
-            return (
-              <div
-                key={idx}
-                className={`crossplay-square crossplay-tile-chip ${
-                  isLastMove ? "ring-2 ring-[#FFD43B] shadow-[0_0_10px_rgba(255,212,59,0.55)]" : ""
-                }`}
-              >
-                <span
-                  style={{ fontSize: "calc(var(--cp-cell) * 0.5)" }}
-                  className={`font-display font-black leading-none ${
-                    placed.isBlank ? "text-[#0284C7]" : "text-[#29160A]"
-                  }`}
-                >
-                  {placed.letter}
-                </span>
-                <span
-                  className={`crossplay-tile-pts ${
-                    placed.isBlank ? "text-[#0284C7]" : "text-[#78350F]"
-                  }`}
-                >
-                  {placed.points}
-                </span>
-              </div>
-            );
-          }
-
-          if (stagedItem) {
-            const letter = stagedItem.assignedLetter ?? stagedItem.tile.letter;
-            const pts = stagedItem.tile.letter === "?" ? 0 : stagedItem.tile.points;
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={!canInteract}
-                onClick={() => onClickSquare(r, c)}
-                title="Tap to return tile to tray"
-                className="crossplay-square crossplay-tile-staged animate-cp-pop active:scale-95"
-              >
-                <span
-                  style={{ fontSize: "calc(var(--cp-cell) * 0.5)" }}
-                  className="font-display font-black leading-none"
-                >
-                  {letter}
-                </span>
-                <span className="crossplay-tile-pts text-[#0369A1]">{pts}</span>
-              </button>
-            );
-          }
-
-          const spec = BONUS_STYLES[bonus];
           return (
-            <button
+            <CrossplaySquare
               key={idx}
-              type="button"
-              disabled={!canInteract}
-              onClick={() => onClickSquare(r, c)}
-              onDragOver={(e) => {
-                if (canInteract) e.preventDefault();
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (!canInteract) return;
-                const tileId = e.dataTransfer.getData("text/crossplay-tile");
-                if (tileId) onDropTileOnSquare(tileId, r, c);
-              }}
-              className={`crossplay-square ${spec.cls} ${
-                isCursor
-                  ? "ring-2 ring-[#FFD43B] brightness-125 shadow-[0_0_12px_rgba(255,212,59,0.6)]"
-                  : ""
-              }`}
-            >
-              {isCursor ? (
-                cursor.dir === "H" ? (
-                  <ArrowRight className="h-[60%] w-[60%] text-[#FFD43B]" />
-                ) : (
-                  <ArrowDown className="h-[60%] w-[60%] text-[#FFD43B]" />
-                )
-              ) : bonus === "START" ? (
-                <Star className="h-[58%] w-[58%] fill-[#451A03] text-[#451A03]" />
-              ) : (
-                spec.label && (
-                  <span
-                    style={{ fontSize: "calc(var(--cp-cell) * 0.34)" }}
-                    className="font-display font-black tracking-tighter"
-                  >
-                    {spec.label}
-                  </span>
-                )
-              )}
-            </button>
+              r={r}
+              c={c}
+              bonus={bonus}
+              placed={board[idx] ?? null}
+              stagedItem={stagedByIdx.get(idx)}
+              isLastMove={lastMoveSet.has(idx)}
+              cursorDir={cursor?.r === r && cursor?.c === c ? cursor.dir : null}
+              canInteract={canInteract}
+              onClickSquare={onClickSquare}
+              onDropTileOnSquare={onDropTileOnSquare}
+            />
           );
         })}
       </div>
