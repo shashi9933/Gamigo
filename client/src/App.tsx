@@ -248,6 +248,38 @@ export function App() {
   const openSettingsDrawer = useCallback(() => setShowGameSettings(true), []);
   const backToLobbyAction = useCallback(() => send({ type: "return_to_lobby" }), [send]);
 
+  const meForTheme = snapshot?.players.find((p) => p.id === snapshot.viewerId);
+  const isHostForTheme = Boolean(meForTheme?.isHost);
+  const activeGameForTheme = snapshot?.selectedGame;
+
+  const handleSelectBoardTheme = useCallback(
+    (game: GameId, id: BoardThemeId) => {
+      if (!isHostForTheme) return;
+      setProfile((cur) => {
+        const next: GuestProfile = {
+          ...cur,
+          boardThemes: {
+            ...cur.boardThemes,
+            [game]: id
+          }
+        };
+        saveProfile(next);
+        void syncProfileToCloud(next, coinsRef.current);
+        return next;
+      });
+      send({ type: "set_room_theme", game, boardThemeId: id });
+    },
+    [isHostForTheme, send]
+  );
+
+  const handleSelectActiveBoardTheme = useCallback(
+    (id: BoardThemeId) => {
+      if (!activeGameForTheme) return;
+      handleSelectBoardTheme(activeGameForTheme, id);
+    },
+    [handleSelectBoardTheme, activeGameForTheme]
+  );
+
   const joinRoom = (code: string, initialGame?: GameId, soloBots = 0) => {
     const upper = code.toUpperCase();
     soloBotsAddedRoomRef.current = null;
@@ -477,31 +509,6 @@ export function App() {
     (snapshot.roomBoardThemes?.[activeGame] as BoardThemeId | undefined) ??
     profile.boardThemes?.[activeGame] ??
     DEFAULT_GAME_BOARD_THEMES[activeGame];
-
-  const handleSelectBoardTheme = useCallback(
-    (game: GameId, id: BoardThemeId) => {
-      if (!isHost) return;
-      setProfile((cur) => {
-        const next: GuestProfile = {
-          ...cur,
-          boardThemes: {
-            ...cur.boardThemes,
-            [game]: id
-          }
-        };
-        saveProfile(next);
-        void syncProfileToCloud(next, coinsRef.current);
-        return next;
-      });
-      send({ type: "set_room_theme", game, boardThemeId: id });
-    },
-    [isHost, send]
-  );
-
-  const handleSelectActiveBoardTheme = useCallback(
-    (id: BoardThemeId) => handleSelectBoardTheme(activeGame, id),
-    [handleSelectBoardTheme, activeGame]
-  );
 
   return (
     <div className="game-screen flex flex-col overflow-x-hidden overflow-y-auto">
