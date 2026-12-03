@@ -75,7 +75,7 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
 
   const resetDragEl = (el: HTMLDivElement) => {
     el.style.transition = "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)";
-    el.style.transform = "";
+    el.style.transform = el.dataset.restTransform ?? "";
   };
 
   return (
@@ -163,21 +163,24 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
                     card.color === "wild";
                   const spreadDeg = count <= 12 ? (idx - (count - 1) / 2) * (count <= 6 ? 1.8 : 1.05) : 0;
                   const arcLiftY = count <= 12 ? Math.abs(idx - (count - 1) / 2) * 1.1 : 0;
+                  const restTransform = isSelected
+                    ? "translateY(-6px)"
+                    : `translateY(${arcLiftY}px) rotate(${spreadDeg}deg)`;
 
                   return (
                     <div
                       key={card.id}
+                      data-rest-transform={restTransform}
                       style={{
                         marginLeft: idx === 0 ? 0 : `${overlapPx}px`,
                         zIndex: isSelected ? 50 : playable ? 25 + idx : idx + 1,
-                        transform: isSelected
-                          ? "translateY(-6px)"
-                          : `translateY(${arcLiftY}px) rotate(${spreadDeg}deg)`,
+                        transform: restTransform,
                         willChange: playable ? "transform" : undefined
                       }}
                       onPointerDown={
                         playable
                           ? (e) => {
+                              e.currentTarget.dataset.restTransform = restTransform;
                               dragRef.current = {
                                 cardId: card.id,
                                 startX: e.clientX,
@@ -206,7 +209,7 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
                               d.offsetY = dy;
                               const liftY = Math.max(-52, Math.min(6, dy));
                               d.el.style.transform =
-                                liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : "";
+                                liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : restTransform;
                             }
                           : undefined
                       }

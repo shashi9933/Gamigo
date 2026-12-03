@@ -399,16 +399,17 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
           sendJoinAndFlush();
           socket.send(JSON.stringify({ type: "request_sync" } satisfies ClientMessage));
           clearAckTimer();
-          // Guard against mobile half-open zombie sockets: reconnect fast if no ack within 900ms
+          // Guard against mobile half-open zombie sockets: reconnect fast if no ack within 1200ms
           syncAckTimerRef.current = window.setTimeout(() => {
             if (!intentionalCloseRef.current) {
               socket.reconnect();
             }
-          }, 900);
+          }, 1200);
         } catch {
           socket.reconnect();
         }
-      } else {
+      } else if (socket.readyState !== WebSocket.CONNECTING) {
+        // Never abort an in-flight WebSocket handshake on initial focus/pageshow
         socket.reconnect();
       }
     };

@@ -592,12 +592,23 @@ export class ArcadeRoom extends Server<Env> {
       }
       if (now - closedAt >= BACKGROUND_GRACE_MS) {
         delete room.backgroundedAt[pid];
+        let lostHost = false;
         room.players = room.players.map((p) => {
           if (p.id !== pid) return p;
+          if (p.isHost) lostHost = true;
           const takeover =
             room.settings.autoBotOnDisconnect && room.phase === "playing" && !p.isSpectator;
-          return { ...p, connected: false, botTakeover: takeover };
+          return { ...p, isHost: false, connected: false, botTakeover: takeover };
         });
+        if (lostHost) {
+          const nextHost = room.players.find((p) => !p.isBot && p.connected);
+          if (nextHost) {
+            room.players = room.players.map((p) =>
+              p.id === nextHost.id ? { ...p, isHost: true } : p
+            );
+            this.pushSystemChat(`${nextHost.name} became the room host.`);
+          }
+        }
         mutated = true;
       }
     }
@@ -1133,6 +1144,7 @@ export class ArcadeRoom extends Server<Env> {
             room.gameMasterState as PokerMasterState,
             cmd.botId
           );
+          this.maybeRecordMatchStats();
           await this.scheduleNextAlarm();
         }
         this.pushSystemChat(`${target.name} left the table.`);
@@ -1611,23 +1623,42 @@ export default {
       return partyResponse;
     }
 
-    const assetResponse = await env.ASSETS.fetch(request);
-    const isNoCacheEntry =
-      url.pathname === "/" ||
-      url.pathname === "/index.html" ||
-      url.pathname === "/sw.js" ||
-      url.pathname === "/registerSW.js" ||
-      url.pathname === "/manifest.json" ||
-      !url.pathname.includes(".");
-    if (isNoCacheEntry) {
-      const headers = new Headers(assetResponse.headers);
-      headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-      return new Response(assetResponse.body, {
-        status: assetResponse.status,
-        statusText: assetResponse.statusText,
-        headers
-      });
+    // Never return index.html (text/html) for missing versioned .js/.css/.png asset requests
+    if (url.pathname.includes(".")) {
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (assetResponse.status === 404) {
+        return new Response("Asset not found", {
+          status: 404,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+      const isEntry =
+        url.pathname === "/index.html" ||
+        url.pathname === "/sw.js" ||
+        url.pathname === "/registerSW.js" ||
+        url.pathname === "/manifest.json";
+      if (isEntry) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set("Cache-Control", "no-cache, must-revalidate");
+        return new Response(assetResponse.body, {
+          status: assetResponse.status,
+          statusText: assetResponse.statusText,
+          headers
+        });
+      }
+      return assetResponse;
     }
-    return assetResponse;
+
+    const spaRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin)));
+    const headers = new Headers(spaRes.headers);
+    headers.set("Cache-Control", "no-cache, must-revalidate");
+    return new Response(spaRes.body, {
+      status: spaRes.status,
+      statusText: spaRes.statusText,
+      headers
+    });
   }
 };

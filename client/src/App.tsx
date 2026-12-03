@@ -177,8 +177,8 @@ export function App() {
         ? `won ${snapshot.selectedGame.toUpperCase()} (+${reward.pointsEarned} pts)!`
         : `finished ${snapshot.selectedGame.toUpperCase()} (+${reward.pointsEarned} pts)`
     });
-    void syncCareerStatsToCloud(profile, stats, coins + reward.coinsEarned);
-  }, [snapshot, recordFinishedMatch, addCoins, logActivity, profile, coins]);
+    void syncCareerStatsToCloud(profile, stats, coinsRef.current + reward.coinsEarned);
+  }, [snapshot, recordFinishedMatch, addCoins, logActivity, profile]);
 
   const settledWagerKeyRef = useRef<string | null>(null);
   useEffect(() => {

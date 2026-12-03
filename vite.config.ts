@@ -13,8 +13,12 @@ export default defineConfig({
       registerType: "autoUpdate",
       manifest: false,
       workbox: {
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
-        navigateFallback: "/index.html"
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//, /^\/parties\//, /^\/assets\//]
       }
     })
   ],
