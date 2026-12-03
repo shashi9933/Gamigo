@@ -52,6 +52,18 @@ export function buildFriendCode(playerId: string): string {
   return `GAMIGO-${playerId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`;
 }
 
+export function sanitizeAvatarUrl(url?: string): string {
+  if (!url || typeof url !== "string") return "/assets/avatars/avatar-default.jpg";
+  if (
+    url.startsWith("/assets/") ||
+    url.startsWith("/api/avatar/") ||
+    url.startsWith("data:image/")
+  ) {
+    return url.slice(0, 35_000);
+  }
+  return "/assets/avatars/avatar-default.jpg";
+}
+
 export function ensureHubSchema(sql: SqlStorage): void {
   sql.exec(`
     CREATE TABLE IF NOT EXISTS hub_presence (
@@ -147,7 +159,7 @@ function rowToFriendSnapshot(row: PresenceRow, now: number): HubFriendSnapshot {
   return {
     id: row.player_id,
     username: row.name,
-    avatar: row.avatar_url && !row.avatar_url.startsWith("data:") ? row.avatar_url : "/assets/avatars/avatar-default.jpg",
+    avatar: sanitizeAvatarUrl(row.avatar_url),
     friendCode: row.friend_code,
     status,
     ...(inRoom && row.game ? { currentGame: row.game as GameId } : {}),
@@ -161,10 +173,7 @@ function rowToFriendSnapshot(row: PresenceRow, now: number): HubFriendSnapshot {
 export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
   ensureHubSchema(sql);
   const now = Date.now();
-  const safeAvatarUrl =
-    input.avatarUrl && !input.avatarUrl.startsWith("data:")
-      ? input.avatarUrl.slice(0, 256)
-      : "/assets/avatars/avatar-default.jpg";
+  const safeAvatarUrl = sanitizeAvatarUrl(input.avatarUrl);
 
   sql.exec(
     `INSERT INTO hub_presence (
@@ -351,10 +360,7 @@ export function sendHubFriendRequest(
     return { ok: true, autoAccepted: true };
   }
 
-  const safeAvatar =
-    from.avatarUrl && !from.avatarUrl.startsWith("data:")
-      ? from.avatarUrl.slice(0, 256)
-      : "/assets/avatars/avatar-default.jpg";
+  const safeAvatar = sanitizeAvatarUrl(from.avatarUrl);
 
   const existing = sql
     .exec<{ id: string }>(
@@ -437,6 +443,33 @@ export function removeHubFriendship(sql: SqlStorage, a: string, b: string): { ok
   return { ok: true };
 }
 
+export function confirmHubFriendship(sql: SqlStorage, a: string, b: string): { ok: boolean } {
+  ensureHubSchema(sql);
+  if (!a || !b || a === b) return { ok: false };
+  const now = Date.now();
+  sql.exec(
+    `INSERT OR IGNORE INTO hub_friendships (player_a, player_b, created_at) VALUES (?, ?, ?)`,
+    a,
+    b,
+    now
+  );
+  sql.exec(
+    `INSERT OR IGNORE INTO hub_friendships (player_a, player_b, created_at) VALUES (?, ?, ?)`,
+    b,
+    a,
+    now
+  );
+  sql.exec(
+    `UPDATE hub_friend_requests SET status = 'accepted'
+     WHERE status = 'pending' AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))`,
+    a,
+    b,
+    b,
+    a
+  );
+  return { ok: true };
+}
+
 export function pushHubRoomSignal(
   sql: SqlStorage,
   signal: Omit<HubRoomSignal, "id" | "createdAt">
@@ -459,7 +492,7 @@ export function pushHubRoomSignal(
     signal.kind,
     signal.fromId,
     signal.fromName.slice(0, 24),
-    signal.fromAvatar.slice(0, 256),
+    sanitizeAvatarUrl(signal.fromAvatar),
     signal.toId,
     signal.roomCode.toUpperCase(),
     signal.game ?? null,
@@ -494,10 +527,7 @@ export function upsertHubCareerStats(
   }
 ): { ok: boolean } {
   ensureHubSchema(sql);
-  const safeAvatarUrl =
-    input.avatarUrl && !input.avatarUrl.startsWith("data:")
-      ? input.avatarUrl.slice(0, 256)
-      : "/assets/avatars/avatar-default.jpg";
+  const safeAvatarUrl = sanitizeAvatarUrl(input.avatarUrl);
 
   sql.exec(
     `INSERT INTO hub_career_stats (
@@ -585,4 +615,58 @@ export function getHubLeaderboard(
     ...(r.top_game ? { topGame: r.top_game as GameId } : {}),
     updatedAt: r.updated_at
   }));
+}
+
+export function getHubPlayerProfile(sql: SqlStorage, playerId: string) {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const presRow = sql
+    .exec<PresenceRow>(
+      `SELECT player_id, friend_code, name, avatar, avatar_url, status, room_code, game, room_phase, player_count, max_players, updated_at
+       FROM hub_presence WHERE player_id = ?`,
+      playerId
+    )
+    .toArray()[0];
+
+  const statRow = sql
+    .exec<{
+      player_id: string;
+      name: string;
+      avatar: string;
+      avatar_url: string;
+      equipped_frame: string;
+      total_wins: number;
+      total_games: number;
+      total_points: number;
+      best_streak: number;
+      coins: number;
+      top_game: string | null;
+      updated_at: number;
+    }>(
+      `SELECT player_id, name, avatar, avatar_url, equipped_frame,
+              total_wins, total_games, total_points, best_streak, coins, top_game, updated_at
+       FROM hub_career_stats WHERE player_id = ?`,
+      playerId
+    )
+    .toArray()[0];
+
+  if (!presRow && !statRow) return null;
+
+  const friendSnap = presRow ? rowToFriendSnapshot(presRow, now) : null;
+  return {
+    playerId,
+    friendCode: presRow?.friend_code ?? buildFriendCode(playerId),
+    name: presRow?.name ?? statRow?.name ?? "Player",
+    avatar: presRow?.avatar ?? statRow?.avatar ?? "😎",
+    avatarUrl: sanitizeAvatarUrl(presRow?.avatar_url ?? statRow?.avatar_url),
+    equippedFrame: statRow?.equipped_frame ?? "default",
+    status: friendSnap?.status ?? ("offline" as PresenceStatus),
+    currentGame: friendSnap?.currentGame,
+    totalWins: statRow?.total_wins ?? 0,
+    totalGames: statRow?.total_games ?? 0,
+    totalPoints: statRow?.total_points ?? 0,
+    bestStreak: statRow?.best_streak ?? 0,
+    coins: statRow?.coins ?? 0,
+    topGame: (statRow?.top_game as GameId | null) ?? undefined
+  };
 }

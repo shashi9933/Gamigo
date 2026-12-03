@@ -92,6 +92,7 @@ export interface RoomSnapshot {
   sessionStats: Record<string, SessionPlayerStat>;
   wagers?: SpectatorWager[];
   joinRequests?: RoomJoinRequest[];
+  roomBoardThemes?: Partial<Record<GameId, string>>;
   viewerId: string;
 }
 
@@ -105,6 +106,7 @@ export interface RoomFriendProfile {
   id: string;
   name: string;
   avatar: string;
+  avatarUrl?: string;
 }
 
 export type ClientMessage =
@@ -113,6 +115,7 @@ export type ClientMessage =
       playerId: string;
       name: string;
       avatar: string;
+      avatarUrl?: string;
       color: string;
       spectator?: boolean;
     }
@@ -120,6 +123,7 @@ export type ClientMessage =
       type: "update_profile";
       name: string;
       avatar: string;
+      avatarUrl?: string;
       color: string;
     }
   | { type: "toggle_spectator"; spectator: boolean }
@@ -144,6 +148,7 @@ export type ClientMessage =
   | { type: "friend_invite"; targetId: string }
   | { type: "friend_accept"; targetId: string }
   | { type: "respond_join_request"; requestId: string; accept: boolean }
+  | { type: "set_room_theme"; game: GameId; boardThemeId: string }
   | { type: "request_sync" };
 
 export type ServerMessage =
@@ -163,6 +168,7 @@ export const ClientMessageSchema = v.variant("type", [
     playerId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
     name: v.pipe(v.string(), v.minLength(1), v.maxLength(24)),
     avatar: v.pipe(v.string(), v.minLength(1), v.maxLength(16)),
+    avatarUrl: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(35_000))),
     color: v.pipe(v.string(), v.minLength(3), v.maxLength(24)),
     spectator: v.optional(v.boolean())
   }),
@@ -170,6 +176,7 @@ export const ClientMessageSchema = v.variant("type", [
     type: v.literal("update_profile"),
     name: v.pipe(v.string(), v.minLength(1), v.maxLength(24)),
     avatar: v.pipe(v.string(), v.minLength(1), v.maxLength(16)),
+    avatarUrl: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(35_000))),
     color: v.pipe(v.string(), v.minLength(3), v.maxLength(24))
   }),
   v.object({
@@ -262,6 +269,11 @@ export const ClientMessageSchema = v.variant("type", [
     type: v.literal("respond_join_request"),
     requestId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
     accept: v.boolean()
+  }),
+  v.object({
+    type: v.literal("set_room_theme"),
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"]),
+    boardThemeId: v.picklist(["violet-lounge", "sky-dream", "cyber-cyan", "emerald-jade", "sunset-rose", "frosted-pearl"])
   }),
   v.object({ type: v.literal("request_sync") })
 ]);

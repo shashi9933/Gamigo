@@ -8,6 +8,9 @@ import "./theme/uno.css";
 import "./theme/poker.css";
 import "./theme/wordle.css";
 import { App } from "./App";
+import { initPwaUpdater } from "./utils/pwaUpdater";
+
+initPwaUpdater();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

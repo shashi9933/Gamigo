@@ -61,15 +61,21 @@ export function GameSettingsDrawer({
         {boardThemeId && onChangeBoardTheme && (
           <div>
             <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#FFD43B]">
-              {activeGame ? `${activeGame.toUpperCase()} Board & Backdrop` : "Board & Backdrop"}
+              {activeGame ? `${activeGame.toUpperCase()} Room Theme` : "Room Theme"}{" "}
+              <span className="text-[10px] font-bold text-[#D8C9EA]">
+                {isHost ? "(Synced for All Players)" : "(Host Controls)"}
+              </span>
             </p>
             <div className="grid grid-cols-2 gap-2">
               {BOARD_THEMES.map((bt) => (
                 <button
                   key={bt.id}
                   type="button"
-                  onClick={() => onChangeBoardTheme(bt.id)}
+                  disabled={!isHost}
+                  onClick={() => isHost && onChangeBoardTheme(bt.id)}
                   className={`flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs font-bold transition ${
+                    !isHost ? "cursor-not-allowed opacity-70" : ""
+                  } ${
                     boardThemeId === bt.id
                       ? "bg-[#942EFF] text-white ring-2 ring-[#FFD43B]"
                       : "bg-[#170B2B] text-[#D8C9EA]"

@@ -10,6 +10,7 @@ import type {
 } from "@shared/protocol";
 import { localFriendService } from "../services/friendService";
 import type { GuestProfile } from "../utils/profile";
+import { syncPlayerAvatarCache } from "../components/gameplay/shared/avatarMap";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { playSoundEmote } from "../utils/soundEmotes";
 
@@ -249,6 +250,7 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
           playerId: p.playerId,
           name: p.name,
           avatar: p.avatar,
+          avatarUrl: p.avatarUrl,
           color: p.color
         } satisfies ClientMessage)
       );
@@ -287,6 +289,7 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
       if (msg.type === "state_sync") {
         clearAckTimer();
         setConnected(true);
+        syncPlayerAvatarCache(msg.snapshot.players);
         setSnapshot(msg.snapshot);
         setChatMessages(msg.snapshot.chat);
         saveRoomCache(roomCode, msg.snapshot, msg.snapshot.chat);
@@ -315,7 +318,7 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
         void localFriendService.receiveRoomFriendRequest({
           id: msg.fromPlayer.id,
           username: msg.fromPlayer.name,
-          avatar: msg.fromPlayer.avatar
+          avatar: msg.fromPlayer.avatarUrl ?? "/assets/avatars/avatar-default.jpg"
         });
         setToast(`${msg.fromPlayer.name} sent you a friend request!`);
         playSound("turn");
@@ -324,7 +327,7 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
         void localFriendService.upsertRoomFriend({
           id: msg.fromPlayer.id,
           username: msg.fromPlayer.name,
-          avatar: msg.fromPlayer.avatar
+          avatar: msg.fromPlayer.avatarUrl ?? "/assets/avatars/avatar-default.jpg"
         });
         setToast(`${msg.fromPlayer.name} accepted your friend request!`);
         playSound("win");
@@ -409,6 +412,18 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
       socketRef.current = null;
     };
   }, [roomCode]);
+
+  // Live sync profile edits (name, avatar, avatarUrl, color) into the active room
+  useEffect(() => {
+    if (!roomCode || !connected) return;
+    send({
+      type: "update_profile",
+      name: profile.name,
+      avatar: profile.avatar,
+      avatarUrl: profile.avatarUrl,
+      color: profile.color
+    });
+  }, [roomCode, connected, profile.name, profile.avatar, profile.avatarUrl, profile.color, send]);
 
   useEffect(() => {
     if (!error) return;

@@ -14,6 +14,7 @@ interface SoundEmoteDockProps {
   voice?: VoiceChatController;
   boardThemeId?: BoardThemeId;
   onChangeBoardTheme?: (id: BoardThemeId) => void;
+  canEditTheme?: boolean;
   size?: "compact" | "mini";
   placement?: "top" | "bottom";
 }
@@ -22,6 +23,7 @@ export function SoundEmoteDock({
   send,
   boardThemeId,
   onChangeBoardTheme,
+  canEditTheme = true,
   size = "compact",
   placement = "top"
 }: SoundEmoteDockProps) {
@@ -73,6 +75,7 @@ export function SoundEmoteDock({
           onSelectTheme={onChangeBoardTheme}
           compact
           placement={placement}
+          canEdit={canEditTheme}
         />
       )}
 

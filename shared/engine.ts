@@ -12,6 +12,7 @@ export interface Player {
   id: string;
   name: string;
   avatar: string;
+  avatarUrl?: string;
   color: string;
   isHost: boolean;
   isBot: boolean;

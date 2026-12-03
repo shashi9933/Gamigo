@@ -1,5 +1,5 @@
 import type { GameId } from "@shared/engine";
-import type { GuestProfile } from "../utils/profile";
+import { loadProfile, type GuestProfile } from "../utils/profile";
 
 export type FriendStatus = "online" | "offline" | "in-room" | "in-game";
 export type FriendRequestStatus = "pending" | "accepted" | "rejected" | "cancelled";
@@ -309,9 +309,7 @@ export async function sendRoomInviteToFriend(
       body: JSON.stringify({
         fromId: profile.playerId,
         fromName: profile.name,
-        fromAvatar: profile.avatarUrl.startsWith("data:")
-          ? "/assets/avatars/avatar-default.jpg"
-          : profile.avatarUrl,
+        fromAvatar: profile.avatarUrl.slice(0, 35_000),
         toId: toFriendId,
         roomCode,
         game
@@ -425,9 +423,7 @@ export const localFriendService: FriendService & {
             action: "send",
             fromId: viewer.playerId,
             fromName: viewer.name,
-            fromAvatar: viewer.avatarUrl.startsWith("data:")
-              ? "/assets/avatars/avatar-default.jpg"
-              : viewer.avatarUrl,
+            fromAvatar: viewer.avatarUrl.slice(0, 35_000),
             toId: userId
           })
         });
@@ -473,12 +469,16 @@ export const localFriendService: FriendService & {
       }
       saveStore(store);
     }
-    if (viewerId && requestId.startsWith("frq_")) {
+    if (viewerId && req && !req.fromUserId.startsWith("fr_")) {
       try {
         await fetch("/api/social/friend-request", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "accept", requestId, viewerId })
+          body: JSON.stringify(
+            requestId.startsWith("frq_")
+              ? { action: "accept", requestId, viewerId }
+              : { action: "confirm_pair", fromId: viewerId, toId: req.fromUserId }
+          )
         });
       } catch {
         // Ignore
@@ -561,5 +561,21 @@ export const localFriendService: FriendService & {
       ];
     }
     saveStore(store);
+    const viewerId = loadProfile().playerId;
+    if (viewerId && !player.id.startsWith("fr_") && !player.id.startsWith("bot_")) {
+      try {
+        await fetch("/api/social/friend-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "confirm_pair",
+            fromId: viewerId,
+            toId: player.id
+          })
+        });
+      } catch {
+        // Ignore offline fallback
+      }
+    }
   }
 };

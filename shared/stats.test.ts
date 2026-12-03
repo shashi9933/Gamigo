@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENT_DEFS, ALL_GAME_IDS, getCareerRankTier } from "./stats";
 import { ClientMessageSchema } from "./protocol";
+import { defaultPokerConfig, pokerModule } from "./games/poker/engine";
 import * as v from "valibot";
 
 describe("Career Stats & Protocol Extensions", () => {
@@ -38,5 +39,41 @@ describe("Career Stats & Protocol Extensions", () => {
       accept: "yes"
     });
     expect(invalid.success).toBe(false);
+
+    const themeCmd = v.safeParse(ClientMessageSchema, {
+      type: "set_room_theme",
+      game: "poker",
+      boardThemeId: "emerald-jade"
+    });
+    expect(themeCmd.success).toBe(true);
+  });
+
+  it("auto-deals next Poker hand via onTimeout after hand_over winner celebration", () => {
+    const p1 = {
+      id: "p1",
+      name: "Alice",
+      avatar: "😎",
+      color: "#6366f1",
+      isHost: true,
+      isBot: false,
+      isSpectator: false,
+      connected: true,
+      botTakeover: false,
+      score: 0,
+      wins: 0,
+      gamesPlayed: 0
+    };
+    const p2 = { ...p1, id: "p2", name: "Bob", isHost: false };
+    let state = pokerModule.init([p1, p2], defaultPokerConfig);
+    expect(state.handNumber).toBe(1);
+    const actingId = state.playerOrder[state.currentTurnIndex!]!;
+    state = pokerModule.applyAction(state, actingId, { type: "fold" });
+    expect(state.phase).toBe("hand_over");
+
+    const next = pokerModule.onTimeout(state);
+    expect(next.phase).toBe("playing");
+    expect(next.handNumber).toBe(2);
+    expect(next.players.p1?.holeCards.length).toBe(2);
+    expect(next.players.p2?.holeCards.length).toBe(2);
   });
 });

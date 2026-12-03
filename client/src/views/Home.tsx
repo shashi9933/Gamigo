@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   BarChart3,
   Bell,
@@ -77,6 +78,12 @@ export function Home({
   const [showAllActivity, setShowAllActivity] = useState(false);
   const [heroCelebrating, setHeroCelebrating] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const navigateTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const { stats, rank } = useCareerStats();
   const winsByGame = Object.fromEntries(
@@ -232,7 +239,7 @@ export function Home({
                   type="button"
                   onClick={() => {
                     if (item.id === "friends") setFriendsInitialSection("friends");
-                    setActiveTab(item.id);
+                    navigateTab(item.id);
                   }}
                   className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-bold transition ${
                     active
@@ -262,18 +269,21 @@ export function Home({
       </aside>
 
       {/* Main Scrollable Viewport */}
-      <div className="gm-scroll-container flex-1">
+      <div ref={scrollRef} className="gm-scroll-container flex-1">
         <div className="mx-auto w-full max-w-md lg:max-w-4xl">
           <DashboardHeader
             coins={coins}
             unreadNotifications={unreadCount}
             profileName={profile.name}
             profileAvatarUrl={profile.avatarUrl}
+            settingsActive={activeTab === "settings"}
             onOpenWallet={() => setShowWallet(true)}
             onAddCoins={() => setShowWallet(true)}
             onOpenNotifications={() => setShowNotifications(true)}
             onOpenProfile={() => setShowProfileMenu(true)}
-            onOpenSettings={() => setActiveTab("settings")}
+            onOpenSettings={() =>
+              navigateTab(activeTab === "settings" ? "home" : "settings")
+            }
           />
 
           {(statusNotice || pendingJoinRoomCode) && (
@@ -427,9 +437,41 @@ export function Home({
 
           {activeTab === "settings" && (
             <main className="space-y-3 px-3 py-3">
-              <h1 className="font-display text-2xl font-bold text-white">
-                Settings & Profile
-              </h1>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigateTab("home")}
+                    className="rounded-xl bg-[#34145B] p-2 text-white active:scale-95"
+                    aria-label="Back to home"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <h1 className="font-display text-2xl font-bold text-white">
+                    Settings &amp; Profile
+                  </h1>
+                </div>
+              </div>
+
+              {/* Public Profile Preview Card */}
+              <section className="gm-panel flex items-center gap-3 p-3.5">
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.name}
+                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[#FFD43B]"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-base font-bold text-white">
+                    {profile.avatar} {profile.name}
+                  </p>
+                  <p className="font-mono text-[11px] font-bold text-[#FFD43B]">
+                    {myFriendCode} · {rank.badge} {rank.title}
+                  </p>
+                  <p className="text-[11px] text-[#D8C9EA]">
+                    {stats.totalWins} Wins · {stats.totalPoints.toLocaleString()} Pts
+                  </p>
+                </div>
+              </section>
 
               {/* Profile Section */}
               <section className="gm-panel space-y-3 p-4">
@@ -574,7 +616,7 @@ export function Home({
           pendingFriendCount={requests.length}
           onSelectTab={(tab) => {
             if (tab === "friends") setFriendsInitialSection("friends");
-            setActiveTab(tab);
+            navigateTab(tab);
           }}
           onCentralPlay={() => setShowPlayActionSheet(true)}
         />

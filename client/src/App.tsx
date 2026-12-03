@@ -7,6 +7,7 @@ import {
   Mic,
   MicOff,
   PhoneOff,
+  RefreshCw,
   UserCheck,
   X
 } from "lucide-react";
@@ -14,6 +15,7 @@ import type { GameId } from "@shared/engine";
 import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
 import { playSound, setSoundEnabled } from "./utils/sound";
+import { applyAppUpdate, setPwaMidMatch, useAppUpdateReady } from "./utils/pwaUpdater";
 import {
   clearRoomCache,
   loadActiveRoomCode,
@@ -90,7 +92,8 @@ export function App() {
   const chatPreviewTimerRef = useRef<number | null>(null);
 
   const { coins, addCoins, logActivity } = useDashboard();
-  const { recordFinishedMatch } = useCareerStats();
+  const { stats: careerStats, recordFinishedMatch } = useCareerStats();
+  const appUpdateReady = useAppUpdateReady();
 
   const {
     snapshot,
@@ -110,6 +113,20 @@ export function App() {
   } = useRoom(roomCode, profile);
 
   useWakeLock(Boolean(roomCode && snapshot && snapshot.phase === "playing"));
+
+  useEffect(() => {
+    setPwaMidMatch(Boolean(roomCode && snapshot && snapshot.phase === "playing"));
+  }, [roomCode, snapshot]);
+
+  // Initial leaderboard/career sync on load for returning players
+  const initialStatsSyncedRef = useRef(false);
+  useEffect(() => {
+    if (initialStatsSyncedRef.current) return;
+    initialStatsSyncedRef.current = true;
+    if (careerStats.totalGames > 0) {
+      void syncCareerStatsToCloud(profile, careerStats, coins);
+    }
+  }, [careerStats, profile, coins]);
 
   const joinRoomRef = useRef<(code: string, initialGame?: GameId) => void>(() => {});
   const {
@@ -357,9 +374,12 @@ export function App() {
   const inGameView = snapshot.phase !== "lobby" && Boolean(snapshot.gameState);
   const activeGame = snapshot.selectedGame;
   const currentBoardThemeId: BoardThemeId =
-    profile.boardThemes?.[activeGame] ?? DEFAULT_GAME_BOARD_THEMES[activeGame];
+    (snapshot.roomBoardThemes?.[activeGame] as BoardThemeId | undefined) ??
+    profile.boardThemes?.[activeGame] ??
+    DEFAULT_GAME_BOARD_THEMES[activeGame];
 
   const handleSelectBoardTheme = (game: GameId, id: BoardThemeId) => {
+    if (!isHost) return;
     updateProfile({
       ...profile,
       boardThemes: {
@@ -367,6 +387,7 @@ export function App() {
         [game]: id
       }
     });
+    send({ type: "set_room_theme", game, boardThemeId: id });
   };
 
   return (
@@ -409,6 +430,7 @@ export function App() {
             updateProfile({ ...profile, soundEnabled: !profile.soundEnabled })
           }
           onOpenInvite={() => setShowInvite(true)}
+          onOpenSettings={() => setShowGameSettings(true)}
           onToggleChat={() => setShowChat((v) => !v)}
           unreadChat={unreadChat}
           send={send}
@@ -504,6 +526,7 @@ export function App() {
               voice={voice}
               boardThemeId={currentBoardThemeId}
               onChangeBoardTheme={(id) => handleSelectBoardTheme(activeGame, id)}
+              canEditTheme={isHost}
               size={
                 activeGame === "ludo" ||
                 activeGame === "snakes" ||
@@ -674,10 +697,23 @@ export function App() {
 
       <FloatingReactions reactions={reactions} />
 
+      {appUpdateReady && (
+        <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2">
+          <button
+            type="button"
+            onClick={applyAppUpdate}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FFD43B] bg-[#34145B] px-3.5 py-1.5 text-xs font-extrabold text-[#FFD43B] shadow-2xl active:scale-95"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>New Update Ready · Tap to Refresh</span>
+          </button>
+        </div>
+      )}
+
       {isHost && inGameView && (snapshot.joinRequests?.length ?? 0) > 0 && (() => {
         const latestReq = snapshot.joinRequests![snapshot.joinRequests!.length - 1]!;
         return (
-          <div className="fixed left-1/2 top-20 z-50 flex w-[min(92vw,380px)] -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[#FFD43B]/65 bg-[#230D40] px-3 py-2 text-xs text-white shadow-2xl">
+          <div className="fixed left-1/2 top-[74px] z-[60] flex w-[min(92vw,380px)] -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[#FFD43B]/65 bg-[#230D40] px-3 py-2 text-xs text-white shadow-2xl">
             <div className="flex min-w-0 items-center gap-2">
               <DoorOpen className="h-4 w-4 shrink-0 text-[#FFD43B]" />
               <span className="truncate font-bold">

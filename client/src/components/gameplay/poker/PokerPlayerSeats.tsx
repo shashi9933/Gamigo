@@ -93,7 +93,7 @@ export function PokerPlayerSeats({
             </div>
 
             {!ps.folded && !ps.busted && (
-              <div className="flex items-center">
+              <div key={`${pid}_hand_${state.handNumber}`} className="flex items-center">
                 {(ps.holeCards ?? [null, null]).map((c, cIdx) => (
                   <div
                     key={`${cIdx}_${c ?? "back"}`}

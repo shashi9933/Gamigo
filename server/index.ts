@@ -25,10 +25,13 @@ import { cryptoRandomId } from "../shared/random";
 import {
   ackHubSignals,
   cancelHubFriendRequest,
+  confirmHubFriendship,
   getHubLeaderboard,
+  getHubPlayerProfile,
   pushHubRoomSignal,
   removeHubFriendship,
   respondHubFriendRequest,
+  sanitizeAvatarUrl,
   searchHubPlayers,
   sendHubFriendRequest,
   syncHubPresence,
@@ -65,6 +68,7 @@ interface PersistedRoomState {
   wagers?: SpectatorWager[];
   joinRequests?: RoomJoinRequest[];
   approvedPlayerIds?: string[];
+  roomBoardThemes?: Partial<Record<GameId, string>>;
   matchStatsRecorded: boolean;
   /** Tracks timestamp when a player's socket closed (e.g. mobile minimize) before marking offline */
   backgroundedAt: Record<string, number>;
@@ -74,6 +78,16 @@ interface PersistedRoomState {
 const BACKGROUND_GRACE_MS = 60_000;
 
 const BOT_AVATARS = ["🤖", "🦊", "🐼", "🐸", "🐙", "🦁", "🦉", "🐲"];
+const BOT_AVATAR_URLS = [
+  "/assets/avatars/avatar-robot.svg",
+  "/assets/avatars/avatar-fox.svg",
+  "/assets/avatars/avatar-panda.svg",
+  "/assets/avatars/avatar-ninja.svg",
+  "/assets/avatars/avatar-cat.svg",
+  "/assets/avatars/avatar-wizard.svg",
+  "/assets/avatars/avatar-alien.svg",
+  "/assets/avatars/avatar-astronaut.svg"
+];
 const BOT_COLORS = ["#6366f1", "#ec4899", "#10b981", "#f59e0b", "#06b6d4", "#8b5cf6"];
 
 function defaultSettings(): RoomSettings {
@@ -107,6 +121,7 @@ export class ArcadeRoom extends Server<Env> {
           this.state.wagers = this.state.wagers ?? [];
           this.state.joinRequests = this.state.joinRequests ?? [];
           this.state.approvedPlayerIds = this.state.approvedPlayerIds ?? [];
+          this.state.roomBoardThemes = this.state.roomBoardThemes ?? {};
         }
       } catch {
         this.state = null;
@@ -128,6 +143,7 @@ export class ArcadeRoom extends Server<Env> {
         wagers: [],
         joinRequests: [],
         approvedPlayerIds: [],
+        roomBoardThemes: {},
         matchStatsRecorded: false,
         backgroundedAt: {}
       };
@@ -183,6 +199,7 @@ export class ArcadeRoom extends Server<Env> {
       sessionStats: room.sessionStats,
       wagers: room.wagers ?? [],
       joinRequests: (room.joinRequests ?? []).filter((r) => r.status === "pending"),
+      roomBoardThemes: room.roomBoardThemes ?? {},
       viewerId
     };
   }
@@ -216,6 +233,10 @@ export class ArcadeRoom extends Server<Env> {
     return removeHubFriendship(this.ctx.storage.sql, a, b);
   }
 
+  async hubConfirmFriendship(a: string, b: string) {
+    return confirmHubFriendship(this.ctx.storage.sql, a, b);
+  }
+
   async hubPushRoomSignal(signal: {
     kind: "room_invite" | "join_accepted" | "join_rejected";
     fromId: string;
@@ -238,6 +259,10 @@ export class ArcadeRoom extends Server<Env> {
 
   async hubGetLeaderboard(sort: "wins" | "points" | "coins" | "streak" = "points") {
     return getHubLeaderboard(this.ctx.storage.sql, sort);
+  }
+
+  async hubGetPlayerProfile(playerId: string) {
+    return getHubPlayerProfile(this.ctx.storage.sql, playerId);
   }
 
   // --- Room-level Join Request RPC ---
@@ -448,6 +473,20 @@ export class ArcadeRoom extends Server<Env> {
       return;
     }
 
+    // Poker hand_over: automatically show winner briefly then deal the next hand
+    if (
+      room.selectedGame === "poker" &&
+      (room.gameMasterState as { phase?: string }).phase === "hand_over"
+    ) {
+      room.turnDeadline = now + 3800;
+      const nextAlarm =
+        earliestGraceDeadline !== null
+          ? Math.min(room.turnDeadline, earliestGraceDeadline)
+          : room.turnDeadline;
+      await this.ctx.storage.setAlarm(nextAlarm);
+      return;
+    }
+
     const activeIds = mod.getActiveTurnPlayerIds?.(room.gameMasterState) ?? [];
     const hasBotTurn = activeIds.some((pid) => {
       const p = room.players.find((pl) => pl.id === pid);
@@ -610,6 +649,7 @@ export class ArcadeRoom extends Server<Env> {
       });
       delete room.backgroundedAt[cmd.playerId];
       const existing = room.players.find((p) => p.id === cmd.playerId);
+      const cleanAvatarUrl = sanitizeAvatarUrl(cmd.avatarUrl);
       if (existing) {
         room.players = room.players.map((p) =>
           p.id === cmd.playerId
@@ -617,6 +657,7 @@ export class ArcadeRoom extends Server<Env> {
                 ...p,
                 name: cmd.name,
                 avatar: cmd.avatar,
+                avatarUrl: cmd.avatarUrl ? cleanAvatarUrl : p.avatarUrl,
                 color: cmd.color,
                 connected: true,
                 botTakeover: false
@@ -646,6 +687,7 @@ export class ArcadeRoom extends Server<Env> {
           id: cmd.playerId,
           name: cmd.name,
           avatar: cmd.avatar,
+          avatarUrl: cleanAvatarUrl,
           color: cmd.color,
           isHost: !hasHumanHost,
           isBot: false,
@@ -681,9 +723,16 @@ export class ArcadeRoom extends Server<Env> {
     }
 
     if (cmd.type === "update_profile") {
+      const nextUrl = cmd.avatarUrl ? sanitizeAvatarUrl(cmd.avatarUrl) : undefined;
       room.players = room.players.map((p) =>
         p.id === senderId
-          ? { ...p, name: cmd.name, avatar: cmd.avatar, color: cmd.color }
+          ? {
+              ...p,
+              name: cmd.name,
+              avatar: cmd.avatar,
+              ...(nextUrl ? { avatarUrl: nextUrl } : {}),
+              color: cmd.color
+            }
           : p
       );
       this.persistState();
@@ -766,7 +815,8 @@ export class ArcadeRoom extends Server<Env> {
         fromPlayer: {
           id: sender.id,
           name: sender.name,
-          avatar: sender.avatar
+          avatar: sender.avatar,
+          avatarUrl: sender.avatarUrl
         }
       });
       if (!delivered) {
@@ -782,7 +832,8 @@ export class ArcadeRoom extends Server<Env> {
         fromPlayer: {
           id: sender.id,
           name: sender.name,
-          avatar: sender.avatar
+          avatar: sender.avatar,
+          avatarUrl: sender.avatarUrl
         }
       });
       return;
@@ -930,6 +981,14 @@ export class ArcadeRoom extends Server<Env> {
         this.pushSystemChat(`Host switched game to ${cmd.game.toUpperCase()}.`);
         break;
       }
+      case "set_room_theme": {
+        room.roomBoardThemes = {
+          ...(room.roomBoardThemes ?? {}),
+          [cmd.game]: cmd.boardThemeId
+        };
+        this.pushSystemChat("Host changed the room theme for everyone.");
+        break;
+      }
       case "update_room_settings": {
         room.settings = { ...room.settings, ...cmd.settings };
         break;
@@ -956,6 +1015,7 @@ export class ArcadeRoom extends Server<Env> {
           id: botId,
           name: cmd.name?.trim() || `Bot ${botNum}`,
           avatar: BOT_AVATARS[botNum % BOT_AVATARS.length]!,
+          avatarUrl: BOT_AVATAR_URLS[botNum % BOT_AVATAR_URLS.length]!,
           color: BOT_COLORS[botNum % BOT_COLORS.length]!,
           isHost: false,
           isBot: true,
@@ -1165,6 +1225,20 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/social/player-profile" && request.method === "GET") {
+      const playerId = url.searchParams.get("playerId")?.trim();
+      if (!playerId) {
+        return Response.json({ ok: false, profile: null }, { status: 400 });
+      }
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const profile = await hub.hubGetPlayerProfile(playerId);
+        return Response.json({ ok: true, profile });
+      } catch {
+        return Response.json({ ok: false, profile: null });
+      }
+    }
+
     if (url.pathname === "/api/stats/sync" && request.method === "POST") {
       try {
         const body = (await request.json()) as Parameters<typeof upsertHubCareerStats>[1];
@@ -1208,7 +1282,7 @@ export default {
     if (url.pathname === "/api/social/friend-request" && request.method === "POST") {
       try {
         const body = (await request.json()) as {
-          action?: "send" | "cancel" | "accept" | "reject" | "remove";
+          action?: "send" | "cancel" | "accept" | "reject" | "remove" | "confirm_pair";
           fromId?: string;
           fromName?: string;
           fromAvatar?: string;
@@ -1227,6 +1301,9 @@ export default {
         }
         if (body.action === "remove" && body.fromId && body.toId) {
           return Response.json(await hub.hubRemoveFriendship(body.fromId, body.toId));
+        }
+        if (body.action === "confirm_pair" && body.fromId && body.toId) {
+          return Response.json(await hub.hubConfirmFriendship(body.fromId, body.toId));
         }
         if (body.fromId && body.fromName && body.toId) {
           return Response.json(
@@ -1381,6 +1458,23 @@ export default {
       return partyResponse;
     }
 
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const isNoCacheEntry =
+      url.pathname === "/" ||
+      url.pathname === "/index.html" ||
+      url.pathname === "/sw.js" ||
+      url.pathname === "/registerSW.js" ||
+      url.pathname === "/manifest.json" ||
+      !url.pathname.includes(".");
+    if (isNoCacheEntry) {
+      const headers = new Headers(assetResponse.headers);
+      headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
+    }
+    return assetResponse;
   }
 };

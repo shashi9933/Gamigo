@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Clock, Eye, Rabbit } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Clock, Crown } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { PokerPublicState } from "@shared/games/poker/types";
@@ -54,11 +54,25 @@ export function PokerTable({
   const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const [raiseAmount, setRaiseAmount] = useState(state.minRaiseTo);
   const [betSliderOpen, setBetSliderOpen] = useState(false);
+  const prevPhaseRef = useRef(state.phase);
+  const prevHandRef = useRef(state.handNumber);
 
   useEffect(() => {
     setRaiseAmount(state.minRaiseTo);
     setBetSliderOpen(false);
   }, [state.minRaiseTo, state.street, state.handNumber, state.currentTurnPlayerId]);
+
+  // Play win chime when winner pops in, and card-deal sound when next hand deals
+  useEffect(() => {
+    if (state.phase === "hand_over" && prevPhaseRef.current !== "hand_over") {
+      playSound("win");
+    }
+    if (state.handNumber > prevHandRef.current && state.phase === "playing") {
+      playSound("card");
+    }
+    prevPhaseRef.current = state.phase;
+    prevHandRef.current = state.handNumber;
+  }, [state.phase, state.handNumber]);
 
   const me = players.find((p) => p.id === viewerId);
   const meHost = Boolean(me?.isHost);
@@ -79,7 +93,7 @@ export function PokerTable({
     state.maxRaiseTo > state.currentBet;
 
   const topWinner = state.showdownWinners[0];
-  const topWinnerId = topWinner?.playerIds[0] ?? null;
+  const topWinnerId = topWinner?.playerIds[0] ?? state.matchWinnerIds[0] ?? null;
   const topWinnerPlayer = topWinnerId
     ? players.find((p) => p.id === topWinnerId)
     : null;
@@ -179,6 +193,7 @@ export function PokerTable({
           {myState ? (
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <PokerPlayerCards
+                key={`my_hand_${state.handNumber}`}
                 holeCards={myState.holeCards}
                 highlightSet={highlightSet}
               />
@@ -238,10 +253,65 @@ export function PokerTable({
         />
       </div>
 
-      {/* Showdown / Hand Over Modal */}
+      {/* Animated Winner Banner on Hand Completion (comes in & fades away before auto-deal) */}
+      {state.phase === "hand_over" && (
+        <>
+          <div
+            key={`poker_winner_${state.handNumber}`}
+            className="animate-poker-winner-toast pointer-events-none fixed inset-x-0 top-[24%] z-30 flex justify-center px-3"
+          >
+            <div className="flex max-w-[min(92vw,340px)] flex-col items-center rounded-[26px] border-2 border-[#FFD43B]/80 bg-[#1B0A35]/95 px-5 py-3.5 text-center shadow-[0_18px_48px_rgba(0,0,0,0.8),0_0_32px_rgba(255,212,59,0.35)]">
+              <div className="flex items-center gap-1.5 rounded-full bg-[#FFD43B]/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#FFD43B]">
+                <Crown className="h-3 w-3 fill-[#FFD43B]" />
+                <span>Hand #{state.handNumber} Winner</span>
+              </div>
+
+              <div className="mt-2 flex items-center gap-2.5">
+                {topWinnerId && (
+                  <img
+                    src={resolvePlayerAvatarUrl(topWinnerId, viewerId, viewerAvatarUrl)}
+                    alt={topWinnerPlayer?.name ?? "Winner"}
+                    className="h-11 w-11 rounded-full object-cover ring-2 ring-[#FFD43B]"
+                  />
+                )}
+                <div className="text-left">
+                  <p className="font-display text-lg font-black leading-tight text-white">
+                    {topWinnerPlayer?.name ?? "Winner"}
+                  </p>
+                  <p className="text-xs font-bold text-[#19E58B]">
+                    {state.showdownWinners
+                      .map((w) => `$${w.amount} · ${w.handDescription}`)
+                      .join(" | ") || (state.lastEvent ?? "Took the pot!")}
+                  </p>
+                </div>
+              </div>
+
+              <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-[#D8C9EA]/80">
+                Dealing next hand...
+              </p>
+            </div>
+          </div>
+
+          {state.config.format === "cash" &&
+            myState &&
+            myState.stack < state.config.startingStack && (
+              <div className="pointer-events-auto fixed bottom-24 left-1/2 z-30 -translate-x-1/2">
+                <button
+                  type="button"
+                  onClick={() => act({ type: "rebuy" })}
+                  className="rounded-full border border-[#00D9A0]/60 bg-[#05291C]/95 px-3.5 py-1.5 text-xs font-black text-[#00D9A0] shadow-xl active:scale-95"
+                >
+                  Rebuy to ${state.config.startingStack}
+                </button>
+              </div>
+            )}
+        </>
+      )}
+
+      {/* Tournament Champion Modal (only when entire match finishes) */}
       <GameResultModal
-        open={state.phase === "hand_over" || state.phase === "match_over"}
-        title={state.phase === "match_over" ? "Tournament Champion!" : "Hand Complete"}
+        open={state.phase === "match_over"}
+        title="Tournament Champion!"
         winnerName={topWinnerPlayer?.name ?? "Winner"}
         winnerAvatarUrl={
           topWinnerId
@@ -251,54 +321,11 @@ export function PokerTable({
         subtitle={
           state.showdownWinners
             .map((w) => `$${w.amount} — ${w.handDescription}`)
-            .join(" | ") || (state.lastEvent ?? "Hand complete")
-        }
-        primaryActionLabel={state.phase === "hand_over" ? "Deal Next Hand" : undefined}
-        onPrimaryAction={
-          state.phase === "hand_over"
-            ? () => act({ type: "next_hand" }, "card")
-            : undefined
+            .join(" | ") || (state.lastEvent ?? "Match complete")
         }
         isHost={meHost}
-        onRematch={
-          state.phase === "match_over" ? () => send({ type: "rematch" }) : undefined
-        }
+        onRematch={() => send({ type: "rematch" })}
         onBackToLobby={() => send({ type: "return_to_lobby" })}
-        extraContent={
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {state.canRabbitHunt && (
-              <button
-                type="button"
-                onClick={() => act({ type: "rabbit_hunt" }, "card")}
-                className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-2.5 py-1.5 text-xs font-bold text-sky-300"
-              >
-                <Rabbit className="h-3.5 w-3.5" />
-                Rabbit Hunt
-              </button>
-            )}
-            {myState && !myState.revealedAtShowdown && myState.holeCards && (
-              <button
-                type="button"
-                onClick={() => act({ type: "toggle_show_cards", show: true }, "card")}
-                className="inline-flex items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs font-bold text-white"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                Show Cards
-              </button>
-            )}
-            {state.config.format === "cash" &&
-              myState &&
-              myState.stack < state.config.startingStack && (
-                <button
-                  type="button"
-                  onClick={() => act({ type: "rebuy" })}
-                  className="rounded-xl bg-[#00D9A0]/25 px-2.5 py-1.5 text-xs font-bold text-[#00D9A0]"
-                >
-                  Rebuy to ${state.config.startingStack}
-                </button>
-              )}
-          </div>
-        }
       />
     </div>
   );

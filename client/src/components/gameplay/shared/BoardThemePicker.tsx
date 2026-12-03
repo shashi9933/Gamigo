@@ -8,13 +8,15 @@ interface BoardThemePickerProps {
   onSelectTheme: (id: BoardThemeId) => void;
   compact?: boolean;
   placement?: "top" | "bottom";
+  canEdit?: boolean;
 }
 
 export function BoardThemePicker({
   currentThemeId,
   onSelectTheme,
   compact = false,
-  placement = "top"
+  placement = "top",
+  canEdit = true
 }: BoardThemePickerProps) {
   const [open, setOpen] = useState(false);
 
@@ -53,7 +55,7 @@ export function BoardThemePicker({
           >
             <div className="mb-2.5 flex items-center justify-between px-1">
               <p className="font-display text-xs font-black uppercase tracking-wider text-[#FFD43B]">
-                Board &amp; Background Style
+                {canEdit ? "Room Theme (For All)" : "Room Theme (Host Set)"}
               </p>
               <button
                 type="button"
@@ -68,6 +70,12 @@ export function BoardThemePicker({
               </button>
             </div>
 
+            {!canEdit && (
+              <p className="mb-2 rounded-xl bg-white/10 px-2.5 py-1.5 text-[10.5px] font-semibold text-[#D8C9EA]">
+                The room owner controls the table theme for everyone in this room.
+              </p>
+            )}
+
             <div className="grid grid-cols-2 gap-2">
               {BOARD_THEMES.map((theme) => {
                 const active = theme.id === currentThemeId;
@@ -75,13 +83,17 @@ export function BoardThemePicker({
                   <button
                     key={theme.id}
                     type="button"
+                    disabled={!canEdit}
                     onPointerDown={(e) => {
+                      if (!canEdit) return;
                       e.preventDefault();
                       triggerHaptic(12);
                       onSelectTheme(theme.id);
                       setOpen(false);
                     }}
-                    className={`flex items-center justify-between gap-2 rounded-2xl border p-2 text-left transition active:scale-95 ${
+                    className={`flex items-center justify-between gap-2 rounded-2xl border p-2 text-left transition ${
+                      canEdit ? "active:scale-95" : "cursor-not-allowed opacity-75"
+                    } ${
                       active
                         ? "border-[#FFD43B] bg-white/15 shadow-[0_0_16px_rgba(255,212,59,0.25)]"
                         : "border-white/10 bg-white/5 hover:bg-white/10"

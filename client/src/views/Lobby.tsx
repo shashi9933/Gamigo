@@ -19,7 +19,17 @@ import {
 } from "lucide-react";
 import { useFriends } from "../hooks/useFriends";
 import { sendRoomInviteToFriend } from "../services/friendService";
-import { loadProfile } from "../utils/profile";
+import {
+  BOARD_THEMES,
+  DEFAULT_GAME_BOARD_THEMES,
+  type BoardThemeId
+} from "../utils/boardThemes";
+import { loadProfile, saveProfile } from "../utils/profile";
+import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
+import {
+  PlayerProfileModal,
+  type ProfilePreviewTarget
+} from "../components/common/PlayerProfileModal";
 import type { GameId, TurnTimerOption } from "@shared/engine";
 import type { ClientMessage, RoomSnapshot } from "@shared/protocol";
 import type { WordleConfig } from "@shared/games/wordle/types";
@@ -190,6 +200,8 @@ const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
 export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(() => new Set());
+  const [inspectedPlayer, setInspectedPlayer] = useState<ProfilePreviewTarget | null>(null);
+  const viewerAvatarUrl = loadProfile().avatarUrl;
   const { friends, requests, outgoingIds, sendRequest, cancelRequest, acceptRequest } =
     useFriends();
   const friendIds = new Set(friends.map((f) => f.id));
@@ -197,6 +209,9 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const inRoomIds = new Set(snapshot.players.map((p) => p.id));
   const invitableFriends = friends.filter((f) => !inRoomIds.has(f.id));
   const pendingJoinReqs = snapshot.joinRequests ?? [];
+  const activeRoomThemeId =
+    (snapshot.roomBoardThemes?.[snapshot.selectedGame] as BoardThemeId | undefined) ??
+    DEFAULT_GAME_BOARD_THEMES[snapshot.selectedGame];
 
   const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
   const isHost = Boolean(me?.isHost);
@@ -350,6 +365,63 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
             </div>
           </div>
 
+          {isHost ? (
+            <div className="mt-2.5 border-t border-white/10 pt-2">
+              <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Room Theme for All ({snapshot.selectedGame.toUpperCase()})
+              </p>
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+                {BOARD_THEMES.map((bt) => {
+                  const active = bt.id === activeRoomThemeId;
+                  return (
+                    <button
+                      key={bt.id}
+                      type="button"
+                      onClick={() => {
+                        const prof = loadProfile();
+                        saveProfile({
+                          ...prof,
+                          boardThemes: {
+                            ...prof.boardThemes,
+                            [snapshot.selectedGame]: bt.id
+                          }
+                        });
+                        send({
+                          type: "set_room_theme",
+                          game: snapshot.selectedGame,
+                          boardThemeId: bt.id
+                        });
+                      }}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${
+                        active
+                          ? "border-[#FFD43B] bg-[#942EFF]/40 text-white"
+                          : "border-white/15 bg-black/25 text-[#D8C9EA] hover:bg-white/10"
+                      }`}
+                    >
+                      <span className="flex -space-x-1">
+                        {bt.previewSwatch.slice(0, 2).map((hex, i) => (
+                          <span
+                            key={i}
+                            style={{ backgroundColor: hex }}
+                            className="h-2.5 w-2.5 rounded-full border border-white/70"
+                          />
+                        ))}
+                      </span>
+                      <span>{bt.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-semibold text-[var(--text-muted)]">
+              <span>Room Theme (Set by Host)</span>
+              <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-bold text-white">
+                {BOARD_THEMES.find((bt) => bt.id === activeRoomThemeId)?.name ?? activeRoomThemeId}
+              </span>
+            </div>
+          )}
+
           {isHost && pendingJoinReqs.length > 0 && (
             <div className="mt-3 space-y-1.5 rounded-2xl border border-[#FFD43B]/45 bg-[#FFD43B]/10 p-2.5">
               <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#FFD43B]">
@@ -362,12 +434,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   className="flex items-center justify-between gap-2 rounded-xl bg-black/30 px-2.5 py-1.5"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm"
-                      style={{ backgroundColor: `${req.color}33` }}
-                    >
-                      {req.avatar}
-                    </span>
+                    <img
+                      src={req.avatarUrl || "/assets/avatars/avatar-default.jpg"}
+                      alt={req.name}
+                      className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-[#FFD43B]/60"
+                    />
                     <span className="truncate text-xs font-extrabold text-white">
                       {req.name}
                     </span>
@@ -408,19 +479,46 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
           )}
 
           <div className="mt-3 space-y-1.5">
-            {seated.map((p) => (
+            {seated.map((p) => {
+              const pAvatarUrl = resolvePlayerAvatarUrl(
+                p.id,
+                snapshot.viewerId,
+                viewerAvatarUrl,
+                snapshot.players
+              );
+              return (
               <div
                 key={p.id}
                 className="flex items-center justify-between rounded-2xl bg-black/25 px-3 py-2"
               >
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="flex h-8 w-8 items-center justify-center rounded-xl text-lg"
-                    style={{ backgroundColor: `${p.color}33` }}
-                  >
-                    {p.avatar}
-                  </span>
-                  <div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInspectedPlayer({
+                      playerId: p.id,
+                      name: p.name,
+                      avatar: p.avatar,
+                      avatarUrl: pAvatarUrl,
+                      isBot: p.isBot,
+                      sessionScore: p.score,
+                      sessionWins: p.wins,
+                      sessionStreak: p.bestStreak ?? p.winStreak
+                    })
+                  }
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition active:scale-[0.99]"
+                >
+                  <div className="relative h-9 w-9 shrink-0">
+                    <img
+                      src={pAvatarUrl}
+                      alt={p.name}
+                      className="h-9 w-9 rounded-full object-cover ring-2"
+                      style={{ borderColor: p.color }}
+                    />
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#170B2B] text-[10px]">
+                      {p.avatar}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-sm font-bold">
                       <span>{p.name}</span>
                       {p.isHost && <Crown className="h-3.5 w-3.5 text-amber-400" />}
@@ -449,7 +547,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       {p.wins > 0 ? ` · ${p.wins}W` : ""}
                     </p>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1">
                   {!p.isBot && p.id !== snapshot.viewerId && (() => {
@@ -534,7 +632,8 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {spectators.length > 0 && (
@@ -597,6 +696,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
             </div>
           )}
         </section>
+
+        <PlayerProfileModal
+          target={inspectedPlayer}
+          onClose={() => setInspectedPlayer(null)}
+        />
 
         {/* Session Party Leaderboard */}
         {leaderboard.some((p) => p.gamesPlayed > 0) && (

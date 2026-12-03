@@ -8,6 +8,7 @@ interface DashboardHeaderProps {
   unreadNotifications: number;
   profileName: string;
   profileAvatarUrl: string;
+  settingsActive?: boolean;
   onOpenWallet: () => void;
   onAddCoins: () => void;
   onOpenNotifications: () => void;
@@ -20,6 +21,7 @@ export function DashboardHeader({
   unreadNotifications,
   profileName,
   profileAvatarUrl,
+  settingsActive = false,
   onOpenWallet,
   onAddCoins,
   onOpenNotifications,
@@ -27,16 +29,16 @@ export function DashboardHeader({
   onOpenSettings
 }: DashboardHeaderProps) {
   return (
-    <header className="relative z-20 flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-      <div className="flex items-center">
+    <header className="relative z-20 flex items-center justify-between gap-1.5 px-3 pt-3 pb-2 sm:gap-2 sm:px-4">
+      <div className="flex min-w-0 items-center">
         <img
           src="/assets/brand/gamigo-logo.svg"
           alt="Gamigo"
-          className="h-10 w-auto select-none sm:h-11"
+          className="h-8 w-auto select-none sm:h-10"
         />
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <CoinWallet
           balance={coins}
           onOpenWallet={onOpenWallet}
@@ -52,7 +54,11 @@ export function DashboardHeader({
             onClick={onOpenSettings}
             aria-label="Open Settings"
             title="Settings & Profile"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#BD83FF]/25 bg-[#34145B]/85 text-[#D8C9EA] shadow active:scale-95 lg:hidden"
+            className={`flex h-9 w-9 items-center justify-center rounded-full border shadow transition active:scale-95 ${
+              settingsActive
+                ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                : "border-[#BD83FF]/25 bg-[#34145B]/85 text-[#D8C9EA]"
+            }`}
           >
             <Settings className="h-4 w-4" />
           </button>

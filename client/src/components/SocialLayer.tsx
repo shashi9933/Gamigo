@@ -12,6 +12,7 @@ import {
   Play,
   QrCode,
   Send,
+  Settings,
   Square,
   UserCheck,
   UserPlus,
@@ -43,6 +44,7 @@ interface TopBarProps {
   onChangeTheme: (t: ThemeId) => void;
   onToggleSound: () => void;
   onOpenInvite: () => void;
+  onOpenSettings?: () => void;
   onToggleChat: () => void;
   unreadChat: boolean;
   send: (msg: ClientMessage) => void;
@@ -58,6 +60,7 @@ export function TopBar({
   onChangeTheme,
   onToggleSound,
   onOpenInvite,
+  onOpenSettings,
   onToggleChat,
   unreadChat,
   send,
@@ -181,6 +184,18 @@ export function TopBar({
         >
           {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
         </button>
+
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-white/10"
+            title="Room & Profile Settings"
+            aria-label="Open settings"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        )}
 
         <button
           onClick={onToggleChat}

@@ -27,9 +27,7 @@ export async function syncCareerStatsToCloud(
         playerId: profile.playerId,
         name: profile.name,
         avatar: profile.avatar,
-        avatarUrl: profile.avatarUrl.startsWith("data:")
-          ? "/assets/avatars/avatar-default.jpg"
-          : profile.avatarUrl,
+        avatarUrl: profile.avatarUrl.slice(0, 35_000),
         equippedFrame: profile.equippedFrame ?? "default",
         totalWins: stats.totalWins,
         totalGames: stats.totalGames,

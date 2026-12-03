@@ -49,7 +49,10 @@ export function CustomAvatarModal({
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, 160, 160);
-        const compressed = canvas.toDataURL("image/jpeg", 0.82);
+        let compressed = canvas.toDataURL("image/jpeg", 0.76);
+        if (compressed.length > 30_000) {
+          compressed = canvas.toDataURL("image/jpeg", 0.55);
+        }
         onSave(compressed, emoji);
         onClose();
       };

@@ -10,6 +10,7 @@ import {
   type IncomingRoomSignal
 } from "../services/friendService";
 import type { GuestProfile } from "../utils/profile";
+import { playSound } from "../utils/sound";
 
 interface UseSocialPresenceArgs {
   profile: GuestProfile;
@@ -112,6 +113,7 @@ export function useSocialPresence({
         } else if (sig.kind === "room_invite") {
           if (sig.roomCode.toUpperCase() !== roomCodeRef.current?.toUpperCase()) {
             setIncomingInvite(sig);
+            playSound("turn");
           }
         }
       }
