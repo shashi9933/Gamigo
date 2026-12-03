@@ -8,7 +8,7 @@ export interface HubPresenceInput {
   playerId: string;
   name: string;
   avatar: string;
-  avatarUrl: string;
+  avatarUrl?: string;
   color: string;
   status: "online" | "in-room" | "in-game";
   roomCode?: string | null;
@@ -64,7 +64,11 @@ export function sanitizeAvatarUrl(url?: string): string {
   return "/assets/avatars/avatar-default.jpg";
 }
 
+const initializedSqls = new WeakSet<SqlStorage>();
+
 export function ensureHubSchema(sql: SqlStorage): void {
+  if (initializedSqls.has(sql)) return;
+  initializedSqls.add(sql);
   sql.exec(`
     CREATE TABLE IF NOT EXISTS hub_presence (
       player_id TEXT PRIMARY KEY,
@@ -133,6 +137,14 @@ export function ensureHubSchema(sql: SqlStorage): void {
       updated_at INTEGER NOT NULL
     )
   `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_avatars (
+      id TEXT PRIMARY KEY,
+      mime TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `);
 }
 
 interface PresenceRow {
@@ -173,7 +185,8 @@ function rowToFriendSnapshot(row: PresenceRow, now: number): HubFriendSnapshot {
 export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
   ensureHubSchema(sql);
   const now = Date.now();
-  const safeAvatarUrl = sanitizeAvatarUrl(input.avatarUrl);
+  const hasExplicitAvatar = Boolean(input.avatarUrl && input.avatarUrl.trim().length > 0);
+  const incomingAvatarValue = hasExplicitAvatar ? sanitizeAvatarUrl(input.avatarUrl) : "";
 
   sql.exec(
     `INSERT INTO hub_presence (
@@ -184,7 +197,7 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
        friend_code = excluded.friend_code,
        name = excluded.name,
        avatar = excluded.avatar,
-       avatar_url = excluded.avatar_url,
+       avatar_url = CASE WHEN excluded.avatar_url != '' THEN excluded.avatar_url ELSE hub_presence.avatar_url END,
        color = excluded.color,
        status = excluded.status,
        room_code = excluded.room_code,
@@ -198,7 +211,7 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
     buildFriendCode(input.playerId),
     input.name.slice(0, 24),
     input.avatar.slice(0, 16),
-    safeAvatarUrl,
+    incomingAvatarValue || "/assets/avatars/avatar-default.jpg",
     input.color.slice(0, 24),
     input.status,
     input.roomCode ?? null,
@@ -669,4 +682,40 @@ export function getHubPlayerProfile(sql: SqlStorage, playerId: string) {
     coins: statRow?.coins ?? 0,
     topGame: (statRow?.top_game as GameId | null) ?? undefined
   };
+}
+
+export function saveHubAvatar(
+  sql: SqlStorage,
+  id: string,
+  mime: string,
+  data: string
+): { ok: true; id: string } {
+  ensureHubSchema(sql);
+  sql.exec(
+    `INSERT INTO hub_avatars (id, mime, data, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       mime = excluded.mime,
+       data = excluded.data,
+       created_at = excluded.created_at`,
+    id.slice(0, 64),
+    mime.slice(0, 64),
+    data.slice(0, 45_000),
+    Date.now()
+  );
+  return { ok: true, id };
+}
+
+export function getHubAvatar(
+  sql: SqlStorage,
+  id: string
+): { mime: string; data: string } | null {
+  ensureHubSchema(sql);
+  const row = sql
+    .exec<{ mime: string; data: string }>(
+      `SELECT mime, data FROM hub_avatars WHERE id = ?`,
+      id.slice(0, 64)
+    )
+    .toArray()[0];
+  return row ?? null;
 }

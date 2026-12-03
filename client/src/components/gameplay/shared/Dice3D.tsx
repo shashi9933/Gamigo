@@ -124,7 +124,7 @@ export function useDiceLifecycle({
     }
 
     const elapsed = performance.now() - rollStartRef.current;
-    const remaining = Math.max(0, 940 - elapsed);
+    const remaining = Math.max(0, 820 - elapsed);
 
     if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
     settleTimerRef.current = window.setTimeout(() => {
@@ -269,8 +269,8 @@ export function MiniDie3D({
           transform: `rotateX(${rotX}deg) rotateY(${rotY}deg)`,
           transition:
             spinCount > 0
-              ? "transform 920ms cubic-bezier(0.18, 0.88, 0.28, 1.03)"
-              : "transform 280ms ease-out",
+              ? "transform 800ms cubic-bezier(0.18, 0.88, 0.28, 1.03)"
+              : "transform 260ms ease-out",
           willChange: "transform",
           boxShadow: glow
             ? `0 0 18px ${playerColor}AA, 0 8px 16px rgba(0,0,0,0.45)`

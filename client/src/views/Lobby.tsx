@@ -278,11 +278,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       send({ type: "suggest_game", game: g.id });
                     }
                   }}
-                  className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition active:scale-95 ${
-                    active
+                  className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition active:scale-95 ${active
                       ? "border-[var(--accent)] bg-[var(--accent)]/20 shadow-lg"
                       : "border-[var(--border-subtle)] bg-black/20 opacity-75 hover:opacity-100"
-                  }`}
+                    }`}
                 >
                   <span className="text-2xl">{g.icon}</span>
                   <span className="mt-1 text-sm font-bold">{g.title}</span>
@@ -399,11 +398,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           boardThemeId: bt.id
                         });
                       }}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${
-                        active
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${active
                           ? "border-[#FFD43B] bg-[#942EFF]/40 text-white"
                           : "border-white/15 bg-black/25 text-[#D8C9EA] hover:bg-white/10"
-                      }`}
+                        }`}
                     >
                       <span className="flex -space-x-1">
                         {bt.previewSwatch.slice(0, 2).map((hex, i) => (
@@ -494,156 +492,156 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                 snapshot.players
               );
               return (
-              <div
-                key={p.id}
-                className="flex items-center justify-between rounded-2xl bg-black/25 px-3 py-2"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInspectedPlayer({
-                      playerId: p.id,
-                      name: p.name,
-                      avatar: p.avatar,
-                      avatarUrl: pAvatarUrl,
-                      isBot: p.isBot,
-                      sessionScore: p.score,
-                      sessionWins: p.wins,
-                      sessionStreak: p.bestStreak ?? p.winStreak
-                    })
-                  }
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition active:scale-[0.99]"
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between rounded-2xl bg-black/25 px-3 py-2"
                 >
-                  <div className="relative h-9 w-9 shrink-0">
-                    <img
-                      src={pAvatarUrl}
-                      alt={p.name}
-                      className="h-9 w-9 rounded-full object-cover ring-2"
-                      style={{ borderColor: p.color }}
-                    />
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#170B2B] text-[10px]">
-                      {p.avatar}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-sm font-bold">
-                      <span>{p.name}</span>
-                      {p.isHost && <Crown className="h-3.5 w-3.5 text-amber-400" />}
-                      {p.isBot && (
-                        <span className="rounded bg-indigo-500/25 px-1.5 py-0.5 text-[10px] text-indigo-300">
-                          AI
-                        </span>
-                      )}
-                      {p.id === snapshot.viewerId && (
-                        <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
-                          You
-                        </span>
-                      )}
-                      {!p.isHost && !p.isBot && p.isReady && (
-                        <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
-                          Ready ✓
-                        </span>
-                      )}
-                      {(p.winStreak ?? 0) >= 2 && (
-                        <span
-                          title={`Best streak: ${p.bestStreak ?? p.winStreak}`}
-                          className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300"
-                        >
-                          <Flame className="h-2.5 w-2.5" />
-                          {p.winStreak}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {p.connected ? "Ready" : "Reconnecting..."} · {p.score} pts
-                      {p.wins > 0 ? ` · ${p.wins}W` : ""}
-                    </p>
-                  </div>
-                </button>
-
-                <div className="flex items-center gap-1">
-                  {!p.isBot && p.id !== snapshot.viewerId && (() => {
-                    const isFriend = friendIds.has(p.id);
-                    const incoming = incomingByUserId.get(p.id);
-                    const isOutgoing = outgoingIds.includes(p.id);
-                    if (isFriend) {
-                      return (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2 py-1 text-[11px] font-bold text-emerald-300"
-                          title="Friends"
-                        >
-                          <UserCheck className="h-3 w-3" />
-                          <span className="hidden sm:inline">Friends</span>
-                        </span>
-                      );
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectedPlayer({
+                        playerId: p.id,
+                        name: p.name,
+                        avatar: p.avatar,
+                        avatarUrl: pAvatarUrl,
+                        isBot: p.isBot,
+                        sessionScore: p.score,
+                        sessionWins: p.wins,
+                        sessionStreak: p.bestStreak ?? p.winStreak
+                      })
                     }
-                    if (incoming) {
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition active:scale-[0.99]"
+                  >
+                    <div className="relative h-9 w-9 shrink-0">
+                      <img
+                        src={pAvatarUrl}
+                        alt={p.name}
+                        className="h-9 w-9 rounded-full object-cover ring-2"
+                        style={{ borderColor: p.color }}
+                      />
+                      <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#170B2B] text-[10px]">
+                        {p.avatar}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-bold">
+                        <span>{p.name}</span>
+                        {p.isHost && <Crown className="h-3.5 w-3.5 text-amber-400" />}
+                        {p.isBot && (
+                          <span className="rounded bg-indigo-500/25 px-1.5 py-0.5 text-[10px] text-indigo-300">
+                            AI
+                          </span>
+                        )}
+                        {p.id === snapshot.viewerId && (
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
+                            You
+                          </span>
+                        )}
+                        {!p.isHost && !p.isBot && p.isReady && (
+                          <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                            Ready ✓
+                          </span>
+                        )}
+                        {(p.winStreak ?? 0) >= 2 && (
+                          <span
+                            title={`Best streak: ${p.bestStreak ?? p.winStreak}`}
+                            className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300"
+                          >
+                            <Flame className="h-2.5 w-2.5" />
+                            {p.winStreak}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {p.connected ? "Ready" : "Reconnecting..."} · {p.score} pts
+                        {p.wins > 0 ? ` · ${p.wins}W` : ""}
+                      </p>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    {!p.isBot && p.id !== snapshot.viewerId && (() => {
+                      const isFriend = friendIds.has(p.id);
+                      const incoming = incomingByUserId.get(p.id);
+                      const isOutgoing = outgoingIds.includes(p.id);
+                      if (isFriend) {
+                        return (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2 py-1 text-[11px] font-bold text-emerald-300"
+                            title="Friends"
+                          >
+                            <UserCheck className="h-3 w-3" />
+                            <span className="hidden sm:inline">Friends</span>
+                          </span>
+                        );
+                      }
+                      if (incoming) {
+                        return (
+                          <button
+                            onClick={async () => {
+                              await acceptRequest(incoming.id);
+                              send({ type: "friend_accept", targetId: p.id });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 text-[11px] font-bold text-slate-950 active:scale-95"
+                            title="Accept friend request"
+                          >
+                            <Check className="h-3 w-3" />
+                            Accept
+                          </button>
+                        );
+                      }
+                      if (isOutgoing) {
+                        return (
+                          <button
+                            onClick={() => void cancelRequest(p.id)}
+                            className="rounded-lg bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30"
+                            title="Tap to cancel friend request"
+                          >
+                            Pending
+                          </button>
+                        );
+                      }
                       return (
                         <button
                           onClick={async () => {
-                            await acceptRequest(incoming.id);
-                            send({ type: "friend_accept", targetId: p.id });
+                            await sendRequest(p.id);
+                            send({ type: "friend_invite", targetId: p.id });
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 text-[11px] font-bold text-slate-950 active:scale-95"
-                          title="Accept friend request"
+                          className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold text-white hover:bg-white/20 active:scale-95"
+                          title={`Add ${p.name} as friend`}
                         >
-                          <Check className="h-3 w-3" />
-                          Accept
+                          <UserPlus className="h-3 w-3" />
+                          Add
                         </button>
                       );
-                    }
-                    if (isOutgoing) {
-                      return (
-                        <button
-                          onClick={() => void cancelRequest(p.id)}
-                          className="rounded-lg bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30"
-                          title="Tap to cancel friend request"
-                        >
-                          Pending
-                        </button>
-                      );
-                    }
-                    return (
-                      <button
-                        onClick={async () => {
-                          await sendRequest(p.id);
-                          send({ type: "friend_invite", targetId: p.id });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold text-white hover:bg-white/20 active:scale-95"
-                        title={`Add ${p.name} as friend`}
-                      >
-                        <UserPlus className="h-3 w-3" />
-                        Add
-                      </button>
-                    );
-                  })()}
+                    })()}
 
-                  {isHost && p.id !== snapshot.viewerId && (
-                    <>
-                      {!p.isBot && (
+                    {isHost && p.id !== snapshot.viewerId && (
+                      <>
+                        {!p.isBot && (
+                          <button
+                            onClick={() => send({ type: "transfer_host", targetId: p.id })}
+                            className="rounded-lg p-1.5 text-xs text-amber-300 hover:bg-white/10"
+                            title="Make Host"
+                          >
+                            <Crown className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
-                          onClick={() => send({ type: "transfer_host", targetId: p.id })}
-                          className="rounded-lg p-1.5 text-xs text-amber-300 hover:bg-white/10"
-                          title="Make Host"
+                          onClick={() =>
+                            p.isBot
+                              ? send({ type: "remove_bot", botId: p.id })
+                              : send({ type: "kick_player", targetId: p.id })
+                          }
+                          className="rounded-lg p-1.5 text-xs text-rose-400 hover:bg-white/10"
+                          title={p.isBot ? "Remove Bot" : "Kick Player"}
                         >
-                          <Crown className="h-3.5 w-3.5" />
+                          <UserMinus className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                      <button
-                        onClick={() =>
-                          p.isBot
-                            ? send({ type: "remove_bot", botId: p.id })
-                            : send({ type: "kick_player", targetId: p.id })
-                        }
-                        className="rounded-lg p-1.5 text-xs text-rose-400 hover:bg-white/10"
-                        title={p.isBot ? "Remove Bot" : "Kick Player"}
-                      >
-                        <UserMinus className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
               );
             })}
           </div>
@@ -684,11 +682,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           setInvitedFriendIds((prev) => new Set(prev).add(f.id));
                         }
                       }}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${
-                        invited
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${invited
                           ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
                           : "border-white/15 bg-black/30 text-white hover:bg-white/10"
-                      }`}
+                        }`}
                     >
                       <img
                         src={f.avatar}
@@ -757,11 +754,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                 <button
                   type="button"
                   onClick={() => send({ type: "toggle_ready" })}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${
-                    me.isReady
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${me.isReady
                       ? "border border-[#19E58B]/60 bg-[#12C879] text-[#052918]"
                       : "bg-[var(--accent)] text-[var(--accent-fg)]"
-                  }`}
+                    }`}
                 >
                   <Check className="h-4 w-4" />
                   {me.isReady ? "Ready ✓ (Tap to Unready)" : "Tap when Ready"}
@@ -834,11 +830,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             settings: { maxPlayers: count }
                           })
                         }
-                        className={`rounded-lg py-1 font-bold ${
-                          snapshot.settings.maxPlayers === count
+                        className={`rounded-lg py-1 font-bold ${snapshot.settings.maxPlayers === count
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         {count} Players
                       </button>
@@ -859,11 +854,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             settings: { turnTimerSeconds: t }
                           })
                         }
-                        className={`flex-1 rounded-lg py-1.5 font-bold ${
-                          snapshot.settings.turnTimerSeconds === t
+                        className={`flex-1 rounded-lg py-1.5 font-bold ${snapshot.settings.turnTimerSeconds === t
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         {t === 0 ? "∞" : `${t}s`}
                       </button>
@@ -929,11 +923,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={m}
                           disabled={!isHost}
                           onClick={() => updateUno({ stacking: m })}
-                          className={`rounded-lg py-1.5 font-bold capitalize ${
-                            unoCfg.stacking === m
+                          className={`rounded-lg py-1.5 font-bold capitalize ${unoCfg.stacking === m
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {m}
                         </button>
@@ -946,22 +939,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <button
                         disabled={!isHost}
                         onClick={() => updateUno({ drawRule: "draw_one" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          unoCfg.drawRule === "draw_one"
+                        className={`rounded-lg py-1.5 font-bold ${unoCfg.drawRule === "draw_one"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Draw 1
                       </button>
                       <button
                         disabled={!isHost}
                         onClick={() => updateUno({ drawRule: "draw_until_playable" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          unoCfg.drawRule === "draw_until_playable"
+                        className={`rounded-lg py-1.5 font-bold ${unoCfg.drawRule === "draw_until_playable"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Draw Until Playable
                       </button>
@@ -981,11 +972,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           onClick={() =>
                             updateUno({ matchFormat: f.id as UnoConfig["matchFormat"] })
                           }
-                          className={`rounded-lg py-1.5 font-bold ${
-                            unoCfg.matchFormat === f.id
+                          className={`rounded-lg py-1.5 font-bold ${unoCfg.matchFormat === f.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {f.label}
                         </button>
@@ -1043,11 +1033,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           onClick={() =>
                             updateWordle({ mode: m.id as WordleConfig["mode"] })
                           }
-                          className={`rounded-lg py-1.5 font-bold ${
-                            wordleCfg.mode === m.id
+                          className={`rounded-lg py-1.5 font-bold ${wordleCfg.mode === m.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {m.label}
                         </button>
@@ -1062,11 +1051,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={len}
                           disabled={!isHost}
                           onClick={() => updateWordle({ wordLength: len })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            wordleCfg.wordLength === len
+                          className={`rounded-lg py-1.5 font-bold ${wordleCfg.wordLength === len
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {len}
                         </button>
@@ -1094,11 +1082,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={n}
                           disabled={!isHost}
                           onClick={() => updateWordle({ bestOf: n })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            wordleCfg.bestOf === n
+                          className={`rounded-lg py-1.5 font-bold ${wordleCfg.bestOf === n
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           Best of {n}
                         </button>
@@ -1148,11 +1135,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           onClick={() =>
                             updatePoker({ variant: vOpt.id as PokerConfig["variant"] })
                           }
-                          className={`rounded-lg py-1.5 font-bold ${
-                            pokerCfg.variant === vOpt.id
+                          className={`rounded-lg py-1.5 font-bold ${pokerCfg.variant === vOpt.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {vOpt.label}
                         </button>
@@ -1167,11 +1153,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={fmt}
                           disabled={!isHost}
                           onClick={() => updatePoker({ format: fmt })}
-                          className={`rounded-lg py-1.5 font-bold capitalize ${
-                            pokerCfg.format === fmt
+                          className={`rounded-lg py-1.5 font-bold capitalize ${pokerCfg.format === fmt
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {fmt}
                         </button>
@@ -1281,11 +1266,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={n}
                           disabled={!isHost}
                           onClick={() => updateLudo({ tokensPerPlayer: n })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            ludoCfg.tokensPerPlayer === n
+                          className={`rounded-lg py-1.5 font-bold ${ludoCfg.tokensPerPlayer === n
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {n} Gotis
                         </button>
@@ -1298,22 +1282,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <button
                         disabled={!isHost}
                         onClick={() => updateLudo({ spawnRolls: "six_only" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          ludoCfg.spawnRolls === "six_only"
+                        className={`rounded-lg py-1.5 font-bold ${ludoCfg.spawnRolls === "six_only"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Roll 6 Only
                       </button>
                       <button
                         disabled={!isHost}
                         onClick={() => updateLudo({ spawnRolls: "one_or_six" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          ludoCfg.spawnRolls === "one_or_six"
+                        className={`rounded-lg py-1.5 font-bold ${ludoCfg.spawnRolls === "one_or_six"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Roll 1 or 6
                       </button>
@@ -1325,22 +1307,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <button
                         disabled={!isHost}
                         onClick={() => updateLudo({ winCondition: "all_home" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          ludoCfg.winCondition === "all_home"
+                        className={`rounded-lg py-1.5 font-bold ${ludoCfg.winCondition === "all_home"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         All Gotis Home
                       </button>
                       <button
                         disabled={!isHost}
                         onClick={() => updateLudo({ winCondition: "first_one_home" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          ludoCfg.winCondition === "first_one_home"
+                        className={`rounded-lg py-1.5 font-bold ${ludoCfg.winCondition === "first_one_home"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Quick (1st Home)
                       </button>
@@ -1352,22 +1332,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <button
                         disabled={!isHost}
                         onClick={() => updateLudo({ matchFormat: "single" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          ludoCfg.matchFormat === "single"
+                        className={`rounded-lg py-1.5 font-bold ${ludoCfg.matchFormat === "single"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Single Match
                       </button>
                       <button
                         disabled={!isHost}
                         onClick={() => updateLudo({ matchFormat: "best_of_3" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          ludoCfg.matchFormat === "best_of_3"
+                        className={`rounded-lg py-1.5 font-bold ${ludoCfg.matchFormat === "best_of_3"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Best of 3
                       </button>
@@ -1460,11 +1438,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={sz}
                           disabled={!isHost}
                           onClick={() => updateSnakes({ boardSize: sz })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            snakesCfg.boardSize === sz
+                          className={`rounded-lg py-1.5 font-bold ${snakesCfg.boardSize === sz
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {sz} ({Math.round(Math.sqrt(sz))}×{Math.round(Math.sqrt(sz))})
                         </button>
@@ -1487,11 +1464,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                               exactFinish: f.id as SnakesConfig["exactFinish"]
                             })
                           }
-                          className={`rounded-lg py-1.5 font-bold ${
-                            snakesCfg.exactFinish === f.id
+                          className={`rounded-lg py-1.5 font-bold ${snakesCfg.exactFinish === f.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {f.label}
                         </button>
@@ -1514,11 +1490,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                               startRule: s.id as SnakesConfig["startRule"]
                             })
                           }
-                          className={`rounded-lg py-1.5 font-bold ${
-                            snakesCfg.startRule === s.id
+                          className={`rounded-lg py-1.5 font-bold ${snakesCfg.startRule === s.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {s.label}
                         </button>
@@ -1531,22 +1506,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <button
                         disabled={!isHost}
                         onClick={() => updateSnakes({ collisionRule: "none" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          snakesCfg.collisionRule === "none"
+                        className={`rounded-lg py-1.5 font-bold ${snakesCfg.collisionRule === "none"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Share Square
                       </button>
                       <button
                         disabled={!isHost}
                         onClick={() => updateSnakes({ collisionRule: "bump_back" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          snakesCfg.collisionRule === "bump_back"
+                        className={`rounded-lg py-1.5 font-bold ${snakesCfg.collisionRule === "bump_back"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Bump Opponent (-5)
                       </button>
@@ -1558,22 +1531,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <button
                         disabled={!isHost}
                         onClick={() => updateSnakes({ matchFormat: "single" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          snakesCfg.matchFormat === "single"
+                        className={`rounded-lg py-1.5 font-bold ${snakesCfg.matchFormat === "single"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Single Match
                       </button>
                       <button
                         disabled={!isHost}
                         onClick={() => updateSnakes({ matchFormat: "best_of_3" })}
-                        className={`rounded-lg py-1.5 font-bold ${
-                          snakesCfg.matchFormat === "best_of_3"
+                        className={`rounded-lg py-1.5 font-bold ${snakesCfg.matchFormat === "best_of_3"
                             ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                             : "bg-white/10"
-                        }`}
+                          }`}
                       >
                         Best of 3
                       </button>
@@ -1657,11 +1628,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={r}
                           disabled={!isHost}
                           onClick={() => updateScribble({ rounds: r })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            scribbleCfg.rounds === r
+                          className={`rounded-lg py-1.5 font-bold ${scribbleCfg.rounds === r
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {r} Round{r > 1 ? "s" : ""}
                         </button>
@@ -1677,11 +1647,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             key={cat}
                             disabled={!isHost}
                             onClick={() => updateScribble({ wordCategory: cat })}
-                            className={`rounded-lg py-1.5 font-bold capitalize ${
-                              scribbleCfg.wordCategory === cat
+                            className={`rounded-lg py-1.5 font-bold capitalize ${scribbleCfg.wordCategory === cat
                                 ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                                 : "bg-white/10"
-                            }`}
+                              }`}
                           >
                             {cat}
                           </button>
@@ -1697,11 +1666,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={diff}
                           disabled={!isHost}
                           onClick={() => updateScribble({ wordDifficulty: diff })}
-                          className={`rounded-lg py-1.5 font-bold capitalize ${
-                            scribbleCfg.wordDifficulty === diff
+                          className={`rounded-lg py-1.5 font-bold capitalize ${scribbleCfg.wordDifficulty === diff
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {diff}
                         </button>
@@ -1754,11 +1722,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           onClick={() =>
                             updateCrossword({ mode: m.id as CrosswordConfig["mode"] })
                           }
-                          className={`rounded-lg py-1.5 font-bold ${
-                            crosswordCfg.mode === m.id
+                          className={`rounded-lg py-1.5 font-bold ${crosswordCfg.mode === m.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {m.label}
                         </button>
@@ -1773,11 +1740,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={sz}
                           disabled={!isHost}
                           onClick={() => updateCrossword({ gridSize: sz })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            crosswordCfg.gridSize === sz
+                          className={`rounded-lg py-1.5 font-bold ${crosswordCfg.gridSize === sz
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {sz}×{sz} {sz === 5 ? "Mini" : sz === 7 ? "Std" : "Big"}
                         </button>
@@ -1793,11 +1759,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             key={th}
                             disabled={!isHost}
                             onClick={() => updateCrossword({ theme: th })}
-                            className={`rounded-lg py-1.5 font-bold capitalize ${
-                              crosswordCfg.theme === th
+                            className={`rounded-lg py-1.5 font-bold capitalize ${crosswordCfg.theme === th
                                 ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                                 : "bg-white/10"
-                            }`}
+                              }`}
                           >
                             {th}
                           </button>
@@ -1814,11 +1779,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             key={n}
                             disabled={!isHost}
                             onClick={() => updateCrossword({ bestOf: n })}
-                            className={`rounded-lg py-1.5 font-bold ${
-                              crosswordCfg.bestOf === n
+                            className={`rounded-lg py-1.5 font-bold ${crosswordCfg.bestOf === n
                                 ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                                 : "bg-white/10"
-                            }`}
+                              }`}
                           >
                             Bo{n}
                           </button>
@@ -1833,11 +1797,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             key={h}
                             disabled={!isHost}
                             onClick={() => updateCrossword({ hintsAllowed: h })}
-                            className={`rounded-lg py-1.5 font-bold ${
-                              crosswordCfg.hintsAllowed === h
+                            className={`rounded-lg py-1.5 font-bold ${crosswordCfg.hintsAllowed === h
                                 ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                                 : "bg-white/10"
-                            }`}
+                              }`}
                           >
                             {h}
                           </button>
@@ -1876,11 +1839,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={opt.sz}
                           disabled={!isHost}
                           onClick={() => updateCrossplay({ boardSize: opt.sz })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            crossplayCfg.boardSize === opt.sz
+                          className={`rounded-lg py-1.5 font-bold ${crossplayCfg.boardSize === opt.sz
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {opt.label}
                         </button>
@@ -1898,11 +1860,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={opt.id}
                           disabled={!isHost}
                           onClick={() => updateCrossplay({ dictionaryMode: opt.id })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            crossplayCfg.dictionaryMode === opt.id
+                          className={`rounded-lg py-1.5 font-bold ${crossplayCfg.dictionaryMode === opt.id
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           {opt.label}
                         </button>
@@ -1917,11 +1878,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           key={pts}
                           disabled={!isHost}
                           onClick={() => updateCrossplay({ sweepBonus: pts })}
-                          className={`rounded-lg py-1.5 font-bold ${
-                            crossplayCfg.sweepBonus === pts
+                          className={`rounded-lg py-1.5 font-bold ${crossplayCfg.sweepBonus === pts
                               ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                               : "bg-white/10"
-                          }`}
+                            }`}
                         >
                           +{pts} pts {pts === 40 ? "(NYT)" : ""}
                         </button>

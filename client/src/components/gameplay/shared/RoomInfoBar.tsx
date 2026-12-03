@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { MessageCircle, Mic, MicOff, QrCode } from "lucide-react";
 import type { VoiceChatController } from "../../../hooks/useVoiceChat";
 import { ConnectionIndicator } from "./ConnectionIndicator";
@@ -9,6 +10,7 @@ interface RoomInfoBarProps {
   maxPlayers: number;
   modeLabel: string;
   connected: boolean;
+  latencyMs?: number | null;
   turnDeadline: number | null;
   pausedRemainingMs: number | null;
   isPlaying: boolean;
@@ -18,12 +20,13 @@ interface RoomInfoBarProps {
   onOpenChat: () => void;
 }
 
-export function RoomInfoBar({
+export const RoomInfoBar = memo(function RoomInfoBar({
   roomCode,
   seatedCount,
   maxPlayers,
   modeLabel,
   connected,
+  latencyMs = null,
   turnDeadline,
   pausedRemainingMs,
   isPlaying,
@@ -109,8 +112,8 @@ export function RoomInfoBar({
             <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#FF304D]" />
           )}
         </button>
-        <ConnectionIndicator connected={connected} />
+        <ConnectionIndicator connected={connected} latencyMs={latencyMs} />
       </div>
     </div>
   );
-}
+});

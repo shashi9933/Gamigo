@@ -627,7 +627,7 @@ export function LudoBoard({
     const id = window.setTimeout(() => {
       autoMovedRollSeqRef.current = state.rollSeq;
       handleMoveToken(onlyTok);
-    }, 420);
+    }, 380);
     return () => window.clearTimeout(id);
   }, [
     isMyTurn,
@@ -735,8 +735,8 @@ export function LudoBoard({
       return GEOM_5ARM.outer[(vArm * 13 + prog) % outerLength] ?? [50, 50];
     };
 
-    const STEP_MS = 148;
-    const rollWaitMs = Math.max(0, 720 - (performance.now() - lastRollAtRef.current));
+    const STEP_MS = 140;
+    const rollWaitMs = Math.max(0, 640 - (performance.now() - lastRollAtRef.current));
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);

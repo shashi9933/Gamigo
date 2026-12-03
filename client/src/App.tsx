@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -12,7 +12,13 @@ import {
   X
 } from "lucide-react";
 import type { GameId } from "@shared/engine";
-import { loadProfile, saveProfile, type GuestProfile, type ThemeId } from "./utils/profile";
+import {
+  loadProfile,
+  saveProfile,
+  uploadAvatarUrlIfNeeded,
+  type GuestProfile,
+  type ThemeId
+} from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
 import { playSound, setHapticsEnabled, setSoundEnabled } from "./utils/sound";
 import { setRoomActionBridge } from "./utils/roomActionBridge";
@@ -102,6 +108,7 @@ export function App() {
   const {
     snapshot,
     connected,
+    latencyMs,
     error,
     toast,
     kickedReason,
@@ -116,11 +123,12 @@ export function App() {
     clearToast
   } = useRoom(roomCode, profile);
 
-  useWakeLock(Boolean(roomCode && snapshot && snapshot.phase === "playing"));
+  const isMidMatchNow = Boolean(roomCode && snapshot && snapshot.phase === "playing");
+  useWakeLock(isMidMatchNow);
 
   useEffect(() => {
-    setPwaMidMatch(Boolean(roomCode && snapshot && snapshot.phase === "playing"));
-  }, [roomCode, snapshot]);
+    setPwaMidMatch(isMidMatchNow);
+  }, [isMidMatchNow]);
 
   // Initial leaderboard/career sync on load for returning players
   const initialStatsSyncedRef = useRef(false);
@@ -194,13 +202,51 @@ export function App() {
     subscribeVoiceSignal
   });
 
-  const updateProfile = (next: GuestProfile) => {
+  const coinsRef = useRef(coins);
+  coinsRef.current = coins;
+
+  const updateProfile = useCallback((next: GuestProfile) => {
     setProfile(next);
     saveProfile(next);
     setSoundEnabled(next.soundEnabled);
     setHapticsEnabled(next.hapticsEnabled);
-    void syncProfileToCloud(next, coins);
-  };
+    void syncProfileToCloud(next, coinsRef.current);
+
+    if (next.avatarUrl.startsWith("data:image/")) {
+      const targetUrl = next.avatarUrl;
+      void uploadAvatarUrlIfNeeded(targetUrl).then((hostedUrl) => {
+        if (hostedUrl === targetUrl) return;
+        setProfile((cur) => {
+          if (cur.avatarUrl !== targetUrl) return cur;
+          const upgraded = { ...cur, avatarUrl: hostedUrl };
+          saveProfile(upgraded);
+          void syncProfileToCloud(upgraded, coinsRef.current);
+          return upgraded;
+        });
+      });
+    }
+  }, []);
+
+  // Automatically migrate legacy inline data:image/ avatars once into immutable /api/avatar/db URLs
+  useEffect(() => {
+    if (!profile.avatarUrl.startsWith("data:image/")) return;
+    const rawUrl = profile.avatarUrl;
+    void uploadAvatarUrlIfNeeded(rawUrl).then((hostedUrl) => {
+      if (hostedUrl === rawUrl) return;
+      setProfile((cur) => {
+        if (cur.avatarUrl !== rawUrl) return cur;
+        const upgraded = { ...cur, avatarUrl: hostedUrl };
+        saveProfile(upgraded);
+        void syncProfileToCloud(upgraded, coinsRef.current);
+        return upgraded;
+      });
+    });
+  }, [profile.avatarUrl]);
+
+  const openInviteModal = useCallback(() => setShowInvite(true), []);
+  const openChatDrawer = useCallback(() => setShowChat(true), []);
+  const openSettingsDrawer = useCallback(() => setShowGameSettings(true), []);
+  const backToLobbyAction = useCallback(() => send({ type: "return_to_lobby" }), [send]);
 
   const joinRoom = (code: string, initialGame?: GameId, soloBots = 0) => {
     const upper = code.toUpperCase();
@@ -259,8 +305,15 @@ export function App() {
     }
   }, [snapshot, preferredGame, soloBotsTarget, send]);
 
+  const hasBridgeSnapshot = Boolean(snapshot);
+  const bridgeMeSpectator = Boolean(
+    snapshot?.players.find((p) => p.id === snapshot.viewerId)?.isSpectator
+  );
+  const bridgeHostName =
+    snapshot?.players.find((p) => p.isHost)?.name ?? "Host";
+
   useEffect(() => {
-    if (!snapshot) {
+    if (!hasBridgeSnapshot) {
       setRoomActionBridge({
         isSpectator: false,
         hostName: "Host",
@@ -269,15 +322,13 @@ export function App() {
       });
       return;
     }
-    const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
-    const host = snapshot.players.find((p) => p.isHost);
     setRoomActionBridge({
-      isSpectator: Boolean(me?.isSpectator),
-      hostName: host?.name ?? "Host",
+      isSpectator: bridgeMeSpectator,
+      hostName: bridgeHostName,
       send,
       onLeaveRoom: leaveRoom
     });
-  }, [snapshot, send]);
+  }, [hasBridgeSnapshot, bridgeMeSpectator, bridgeHostName, send]);
 
   useEffect(() => {
     if (showChat) {
@@ -427,17 +478,30 @@ export function App() {
     profile.boardThemes?.[activeGame] ??
     DEFAULT_GAME_BOARD_THEMES[activeGame];
 
-  const handleSelectBoardTheme = (game: GameId, id: BoardThemeId) => {
-    if (!isHost) return;
-    updateProfile({
-      ...profile,
-      boardThemes: {
-        ...profile.boardThemes,
-        [game]: id
-      }
-    });
-    send({ type: "set_room_theme", game, boardThemeId: id });
-  };
+  const handleSelectBoardTheme = useCallback(
+    (game: GameId, id: BoardThemeId) => {
+      if (!isHost) return;
+      setProfile((cur) => {
+        const next: GuestProfile = {
+          ...cur,
+          boardThemes: {
+            ...cur.boardThemes,
+            [game]: id
+          }
+        };
+        saveProfile(next);
+        void syncProfileToCloud(next, coinsRef.current);
+        return next;
+      });
+      send({ type: "set_room_theme", game, boardThemeId: id });
+    },
+    [isHost, send]
+  );
+
+  const handleSelectActiveBoardTheme = useCallback(
+    (id: BoardThemeId) => handleSelectBoardTheme(activeGame, id),
+    [handleSelectBoardTheme, activeGame]
+  );
 
   return (
     <div className="game-screen flex flex-col overflow-x-hidden overflow-y-auto">
@@ -448,9 +512,9 @@ export function App() {
             inProgress={snapshot.phase === "playing"}
             isHost={isHost}
             showLandscapeToggle={activeGame === "uno" || activeGame === "poker"}
-            onBackToLobby={() => send({ type: "return_to_lobby" })}
+            onBackToLobby={backToLobbyAction}
             onLeaveRoom={leaveRoom}
-            onOpenSettings={() => setShowGameSettings(true)}
+            onOpenSettings={openSettingsDrawer}
           />
           <RoomInfoBar
             roomCode={snapshot.roomCode}
@@ -458,6 +522,7 @@ export function App() {
             maxPlayers={snapshot.settings.maxPlayers}
             modeLabel={snapshot.selectedGame}
             connected={connected}
+            latencyMs={latencyMs}
             turnDeadline={snapshot.turnDeadline}
             pausedRemainingMs={snapshot.pausedRemainingMs}
             isPlaying={snapshot.phase === "playing"}
@@ -571,10 +636,10 @@ export function App() {
             <SoundEmoteDock
               send={send}
               unreadChat={unreadChat}
-              onOpenChat={() => setShowChat(true)}
+              onOpenChat={openChatDrawer}
               voice={voice}
               boardThemeId={currentBoardThemeId}
-              onChangeBoardTheme={(id) => handleSelectBoardTheme(activeGame, id)}
+              onChangeBoardTheme={handleSelectActiveBoardTheme}
               canEditTheme={isHost}
               size={
                 activeGame === "ludo" ||
@@ -599,7 +664,7 @@ export function App() {
           <Lobby
             snapshot={snapshot}
             send={send}
-            onOpenInvite={() => setShowInvite(true)}
+            onOpenInvite={openInviteModal}
           />
         ) : snapshot.gameState.game === "wordle" ? (
           <WordleBoard
@@ -609,9 +674,9 @@ export function App() {
             viewerAvatarUrl={profile.avatarUrl}
             theme={profile.theme}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("wordle", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             sendGameAction={sendGameAction}
             send={send}
@@ -624,9 +689,9 @@ export function App() {
             viewerAvatarUrl={profile.avatarUrl}
             theme={profile.theme}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("uno", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
@@ -640,11 +705,11 @@ export function App() {
             viewerId={snapshot.viewerId}
             viewerAvatarUrl={profile.avatarUrl}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("ludo", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             turnDeadline={snapshot.turnDeadline}
             turnTimerSeconds={snapshot.settings.turnTimerSeconds}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
@@ -658,11 +723,11 @@ export function App() {
             viewerId={snapshot.viewerId}
             viewerAvatarUrl={profile.avatarUrl}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("snakes", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             turnDeadline={snapshot.turnDeadline}
             turnTimerSeconds={snapshot.settings.turnTimerSeconds}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}
@@ -676,9 +741,9 @@ export function App() {
             viewerId={snapshot.viewerId}
             viewerAvatarUrl={profile.avatarUrl}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("scribble", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             sendGameAction={sendGameAction}
             send={send}
@@ -691,9 +756,9 @@ export function App() {
             viewerAvatarUrl={profile.avatarUrl}
             theme={profile.theme}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("crossword", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             sendGameAction={sendGameAction}
             send={send}
@@ -705,9 +770,9 @@ export function App() {
             viewerId={snapshot.viewerId}
             viewerAvatarUrl={profile.avatarUrl}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("crossplay", id)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             sendGameAction={sendGameAction}
             send={send}
@@ -721,10 +786,10 @@ export function App() {
             roomCode={snapshot.roomCode}
             maxPlayers={snapshot.settings.maxPlayers}
             boardThemeId={currentBoardThemeId}
-            onChangeBoardTheme={(id) => handleSelectBoardTheme("poker", id)}
-            onOpenInvite={() => setShowInvite(true)}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
+            onOpenInvite={openInviteModal}
             unreadChat={unreadChat}
-            onOpenChat={() => setShowChat(true)}
+            onOpenChat={openChatDrawer}
             voice={voice}
             voicePeerIds={voicePeerIds}
             voiceMutedIds={voiceMutedIds}

@@ -31,12 +31,14 @@ import {
   ackHubSignals,
   cancelHubFriendRequest,
   confirmHubFriendship,
+  getHubAvatar,
   getHubLeaderboard,
   getHubPlayerProfile,
   pushHubRoomSignal,
   removeHubFriendship,
   respondHubFriendRequest,
   sanitizeAvatarUrl,
+  saveHubAvatar,
   searchHubPlayers,
   sendHubFriendRequest,
   syncHubPresence,
@@ -178,7 +180,7 @@ export class ArcadeRoom extends Server<Env> {
     }
   }
 
-  private buildSnapshotFor(viewerId: string): RoomSnapshot {
+  private buildSnapshotFor(viewerId: string, includeMedia = true): RoomSnapshot {
     const room = this.getRoom();
     let projected: PublicGameState | null = null;
     if (room.gameMasterState) {
@@ -190,14 +192,30 @@ export class ArcadeRoom extends Server<Env> {
       } as PublicGameState;
     }
 
+    const playersOut = includeMedia
+      ? room.players
+      : room.players.map((p) => {
+          if (!p.avatarUrl || !p.avatarUrl.startsWith("data:")) return p;
+          const { avatarUrl: _omitted, ...rest } = p;
+          return rest;
+        });
+
+    const chatOut = includeMedia
+      ? room.chat
+      : room.chat.map((m) => {
+          if (!m.audioData) return m;
+          const { audioData: _omitted, ...rest } = m;
+          return rest;
+        });
+
     return {
       roomCode: room.roomCode,
       phase: room.phase,
       selectedGame: room.selectedGame,
       settings: room.settings,
       gameConfigs: room.gameConfigs,
-      players: room.players,
-      chat: room.chat,
+      players: playersOut,
+      chat: chatOut,
       turnDeadline: room.turnDeadline,
       pausedRemainingMs: room.pausedRemainingMs,
       gameState: projected,
@@ -270,6 +288,14 @@ export class ArcadeRoom extends Server<Env> {
     return getHubPlayerProfile(this.ctx.storage.sql, playerId);
   }
 
+  async hubSaveAvatar(id: string, mime: string, data: string) {
+    return saveHubAvatar(this.ctx.storage.sql, id, mime, data);
+  }
+
+  async hubGetAvatar(id: string) {
+    return getHubAvatar(this.ctx.storage.sql, id);
+  }
+
   // --- Room-level Join Request RPC ---
 
   async submitJoinRequest(requester: {
@@ -336,12 +362,12 @@ export class ArcadeRoom extends Server<Env> {
     };
   }
 
-  private broadcastSync(): void {
+  private broadcastSync(includeMedia = false): void {
     for (const conn of this.getConnections<ConnectionAttachment>()) {
       const viewerId = conn.state?.playerId ?? `anon_${conn.id}`;
       this.sendTo(conn, {
         type: "state_sync",
-        snapshot: this.buildSnapshotFor(viewerId)
+        snapshot: this.buildSnapshotFor(viewerId, includeMedia)
       });
     }
   }
@@ -631,6 +657,11 @@ export class ArcadeRoom extends Server<Env> {
     }
 
     const cmd: ClientMessage = result.output;
+    if (cmd.type === "ping") {
+      this.sendTo(connection, { type: "pong", t: cmd.t });
+      return;
+    }
+
     const room = this.getRoom();
 
     if (cmd.type === "request_sync") {
@@ -711,7 +742,7 @@ export class ArcadeRoom extends Server<Env> {
         );
       }
       this.persistState();
-      this.broadcastSync();
+      this.broadcastSync(true);
       return;
     }
 
@@ -741,7 +772,7 @@ export class ArcadeRoom extends Server<Env> {
           : p
       );
       this.persistState();
-      this.broadcastSync();
+      this.broadcastSync(true);
       return;
     }
 
@@ -1504,14 +1535,63 @@ export default {
     }
 
     if (url.pathname === "/api/avatar" && request.method === "POST") {
-      if (!env.AVATARS) {
+      try {
+        const contentType = request.headers.get("content-type") ?? "";
+        if (contentType.includes("application/json")) {
+          const body = (await request.json()) as { dataUrl?: string };
+          const rawUrl = body?.dataUrl?.trim() ?? "";
+          if (!rawUrl.startsWith("data:image/") || rawUrl.length > 42_000) {
+            return Response.json({ ok: false, error: "Invalid avatar data" }, { status: 400 });
+          }
+          const mimeMatch = /^data:(image\/[a-zA-Z0-9+.-]+)[;,]/.exec(rawUrl);
+          const mime = mimeMatch?.[1] ?? "image/jpeg";
+          const id = `av_${cryptoRandomId(16)}`;
+          const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+          await hub.hubSaveAvatar(id, mime, rawUrl);
+          return Response.json({ ok: true, url: `/api/avatar/db/${id}` });
+        }
+
+        if (!env.AVATARS) {
+          return Response.json({ ok: false, fallback: "local" }, { status: 200 });
+        }
+        const key = `avatars/${cryptoRandomId(16)}.webp`;
+        await env.AVATARS.put(key, request.body, {
+          httpMetadata: { contentType: contentType || "image/webp" }
+        });
+        return Response.json({ ok: true, url: `/api/avatar/${key}` });
+      } catch {
         return Response.json({ ok: false, fallback: "local" }, { status: 200 });
       }
-      const key = `avatars/${cryptoRandomId(16)}.webp`;
-      await env.AVATARS.put(key, request.body, {
-        httpMetadata: { contentType: request.headers.get("content-type") ?? "image/webp" }
-      });
-      return Response.json({ ok: true, url: `/api/avatar/${key}` });
+    }
+
+    if (url.pathname.startsWith("/api/avatar/db/") && request.method === "GET") {
+      const id = url.pathname.slice("/api/avatar/db/".length).trim();
+      if (!id) return new Response("Not found", { status: 404 });
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const rec = await hub.hubGetAvatar(id);
+        if (!rec) return new Response("Not found", { status: 404 });
+        const cacheHeaders = {
+          "Content-Type": rec.mime,
+          "Cache-Control": "public, max-age=31536000, immutable"
+        };
+        if (rec.data.startsWith("data:image/svg+xml;utf8,")) {
+          const svg = decodeURIComponent(rec.data.slice("data:image/svg+xml;utf8,".length));
+          return new Response(svg, { headers: cacheHeaders });
+        }
+        const b64Idx = rec.data.indexOf(";base64,");
+        if (b64Idx !== -1) {
+          const binStr = atob(rec.data.slice(b64Idx + 8));
+          const bytes = new Uint8Array(binStr.length);
+          for (let i = 0; i < binStr.length; i++) {
+            bytes[i] = binStr.charCodeAt(i);
+          }
+          return new Response(bytes, { headers: cacheHeaders });
+        }
+        return new Response("Invalid avatar", { status: 400 });
+      } catch {
+        return new Response("Unavailable", { status: 503 });
+      }
     }
 
     if (url.pathname.startsWith("/api/avatar/avatars/") && env.AVATARS) {
@@ -1541,7 +1621,7 @@ export default {
       !url.pathname.includes(".");
     if (isNoCacheEntry) {
       const headers = new Headers(assetResponse.headers);
-      headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      headers.set("Cache-Control", "public, max-age=0, must-revalidate");
       return new Response(assetResponse.body, {
         status: assetResponse.status,
         statusText: assetResponse.statusText,

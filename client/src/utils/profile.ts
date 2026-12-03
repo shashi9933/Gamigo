@@ -169,3 +169,26 @@ export function applyTheme(theme: ThemeId): void {
     document.documentElement.setAttribute("data-theme", theme);
   }
 }
+
+/**
+ * Converts a local `data:image/` avatar into a compact, edge-cached `/api/avatar/db/...` URL
+ * so multiplayer rooms and presence heartbeats never transmit 35 KB base64 strings.
+ */
+export async function uploadAvatarUrlIfNeeded(avatarUrl: string): Promise<string> {
+  if (!avatarUrl || !avatarUrl.startsWith("data:image/")) return avatarUrl;
+  try {
+    const res = await fetch("/api/avatar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dataUrl: avatarUrl })
+    });
+    if (!res.ok) return avatarUrl;
+    const data = (await res.json()) as { ok?: boolean; url?: string };
+    if (data.ok && typeof data.url === "string" && data.url.startsWith("/api/avatar/")) {
+      return data.url;
+    }
+  } catch {
+    // Offline fallback retains local data URL cleanly
+  }
+  return avatarUrl;
+}

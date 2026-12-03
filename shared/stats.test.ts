@@ -51,6 +51,12 @@ describe("Career Stats & Protocol Extensions", () => {
       boardThemeId: "emerald-jade"
     });
     expect(themeCmd.success).toBe(true);
+
+    const pingCmd = v.safeParse(ClientMessageSchema, {
+      type: "ping",
+      t: Date.now()
+    });
+    expect(pingCmd.success).toBe(true);
   });
 
   it("auto-deals next Poker hand via onTimeout after hand_over winner celebration", () => {

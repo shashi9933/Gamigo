@@ -38,8 +38,9 @@ export function useSocialPresence({
   const onEnterRoomRef = useRef(onEnterRoom);
   onEnterRoomRef.current = onEnterRoom;
   const handledSignalIdsRef = useRef<Set<string>>(new Set());
+  const lastUploadedAvatarRef = useRef<string | null>(null);
 
-  const syncOnce = useCallback(async () => {
+  const syncOnce = useCallback(async (forceAvatar = false) => {
     if (typeof document !== "undefined" && document.visibilityState === "hidden") {
       return;
     }
@@ -57,6 +58,7 @@ export function useSocialPresence({
 
     const seatedCount = snap ? snap.players.filter((pl) => !pl.isSpectator).length : 0;
     const meHost = Boolean(snap?.players.find((pl) => pl.id === snap.viewerId)?.isHost);
+    const shouldSendAvatar = forceAvatar || lastUploadedAvatarRef.current !== p.avatarUrl;
 
     try {
       const res = await fetch("/api/social/presence", {
@@ -66,7 +68,7 @@ export function useSocialPresence({
           playerId: p.playerId,
           name: p.name,
           avatar: p.avatar,
-          avatarUrl: p.avatarUrl,
+          ...(shouldSendAvatar ? { avatarUrl: p.avatarUrl } : {}),
           color: p.color,
           status,
           roomCode: rc ? rc.toUpperCase() : null,
@@ -88,6 +90,9 @@ export function useSocialPresence({
         roomSignals?: IncomingRoomSignal[];
       };
       if (!data.ok) return;
+      if (shouldSendAvatar) {
+        lastUploadedAvatarRef.current = p.avatarUrl;
+      }
 
       applyServerSocialSnapshot({
         presences: data.presences,
@@ -125,9 +130,12 @@ export function useSocialPresence({
     }
   }, []);
 
-  // Immediate sync on key state changes
+  // Immediate sync on key state changes (debounced lightly to coalesce bursts)
   useEffect(() => {
-    void syncOnce();
+    const id = window.setTimeout(() => {
+      void syncOnce();
+    }, 150);
+    return () => window.clearTimeout(id);
   }, [
     roomCode,
     snapshot?.phase,
@@ -138,9 +146,10 @@ export function useSocialPresence({
     syncOnce
   ]);
 
-  // Light background heartbeat (2.5s while waiting on a join request, 5s otherwise)
+  // Smart adaptive heartbeat: 3.5s while awaiting join acceptance, 60s mid-match, 25s otherwise
   useEffect(() => {
-    const intervalMs = pendingJoinRoomCode ? 2500 : 5000;
+    const inLiveMatch = Boolean(roomCode && snapshot?.phase === "playing");
+    const intervalMs = pendingJoinRoomCode ? 3500 : inLiveMatch ? 60_000 : 25_000;
     const id = window.setInterval(() => {
       void syncOnce();
     }, intervalMs);
@@ -155,7 +164,7 @@ export function useSocialPresence({
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [pendingJoinRoomCode, syncOnce]);
+  }, [pendingJoinRoomCode, roomCode, snapshot?.phase, syncOnce]);
 
   const dismissInvite = useCallback(() => setIncomingInvite(null), []);
   const clearJoinNotice = useCallback(() => setJoinNotice(null), []);

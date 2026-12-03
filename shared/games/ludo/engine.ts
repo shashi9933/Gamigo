@@ -476,20 +476,20 @@ export const ludoModule: GameModule<
 
   getBotDelayMs(state): number {
     if (state.turnStep === "awaiting_move") {
-      return 1550;
+      return 1150;
     }
     if (
       state.lastEvent?.includes("no legal moves") ||
       state.lastEvent?.includes("forfeited")
     ) {
-      return 2350;
+      return 1850;
     }
     if (state.lastMove && state.turnStep === "awaiting_roll") {
-      const stepTime = state.lastMove.pathProgresses.length * 200;
-      const captureTime = state.lastMove.captures.length > 0 ? 550 : 0;
-      return Math.min(4200, 1350 + stepTime + captureTime);
+      const stepTime = state.lastMove.pathProgresses.length * 165;
+      const captureTime = state.lastMove.captures.length > 0 ? 450 : 0;
+      return Math.min(3400, 1100 + stepTime + captureTime);
     }
-    return 1400;
+    return 1150;
   },
 
   getActiveTurnPlayerIds(state): string[] {

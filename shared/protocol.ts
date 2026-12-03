@@ -152,7 +152,8 @@ export type ClientMessage =
   | { type: "friend_accept"; targetId: string }
   | { type: "respond_join_request"; requestId: string; accept: boolean }
   | { type: "set_room_theme"; game: GameId; boardThemeId: string }
-  | { type: "request_sync" };
+  | { type: "request_sync" }
+  | { type: "ping"; t: number };
 
 export type ServerMessage =
   | { type: "state_sync"; snapshot: RoomSnapshot }
@@ -162,6 +163,7 @@ export type ServerMessage =
   | { type: "voice_signal"; fromId: string; fromName: string; signal: VoiceSignalPayload }
   | { type: "friend_invite"; fromPlayer: RoomFriendProfile }
   | { type: "friend_accept"; fromPlayer: RoomFriendProfile }
+  | { type: "pong"; t: number }
   | { type: "error"; message: string }
   | { type: "kicked"; reason: string };
 
@@ -289,5 +291,9 @@ export const ClientMessageSchema = v.variant("type", [
     game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"]),
     boardThemeId: v.picklist(["violet-lounge", "sky-dream", "cyber-cyan", "emerald-jade", "sunset-rose", "frosted-pearl"])
   }),
-  v.object({ type: v.literal("request_sync") })
+  v.object({ type: v.literal("request_sync") }),
+  v.object({
+    type: v.literal("ping"),
+    t: v.number()
+  })
 ]);

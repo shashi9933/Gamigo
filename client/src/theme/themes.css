@@ -114,7 +114,6 @@ body,
 .glass-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(14px);
 }
 
 .felt-surface {

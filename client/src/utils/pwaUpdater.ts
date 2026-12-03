@@ -74,7 +74,7 @@ export function initPwaUpdater(): void {
     try {
       const reg = await navigator.serviceWorker.register("/sw.js", {
         scope: "/",
-        updateViaCache: "none"
+        updateViaCache: "imports"
       });
 
       const checkUpdate = () => {
@@ -84,7 +84,7 @@ export function initPwaUpdater(): void {
       };
 
       void reg.update().catch(() => {});
-      window.setInterval(checkUpdate, 45_000);
+      window.setInterval(checkUpdate, 5 * 60_000);
       window.addEventListener("focus", checkUpdate);
       window.addEventListener("online", checkUpdate);
       document.addEventListener("visibilitychange", checkUpdate);
