@@ -452,6 +452,22 @@ export function App() {
     };
   }, []);
 
+  const activeGameForAutoRules =
+    snapshot && snapshot.phase !== "lobby" ? snapshot.gameState?.game ?? null : null;
+
+  // Show rules guide automatically once per game for newcomers (first time playing that game)
+  useEffect(() => {
+    if (!activeGameForAutoRules) {
+      setShowGameRules(false);
+      return;
+    }
+    if (!hasSeenGameRules(activeGameForAutoRules)) {
+      markGameRulesSeen(activeGameForAutoRules);
+      setIsFirstTimeRules(true);
+      setShowGameRules(true);
+    }
+  }, [activeGameForAutoRules]);
+
   if (!roomCode) {
     return (
       <>
@@ -606,20 +622,6 @@ export function App() {
   const seatedCount = snapshot.players.filter((p) => !p.isSpectator).length;
   const inGameView = snapshot.phase !== "lobby" && Boolean(snapshot.gameState);
   const activeGame = snapshot.selectedGame;
-  const activeGameForAutoRules = inGameView ? snapshot.gameState?.game ?? null : null;
-
-  // Show rules guide automatically once per game for newcomers (first time playing that game)
-  useEffect(() => {
-    if (!activeGameForAutoRules) {
-      setShowGameRules(false);
-      return;
-    }
-    if (!hasSeenGameRules(activeGameForAutoRules)) {
-      markGameRulesSeen(activeGameForAutoRules);
-      setIsFirstTimeRules(true);
-      setShowGameRules(true);
-    }
-  }, [activeGameForAutoRules]);
   const currentBoardThemeId: BoardThemeId =
     (snapshot.roomBoardThemes?.[activeGame] as BoardThemeId | undefined) ??
     profile.boardThemes?.[activeGame] ??
