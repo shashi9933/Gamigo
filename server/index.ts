@@ -19,6 +19,7 @@ import {
   type ChatMessage,
   type ClientMessage,
   type GameConfigs,
+  type PostMatchVotes,
   type PublicGameState,
   type RoomJoinRequest,
   type RoomSnapshot,
@@ -34,6 +35,7 @@ import {
   getHubAvatar,
   getHubLeaderboard,
   getHubPlayerProfile,
+  getOpenPublicRooms,
   pushHubRoomSignal,
   removeHubFriendship,
   respondHubFriendRequest,
@@ -73,6 +75,7 @@ interface PersistedRoomState {
   gameMasterState: any | null;
   sessionStats: Record<string, SessionPlayerStat>;
   wagers?: SpectatorWager[];
+  postMatchVotes?: PostMatchVotes;
   joinRequests?: RoomJoinRequest[];
   approvedPlayerIds?: string[];
   roomBoardThemes?: Partial<Record<GameId, string>>;
@@ -102,7 +105,8 @@ function defaultSettings(): RoomSettings {
     maxPlayers: 8,
     turnTimerSeconds: 30,
     allowSpectators: true,
-    autoBotOnDisconnect: true
+    autoBotOnDisconnect: true,
+    isPublic: true
   };
 }
 
@@ -126,6 +130,10 @@ export class ArcadeRoom extends Server<Env> {
           };
           this.state.backgroundedAt = this.state.backgroundedAt ?? {};
           this.state.wagers = this.state.wagers ?? [];
+          this.state.postMatchVotes = this.state.postMatchVotes ?? {
+            rematchPlayerIds: [],
+            nextGameVotes: {}
+          };
           this.state.joinRequests = this.state.joinRequests ?? [];
           this.state.approvedPlayerIds = this.state.approvedPlayerIds ?? [];
           this.state.roomBoardThemes = this.state.roomBoardThemes ?? {};
@@ -148,6 +156,7 @@ export class ArcadeRoom extends Server<Env> {
         gameMasterState: null,
         sessionStats: {},
         wagers: [],
+        postMatchVotes: { rematchPlayerIds: [], nextGameVotes: {} },
         joinRequests: [],
         approvedPlayerIds: [],
         roomBoardThemes: {},
@@ -200,20 +209,26 @@ export class ArcadeRoom extends Server<Env> {
           return rest;
         });
 
+    const midMatchLite = !includeMedia && room.phase === "playing";
+    const sourceChat = midMatchLite ? room.chat.slice(-12) : room.chat;
     const chatOut = includeMedia
-      ? room.chat
-      : room.chat.map((m) => {
+      ? sourceChat
+      : sourceChat.map((m) => {
           if (!m.audioData) return m;
           const { audioData: _omitted, ...rest } = m;
           return rest;
         });
+
+    const configsOut = midMatchLite
+      ? ({ [room.selectedGame]: room.gameConfigs[room.selectedGame] } as unknown as GameConfigs)
+      : room.gameConfigs;
 
     return {
       roomCode: room.roomCode,
       phase: room.phase,
       selectedGame: room.selectedGame,
       settings: room.settings,
-      gameConfigs: room.gameConfigs,
+      gameConfigs: configsOut,
       players: playersOut,
       chat: chatOut,
       turnDeadline: room.turnDeadline,
@@ -221,6 +236,7 @@ export class ArcadeRoom extends Server<Env> {
       gameState: projected,
       sessionStats: room.sessionStats,
       wagers: room.wagers ?? [],
+      postMatchVotes: room.postMatchVotes ?? { rematchPlayerIds: [], nextGameVotes: {} },
       joinRequests: (room.joinRequests ?? []).filter((r) => r.status === "pending"),
       roomBoardThemes: room.roomBoardThemes ?? {},
       viewerId
@@ -235,6 +251,10 @@ export class ArcadeRoom extends Server<Env> {
 
   async hubSearchPlayers(query: string, viewerId: string) {
     return searchHubPlayers(this.ctx.storage.sql, query, viewerId);
+  }
+
+  async hubGetOpenRooms(viewerId: string) {
+    return getOpenPublicRooms(this.ctx.storage.sql, viewerId);
   }
 
   async hubSendFriendRequest(
@@ -421,6 +441,27 @@ export class ArcadeRoom extends Server<Env> {
     this.broadcast(JSON.stringify({ type: "chat_message", message: msg } satisfies ServerMessage));
   }
 
+  private promoteQueuedSpectators(room: PersistedRoomState): void {
+    let seatedCount = room.players.filter((p) => !p.isSpectator).length;
+    const promotedNames: string[] = [];
+    room.players = room.players.map((p) => {
+      if (p.isSpectator && p.queuedForNextRound && seatedCount < room.settings.maxPlayers) {
+        seatedCount += 1;
+        promotedNames.push(p.name);
+        return {
+          ...p,
+          isSpectator: false,
+          queuedForNextRound: false,
+          isReady: false
+        };
+      }
+      return p;
+    });
+    for (const name of promotedNames) {
+      this.pushSystemChat(`${name} hot-joined a seat for the next round!`);
+    }
+  }
+
   private maybeRecordMatchStats(): void {
     const room = this.getRoom();
     if (!room.gameMasterState || room.matchStatsRecorded) return;
@@ -430,6 +471,7 @@ export class ArcadeRoom extends Server<Env> {
     room.matchStatsRecorded = true;
     room.phase = "finished";
     room.turnDeadline = null;
+    room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
     const winners = new Set(mod.getMatchWinners?.(room.gameMasterState) ?? []);
 
     room.players = room.players.map((p) => {
@@ -803,8 +845,73 @@ export class ArcadeRoom extends Server<Env> {
         }
       }
       room.players = room.players.map((p) =>
-        p.id === senderId ? { ...p, isSpectator: cmd.spectator, isReady: false } : p
+        p.id === senderId
+          ? {
+              ...p,
+              isSpectator: cmd.spectator,
+              queuedForNextRound: false,
+              isReady: false
+            }
+          : p
       );
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
+    if (cmd.type === "queue_next_round") {
+      if (!sender.isSpectator) return;
+      if (room.phase === "lobby" && cmd.queued) {
+        const seated = room.players.filter((p) => !p.isSpectator).length;
+        if (seated < room.settings.maxPlayers) {
+          room.players = room.players.map((p) =>
+            p.id === senderId
+              ? { ...p, isSpectator: false, queuedForNextRound: false, isReady: false }
+              : p
+          );
+          this.pushSystemChat(`${sender.name} took an open seat!`);
+          this.persistState();
+          this.broadcastSync();
+          return;
+        }
+      }
+      room.players = room.players.map((p) =>
+        p.id === senderId ? { ...p, queuedForNextRound: cmd.queued } : p
+      );
+      this.pushSystemChat(
+        cmd.queued
+          ? `${sender.name} queued to join the next round!`
+          : `${sender.name} left the next-round queue.`
+      );
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
+    if (cmd.type === "vote_post_match") {
+      const current = room.postMatchVotes ?? { rematchPlayerIds: [], nextGameVotes: {} };
+      const wasRematch = current.rematchPlayerIds.includes(senderId);
+      const wasGame = cmd.game ? (current.nextGameVotes[cmd.game] ?? []).includes(senderId) : false;
+
+      const nextRematch = current.rematchPlayerIds.filter((id) => id !== senderId);
+      const nextGames: Partial<Record<GameId, string[]>> = {};
+      for (const [gId, voters] of Object.entries(current.nextGameVotes) as [GameId, string[] | undefined][]) {
+        const filtered = (voters ?? []).filter((id) => id !== senderId);
+        if (filtered.length > 0) nextGames[gId] = filtered;
+      }
+
+      if (cmd.kind === "rematch") {
+        if (!wasRematch) nextRematch.push(senderId);
+      } else if (cmd.kind === "next_game" && cmd.game) {
+        if (!wasGame) {
+          nextGames[cmd.game] = [...(nextGames[cmd.game] ?? []), senderId];
+        }
+      }
+
+      room.postMatchVotes = {
+        rematchPlayerIds: nextRematch,
+        nextGameVotes: nextGames
+      };
       this.persistState();
       this.broadcastSync();
       return;
@@ -1046,6 +1153,7 @@ export class ArcadeRoom extends Server<Env> {
         room.selectedGame = cmd.game;
         room.phase = "lobby";
         room.gameMasterState = null;
+        room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
         room.players = room.players.map((p) => ({ ...p, isReady: false }));
         this.pushSystemChat(`Host switched game to ${cmd.game.toUpperCase()}.`);
         break;
@@ -1121,7 +1229,7 @@ export class ArcadeRoom extends Server<Env> {
           return;
         }
         room.players = room.players.map((p) =>
-          p.id === cmd.playerId ? { ...p, isSpectator: false } : p
+          p.id === cmd.playerId ? { ...p, isSpectator: false, queuedForNextRound: false } : p
         );
         if ((room.phase === "playing" || room.phase === "paused") && room.gameMasterState) {
           room.gameMasterState = injectPokerPlayer(
@@ -1175,8 +1283,38 @@ export class ArcadeRoom extends Server<Env> {
         this.pushSystemChat(`${target.name} is now the host.`);
         break;
       }
+      case "switch_next_game": {
+        const mod = GAME_REGISTRY[cmd.game];
+        room.selectedGame = cmd.game;
+        this.promoteQueuedSpectators(room);
+        room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
+        room.wagers = [];
+        room.matchStatsRecorded = false;
+        room.pausedRemainingMs = null;
+        room.turnDeadline = null;
+        const seated = room.players.filter((p) => !p.isSpectator);
+        if (seated.length >= mod.minPlayers && seated.length <= mod.maxPlayers) {
+          room.phase = "playing";
+          room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
+          room.gameMasterState = mod.init(seated, room.gameConfigs[cmd.game]);
+          this.pushSystemChat(`Host switched to ${cmd.game.toUpperCase()} — match started!`);
+          await this.scheduleNextAlarm();
+        } else {
+          room.phase = "lobby";
+          room.gameMasterState = null;
+          room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
+          await this.ctx.storage.deleteAlarm();
+          this.pushSystemChat(
+            `Host switched next game to ${cmd.game.toUpperCase()} (${mod.minPlayers}–${mod.maxPlayers} players needed).`
+          );
+        }
+        break;
+      }
       case "start_game":
       case "rematch": {
+        if (cmd.type === "rematch") {
+          this.promoteQueuedSpectators(room);
+        }
         const mod = GAME_REGISTRY[room.selectedGame];
         const seated = room.players.filter((p) => !p.isSpectator);
         if (seated.length < mod.minPlayers) {
@@ -1197,6 +1335,7 @@ export class ArcadeRoom extends Server<Env> {
         room.pausedRemainingMs = null;
         room.matchStatsRecorded = false;
         room.wagers = [];
+        room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
         room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
         room.gameMasterState = mod.init(seated, room.gameConfigs[room.selectedGame]);
         this.pushSystemChat(
@@ -1237,6 +1376,8 @@ export class ArcadeRoom extends Server<Env> {
         room.pausedRemainingMs = null;
         room.matchStatsRecorded = false;
         room.wagers = [];
+        room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
+        this.promoteQueuedSpectators(room);
         room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
         await this.ctx.storage.deleteAlarm();
         this.pushSystemChat("Returned to lobby.");
@@ -1395,6 +1536,17 @@ export default {
         return Response.json({ ok: true, players });
       } catch {
         return Response.json({ ok: false, players: [] });
+      }
+    }
+
+    if (url.pathname === "/api/social/open-rooms" && request.method === "GET") {
+      const viewerId = url.searchParams.get("viewerId") ?? "";
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const rooms = await hub.hubGetOpenRooms(viewerId);
+        return Response.json({ ok: true, rooms });
+      } catch {
+        return Response.json({ ok: false, rooms: [] });
       }
     }
 

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
+import { playSound } from "../../../utils/sound";
 
 interface TurnTimerProps {
   turnDeadline: number | null;
@@ -13,6 +14,7 @@ export function TurnTimer({
   isPlaying
 }: TurnTimerProps) {
   const [now, setNow] = useState(Date.now());
+  const lastTickSecRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!turnDeadline || !isPlaying) return;
@@ -27,6 +29,18 @@ export function TurnTimer({
       : pausedRemainingMs !== null
         ? Math.ceil(pausedRemainingMs / 1000)
         : null;
+
+  useEffect(() => {
+    if (!isPlaying || secs === null || secs > 5 || secs < 1) {
+      if (!isPlaying || secs === null || secs > 5) {
+        lastTickSecRef.current = null;
+      }
+      return;
+    }
+    if (lastTickSecRef.current === secs) return;
+    lastTickSecRef.current = secs;
+    playSound(secs <= 2 ? "tick_urgent" : "tick");
+  }, [isPlaying, secs]);
 
   if (secs === null) return null;
 

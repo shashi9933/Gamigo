@@ -158,15 +158,28 @@ export function Uno3DTable({
             type="button"
             disabled={!canDraw}
             onClick={onDrawCard}
-            className="uno-card-3d uno-deck-stack relative flex h-20 w-14 flex-col items-center justify-center rounded-2xl border-[3px] border-white bg-[#24202B] text-white transition active:scale-95 disabled:opacity-65 sm:h-24 sm:w-16"
+            style={{
+              background: canDraw
+                ? "linear-gradient(155deg, #3A3248 0%, #1F1829 56%, #0E0916 100%)"
+                : "linear-gradient(155deg, #2B2436 0%, #191422 56%, #0C0912 100%)"
+            }}
+            className="uno-card-3d uno-deck-stack relative flex h-20 w-14 flex-col items-center justify-center overflow-hidden rounded-2xl border-[3px] border-white text-white transition active:scale-95 sm:h-24 sm:w-16"
             aria-label="Draw card"
           >
-            <div className="flex h-10 w-8 -rotate-12 items-center justify-center rounded-full bg-[#FF304D] sm:h-12 sm:w-10">
+            <div
+              aria-hidden="true"
+              style={{
+                background:
+                  "linear-gradient(132deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.12) 26%, rgba(255,255,255,0) 52%)"
+              }}
+              className="pointer-events-none absolute inset-0"
+            />
+            <div className="relative z-10 flex h-10 w-8 -rotate-12 items-center justify-center rounded-full border-2 border-white/80 bg-[#FF304D] shadow-inner sm:h-12 sm:w-10">
               <span className="rotate-12 font-display text-[10px] font-black text-[#FFD43B] sm:text-xs">
                 UNO
               </span>
             </div>
-            <span className="mt-1 rounded-full bg-black/55 px-1.5 text-[9px] font-extrabold">
+            <span className="relative z-10 mt-1 rounded-full bg-black/65 px-1.5 text-[9px] font-extrabold text-white">
               {state.pendingDrawCount > 0
                 ? `+${state.pendingDrawCount}`
                 : `${state.drawPileCount}`}
@@ -178,13 +191,23 @@ export function Uno3DTable({
               key={drawAnim.key}
               style={
                 {
+                  background:
+                    "linear-gradient(155deg, #3A3248 0%, #1F1829 56%, #0E0916 100%)",
                   "--draw-to-x": `${drawAnim.toX}px`,
                   "--draw-to-y": `${drawAnim.toY}px`
                 } as React.CSSProperties
               }
-              className="animate-uno-card-draw pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-2xl border-2 border-white bg-[#24202B] shadow-xl"
+              className="uno-card-3d animate-uno-card-draw pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden rounded-2xl border-[2.5px] border-white shadow-xl"
             >
-              <div className="h-8 w-6 -rotate-12 rounded-full bg-[#FF304D]" />
+              <div
+                aria-hidden="true"
+                style={{
+                  background:
+                    "linear-gradient(132deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 50%)"
+                }}
+                className="pointer-events-none absolute inset-0"
+              />
+              <div className="relative z-10 h-8 w-6 -rotate-12 rounded-full border border-white/80 bg-[#FF304D]" />
             </div>
           )}
         </div>
@@ -201,7 +224,7 @@ export function Uno3DTable({
                   transform: `translate3d(${ox}px, ${oy}px, 0) rotate(${rot}deg)`,
                   zIndex: i + 1
                 }}
-                className="pointer-events-none absolute inset-0 opacity-95"
+                className="pointer-events-none absolute inset-0"
               >
                 <UnoCard3D card={card} size="sm" highContrast={highContrast} />
               </div>

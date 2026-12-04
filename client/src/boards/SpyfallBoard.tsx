@@ -14,11 +14,13 @@ import {
 } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
+import { computeDeductionBadges } from "@shared/games/deductionHighlights";
 import type { SpyfallPublicState } from "@shared/games/spyfall/types";
 import { SPYFALL_LOCATIONS } from "@shared/games/spyfall/locations";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { DeductionReactionBar } from "../components/gameplay/shared/DeductionReactionBar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { PhaseCountdown } from "../components/gameplay/shared/PhaseCountdown";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -480,6 +482,17 @@ export function SpyfallBoard({
           </div>
         )}
 
+        {(state.phase === "questioning" || state.phase === "accusation_vote") && (
+          <DeductionReactionBar
+            game="spyfall"
+            candidates={state.playerOrder
+              .filter((id) => id !== viewerId && !state.eliminatedSpyIds.includes(id))
+              .map((id) => ({ id, name: playerMap.get(id)?.name ?? id }))}
+            canSendChat={state.myRole !== "spectator"}
+            send={send}
+          />
+        )}
+
         {/* PHASE 2: QUESTIONING */}
         {state.phase === "questioning" && (
           <div className="grid gap-3 md:grid-cols-[1.15fr_0.85fr]">
@@ -832,18 +845,37 @@ export function SpyfallBoard({
         }
         title={state.winningTeam === "agents" ? "Agents Win!" : "The Spy Wins!"}
         subtitle={state.endReason ?? "Case closed!"}
-        extraContent={
-          <div className="space-y-1 text-left text-xs">
-            {state.playerOrder.map((id) => (
-              <div key={id} className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-1.5">
-                <span className="font-bold text-white">{playerMap.get(id)?.name ?? id}</span>
-                <span className="font-extrabold text-[#67E8F9]">
-                  {state.knownSpyIds.includes(id) ? "🕵️ Spy" : "🧭 Agent"} · {state.scores[id] ?? 0} pts
-                </span>
-              </div>
-            ))}
-          </div>
-        }
+        extraContent={(() => {
+          const badges = computeDeductionBadges({ game: "spyfall", state });
+          return (
+            <div className="space-y-1 text-left text-xs">
+              {state.playerOrder.map((id) => {
+                const badge = badges[id];
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-white">
+                        {playerMap.get(id)?.name ?? id}
+                      </span>
+                      {badge && (
+                        <span className="ml-1.5 inline-block rounded-full bg-[#FFD43B]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FFD43B]">
+                          {badge.emoji} {badge.title}
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-extrabold text-[#67E8F9]">
+                      {state.knownSpyIds.includes(id) ? "🕵️ Spy" : "🧭 Agent"} ·{" "}
+                      {state.scores[id] ?? 0} pts
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         isHost={meHost}
         onRematch={() => send({ type: "rematch" })}
         onBackToLobby={() => send({ type: "return_to_lobby" })}

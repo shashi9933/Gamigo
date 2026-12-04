@@ -38,9 +38,9 @@ export function GameCarousel({
     : GAME_COLLECTIONS;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Recommended Section */}
-      <section className="mt-5 px-3">
+      <section className="mt-3.5 px-3">
         <SectionHeader
           icon={<Sparkles className="h-5 w-5 text-[#FFD43B]" />}
           title="Recommended"
@@ -48,7 +48,7 @@ export function GameCarousel({
           onAction={onSeeAll}
         />
 
-        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:gap-2.5 sm:overflow-visible">
+        <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:gap-2.5 sm:overflow-visible">
           {recommendedEntries.map(({ game, badge }) => (
             <GameCard
               key={game.id}
@@ -72,7 +72,7 @@ export function GameCarousel({
           onAction={selectedFolder ? () => setSelectedFolder(null) : onSeeAll}
         />
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {GAME_COLLECTIONS.map((col) => {
             const games = getGamesByIds(col.gameIds);
             const active = selectedFolder === col.id;

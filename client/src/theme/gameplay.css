@@ -78,19 +78,22 @@
 
 @keyframes gmDiceHop3D {
   0% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
-  32% {
-    transform: translate3d(-2px, -14px, 0) scale(1.18);
+  20% {
+    transform: translate3d(-4px, -18px, 0) scale(1.22) rotate(-14deg);
   }
-  72% {
-    transform: translate3d(1px, -5px, 0) scale(1.06);
+  42% {
+    transform: translate3d(4px, -8px, 0) scale(1.16) rotate(16deg);
   }
-  88% {
-    transform: translate3d(0, 2px, 0) scale(0.95);
+  64% {
+    transform: translate3d(-3px, -14px, 0) scale(1.14) rotate(-10deg);
+  }
+  84% {
+    transform: translate3d(1px, 2px, 0) scale(0.96) rotate(4deg);
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
@@ -196,7 +199,7 @@
 
 .animate-gm-dice-tumble,
 .gm-dice-rolling {
-  animation: gmDiceHop3D 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gmDiceHop3D 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
 }
 

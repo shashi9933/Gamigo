@@ -10,7 +10,11 @@ import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
-import { MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
+import {
+  DICE_ROLL_DURATION_MS,
+  MiniDie3D,
+  useDiceLifecycle
+} from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { resolveAvatarVoiceState } from "../components/gameplay/shared/GamePlayerAvatar";
@@ -477,6 +481,7 @@ export function LudoBoard({
   const autoMovedRollSeqRef = useRef<number>(-1);
   const activeTimerBarRef = useRef<HTMLDivElement | null>(null);
   const lastRollAtRef = useRef<number>(0);
+  const optimisticSpotlightSeqRef = useRef<number>(state.rollSeq);
   const spotlightRollSeqRef = useRef<number>(state.rollSeq);
   const spotlightTimerRef = useRef<number | null>(null);
 
@@ -487,28 +492,33 @@ export function LudoBoard({
     isPlaying: state.phase === "playing"
   });
 
-  // Show center dice spotlight & play dice roll tick for ALL players' rolls
+  const openSpotlight = useCallback((rollerId: string) => {
+    lastRollAtRef.current = performance.now();
+    setRollSpotlightId(rollerId);
+    if (spotlightTimerRef.current !== null) {
+      window.clearTimeout(spotlightTimerRef.current);
+    }
+    spotlightTimerRef.current = window.setTimeout(() => {
+      spotlightTimerRef.current = null;
+      setRollSpotlightId(null);
+    }, 1950);
+  }, []);
+
+  // Show center dice spotlight & play dice rattle for ALL opponents' rolls
   useLayoutEffect(() => {
     if (state.rollSeq <= spotlightRollSeqRef.current) {
       spotlightRollSeqRef.current = state.rollSeq;
       return;
     }
     spotlightRollSeqRef.current = state.rollSeq;
-    lastRollAtRef.current = performance.now();
-    if (visualTurnId) {
-      if (visualTurnId !== viewerId) {
-        playSound("tile");
-      }
-      setRollSpotlightId(visualTurnId);
-      if (spotlightTimerRef.current !== null) {
-        window.clearTimeout(spotlightTimerRef.current);
-      }
-      spotlightTimerRef.current = window.setTimeout(() => {
-        spotlightTimerRef.current = null;
-        setRollSpotlightId(null);
-      }, 1500);
+    if (optimisticSpotlightSeqRef.current === state.rollSeq) {
+      return;
     }
-  }, [state.rollSeq, visualTurnId, viewerId]);
+    if (visualTurnId) {
+      playSound("dice_roll");
+      openSpotlight(visualTurnId);
+    }
+  }, [state.rollSeq, visualTurnId, openSpotlight]);
 
   useEffect(() => {
     return () => {
@@ -544,10 +554,12 @@ export function LudoBoard({
   };
 
   const triggerRollAction = useCallback(() => {
-    playSound("tile");
-    triggerHaptic(10);
+    optimisticSpotlightSeqRef.current = state.rollSeq + 1;
+    playSound("dice_roll");
+    triggerHaptic(14);
+    openSpotlight(viewerId);
     sendGameAction({ type: "roll_dice" });
-  }, [sendGameAction]);
+  }, [sendGameAction, state.rollSeq, openSpotlight, viewerId]);
 
   const activePlayerObj = visualTurnId ? state.players[visualTurnId] : undefined;
   const activeGotiColor = activePlayerObj
@@ -604,11 +616,18 @@ export function LudoBoard({
 
   const handleMoveToken = useCallback(
     (tokenIndex: number) => {
+      if (
+        diceIsRolling ||
+        isAnimating ||
+        performance.now() - lastRollAtRef.current < DICE_ROLL_DURATION_MS
+      ) {
+        return;
+      }
       playSound("card");
       triggerHaptic(10);
       sendGameAction({ type: "move_token", tokenIndex });
     },
-    [sendGameAction]
+    [diceIsRolling, isAnimating, sendGameAction]
   );
 
   // Smooth cell-by-cell hop (195ms) + auto-move after dice settle (420ms)
@@ -689,13 +708,17 @@ export function LudoBoard({
       };
     }
 
+    const STEP_MS = 215;
+    const rollWaitMs = Math.max(
+      0,
+      DICE_ROLL_DURATION_MS + 250 - (performance.now() - lastRollAtRef.current)
+    );
+    const moveLabel =
+      move.fromProgress === -1 ? `${moverName} entered!` : `${moverName} +${path.length}`;
+
     setOverrides(initial);
     setIsAnimating(true);
-    setAnimBanner(
-      move.fromProgress === -1
-        ? `${moverName} entered!`
-        : `${moverName} +${path.length}`
-    );
+    setAnimBanner(rollWaitMs > 80 ? `${moverName} rolling...` : moveLabel);
 
     const { armCount, outerLength, homeFinishProgress } = metaRef.current;
     const armShiftLocal = moverLP
@@ -735,8 +758,6 @@ export function LudoBoard({
       return GEOM_5ARM.outer[(vArm * 13 + prog) % outerLength] ?? [50, 50];
     };
 
-    const STEP_MS = 140;
-    const rollWaitMs = Math.max(0, 640 - (performance.now() - lastRollAtRef.current));
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
@@ -780,8 +801,15 @@ export function LudoBoard({
           setOverrides({});
           setIsAnimating(false);
           setAnimBanner(null);
-        }, 340);
+        }, 440);
       } else {
+        if (move.toProgress >= homeFinishProgress) {
+          playSound("turn");
+          triggerHaptic([12, 30, 20]);
+          setAnimBanner(`${moverName} reached Home!`);
+        } else if (move.playerId === metaRef.current.viewerId) {
+          triggerHaptic(8);
+        }
         sched(() => {
           finished = true;
           completedSeqRef.current = move.seq;
@@ -793,6 +821,7 @@ export function LudoBoard({
     };
 
     sched(() => {
+      setAnimBanner(moveLabel);
       let startedAt: number | null = null;
       let lastSeg = -1;
 
@@ -816,7 +845,10 @@ export function LudoBoard({
 
         if (rawSeg !== lastSeg) {
           lastSeg = rawSeg;
-          playSound("tile");
+          playSound("wood_tap");
+          if (move.playerId === metaRef.current.viewerId) {
+            triggerHaptic(6);
+          }
           const flashEl = flashElRef.current;
           if (flashEl) {
             flashEl.style.transform = `translate3d(${(x1 * 15 - 50).toFixed(2)}%, ${(y1 * 15 - 50).toFixed(2)}%, 0)`;
@@ -828,12 +860,16 @@ export function LudoBoard({
         const gx = x0 + (x1 - x0) * eased;
         const gy = y0 + (y1 - y0) * eased;
         const hopArc = Math.sin(Math.PI * segT);
+        // Subtle landing squash in final 14% of each tile hop for physical bounce feel
+        const squash = segT > 0.86 ? Math.sin(((segT - 0.86) / 0.14) * Math.PI) : 0;
+        const sx = 1 + hopArc * 0.15 + squash * 0.08;
+        const sy = 1 + hopArc * 0.2 - squash * 0.08;
 
         const el = tokenElsRef.current.get(moverKey);
         const hopInner = tokenHopElsRef.current.get(moverKey);
         if (el) el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
         if (hopInner) {
-          hopInner.style.transform = `translate3d(-50%, calc(-52% - ${(hopArc * 10).toFixed(1)}px), 0) scale(${(1 + hopArc * 0.14).toFixed(3)})`;
+          hopInner.style.transform = `translate3d(-50%, calc(-52% - ${(hopArc * 14).toFixed(1)}px), 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
         }
         if (flashElRef.current) {
           flashElRef.current.style.opacity = String(Math.max(0, 0.4 * (1 - segT)));
@@ -1265,24 +1301,29 @@ export function LudoBoard({
             </div>
           )}
 
-          {/* Center Dice Roll Spotlight — makes every player's roll & face clearly visible */}
+          {/* Center Dice Roll Spotlight — makes every player's 1.65s roll clearly visible */}
           {rollSpotlightId &&
             state.players[rollSpotlightId] &&
             state.phase === "playing" && (
-              <div className="pointer-events-none absolute left-1/2 top-1/2 z-45 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-2xl border border-[#FFD43B]/75 bg-[#170B2B]/92 px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.75)]">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 z-[45] flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-2xl border-2 border-[#FFD43B] bg-[#170B2B]/96 px-4 py-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.85)]">
                 <img
                   src={resolvePlayerAvatarUrl(rollSpotlightId, viewerId, viewerAvatarUrl)}
                   alt=""
                   style={{
                     borderColor: getGotiStyle(state.players[rollSpotlightId]!.slotIndex).fill
                   }}
-                  className="h-7 w-7 rounded-full border-2 object-cover"
+                  className="h-9 w-9 rounded-full border-2 object-cover"
                 />
-                <span className="max-w-[84px] truncate text-xs font-black text-white">
-                  {rollSpotlightId === viewerId
-                    ? "You"
-                    : players.find((p) => p.id === rollSpotlightId)?.name ?? "Player"}
-                </span>
+                <div className="min-w-0">
+                  <p className="max-w-[100px] truncate text-xs font-extrabold text-white">
+                    {rollSpotlightId === viewerId
+                      ? "You"
+                      : players.find((p) => p.id === rollSpotlightId)?.name ?? "Player"}
+                  </p>
+                  <p className="text-[10px] font-black uppercase tracking-wider text-[#FFD43B]">
+                    {diceIsRolling ? "Rolling..." : `Rolled ${diceDisplayFace}!`}
+                  </p>
+                </div>
                 <MiniDie3D
                   value={diceDisplayFace}
                   size="lg"

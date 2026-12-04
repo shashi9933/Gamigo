@@ -4,6 +4,7 @@ interface PokerCardProps {
   highlighted?: boolean;
   rabbit?: boolean;
   showdownReveal?: boolean;
+  flipDeal?: boolean;
   angleClass?: string;
   dealDelayMs?: number;
 }
@@ -21,6 +22,7 @@ export function PokerCard({
   highlighted = false,
   rabbit = false,
   showdownReveal = false,
+  flipDeal = false,
   angleClass = "",
   dealDelayMs = 0
 }: PokerCardProps) {
@@ -37,9 +39,19 @@ export function PokerCard({
     return (
       <div
         style={{ animationDelay: `${dealDelayMs}ms` }}
-        className={`animate-poker-card-deal flex items-center justify-center border border-[#BD83FF]/65 bg-gradient-to-br from-[#421B70] to-[#170B2B] shadow-md ${dims} ${angleClass}`}
+        className={`poker-card-back animate-poker-card-deal relative flex items-center justify-center overflow-hidden border-[2px] border-white ${dims} ${angleClass}`}
       >
-        <span className="text-xs font-black text-[#FFD43B]">♠</span>
+        <div
+          aria-hidden="true"
+          style={{
+            background:
+              "linear-gradient(132deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 52%)"
+          }}
+          className="pointer-events-none absolute inset-0"
+        />
+        <span className="relative z-10 text-xs font-black text-[#FFD43B] drop-shadow">
+          ♠
+        </span>
       </div>
     );
   }
@@ -51,19 +63,31 @@ export function PokerCard({
     <div
       style={{ animationDelay: `${dealDelayMs}ms` }}
       className={`poker-card-face ${
-        showdownReveal ? "animate-poker-card-flip" : "animate-poker-card-deal"
-      } relative flex flex-col items-center justify-center border font-black select-none ${dims} ${angleClass} ${
+        showdownReveal
+          ? "animate-poker-card-flip"
+          : flipDeal
+            ? "animate-poker-card-deal-flip"
+            : "animate-poker-card-deal"
+      } relative flex flex-col items-center justify-center overflow-hidden border-[2px] font-black select-none ${dims} ${angleClass} ${
         suit.red ? "text-[#E11D48]" : "text-slate-900"
       } ${
         highlighted
           ? "border-[#FFD43B] ring-2 ring-[#FFD43B] scale-105"
           : rabbit
-            ? "border-dashed border-sky-400 opacity-85"
-            : "border-slate-300"
+            ? "border-dashed border-sky-400"
+            : "border-white"
       }`}
     >
-      <span className="leading-none">{rank}</span>
-      <span className="leading-none">{suit.sym}</span>
+      <div
+        aria-hidden="true"
+        style={{
+          background:
+            "linear-gradient(132deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.12) 28%, rgba(255,255,255,0) 54%)"
+        }}
+        className="pointer-events-none absolute inset-0"
+      />
+      <span className="relative z-10 leading-none">{rank}</span>
+      <span className="relative z-10 leading-none">{suit.sym}</span>
     </div>
   );
 }

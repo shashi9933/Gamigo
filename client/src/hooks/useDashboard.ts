@@ -110,14 +110,34 @@ export function useDashboard() {
     const startOfDay = new Date(`${todayKey()}T00:00:00`).getTime();
     return loadCareerStats().history.filter((m) => m.won && m.endedAt >= startOfDay).length;
   });
+  const [todayDeductionGames, setTodayDeductionGames] = useState<number>(() => {
+    const startOfDay = new Date(`${todayKey()}T00:00:00`).getTime();
+    return loadCareerStats().history.filter(
+      (m) =>
+        m.endedAt >= startOfDay &&
+        (m.game === "imposter" ||
+          m.game === "spyfall" ||
+          m.game === "werewolf" ||
+          m.game === "mafia")
+    ).length;
+  });
 
   useEffect(() => {
     const syncCoins = () => setCoins(loadCoins());
     const syncAct = () => setActivities(loadActivities());
     const syncWins = () => {
       const startOfDay = new Date(`${todayKey()}T00:00:00`).getTime();
-      setTodayMatchWins(
-        loadCareerStats().history.filter((m) => m.won && m.endedAt >= startOfDay).length
+      const hist = loadCareerStats().history;
+      setTodayMatchWins(hist.filter((m) => m.won && m.endedAt >= startOfDay).length);
+      setTodayDeductionGames(
+        hist.filter(
+          (m) =>
+            m.endedAt >= startOfDay &&
+            (m.game === "imposter" ||
+              m.game === "spyfall" ||
+              m.game === "werewolf" ||
+              m.game === "mafia")
+        ).length
       );
     };
     window.addEventListener(COINS_UPDATED_EVENT, syncCoins);
@@ -269,6 +289,14 @@ export function useDashboard() {
       progress: Math.min(1, todayMatchWins),
       target: 1,
       claimed: claimedMissionIds.includes("win_1")
+    },
+    {
+      id: "deduction_1",
+      title: "Play 1 Social Deduction Round",
+      reward: 250,
+      progress: Math.min(1, todayDeductionGames),
+      target: 1,
+      claimed: claimedMissionIds.includes("deduction_1")
     },
     {
       id: "daily_spin",

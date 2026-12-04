@@ -81,6 +81,35 @@ export const SOUND_EMOTES: readonly SoundEmoteSpec[] = [
 ];
 
 const decodedBufferCache = new Map<string, Promise<AudioBuffer | null>>();
+const fetchedAudioCache = new Set<string>();
+let allEmotesPreloaded = false;
+
+/**
+ * Pre-fetches and decodes all MP3 emote clips into memory before a match starts
+ * so playing reactions/sounds has zero audio startup lag.
+ */
+export async function preloadSoundEmotes(): Promise<void> {
+  if (typeof window === "undefined") return;
+  const urls = SOUND_EMOTES.map((e) => e.audioUrl).filter((u): u is string => Boolean(u));
+  if (urls.length === 0) return;
+
+  const ctx = getAudioContext();
+  if (ctx && !allEmotesPreloaded) {
+    allEmotesPreloaded = true;
+    await Promise.allSettled(urls.map((u) => loadDecodedAudio(ctx, u)));
+    return;
+  }
+
+  // Even before first user gesture, warm HTTP/SW cache for every MP3
+  await Promise.allSettled(
+    urls
+      .filter((u) => !fetchedAudioCache.has(u))
+      .map((u) => {
+        fetchedAudioCache.add(u);
+        return fetch(u).catch(() => {});
+      })
+  );
+}
 
 async function loadDecodedAudio(
   ctx: AudioContext,

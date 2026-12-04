@@ -1,7 +1,12 @@
 // @ts-expect-error node:sqlite is available in Vitest Node runtime without @types/node in tsconfig
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { getHubPlayerProfile, syncHubPresence, upsertHubCareerStats } from "./hub";
+import {
+  getHubPlayerProfile,
+  getOpenPublicRooms,
+  syncHubPresence,
+  upsertHubCareerStats
+} from "./hub";
 
 function createTestSqlStorage(): SqlStorage {
   const db = new DatabaseSync(":memory:");
@@ -132,5 +137,60 @@ describe("Hub Presence Avatar Persistence", () => {
 
     const profile = getHubPlayerProfile(sql, "p_charlie");
     expect(profile?.avatarUrl).toBe("/assets/avatars/avatar-panda.svg");
+  });
+
+  it("returns only fresh non-full public open lobbies from getOpenPublicRooms", () => {
+    const sql = createTestSqlStorage();
+
+    syncHubPresence(sql, {
+      playerId: "p_open",
+      name: "OpenHost",
+      avatar: "😎",
+      color: "#ec4899",
+      status: "in-room",
+      roomCode: "OPEN11",
+      game: "uno",
+      roomPhase: "lobby",
+      isHost: true,
+      isPublic: true,
+      playerCount: 2,
+      maxPlayers: 6
+    });
+
+    syncHubPresence(sql, {
+      playerId: "p_priv",
+      name: "PrivHost",
+      avatar: "🔒",
+      color: "#6366f1",
+      status: "in-room",
+      roomCode: "PRIV22",
+      game: "poker",
+      roomPhase: "lobby",
+      isHost: true,
+      isPublic: false,
+      playerCount: 2,
+      maxPlayers: 6
+    });
+
+    syncHubPresence(sql, {
+      playerId: "p_full",
+      name: "FullHost",
+      avatar: "🎲",
+      color: "#10b981",
+      status: "in-room",
+      roomCode: "FULL33",
+      game: "ludo",
+      roomPhase: "lobby",
+      isHost: true,
+      isPublic: true,
+      playerCount: 4,
+      maxPlayers: 4
+    });
+
+    const rooms = getOpenPublicRooms(sql, "p_viewer");
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0]?.roomCode).toBe("OPEN11");
+    expect(rooms[0]?.game).toBe("uno");
+    expect(rooms[0]?.playerCount).toBe(2);
   });
 });

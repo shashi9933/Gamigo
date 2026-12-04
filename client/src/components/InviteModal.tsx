@@ -57,7 +57,7 @@ export function InviteModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="glass-panel w-full max-w-sm rounded-3xl p-5 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Invite Friends</h2>

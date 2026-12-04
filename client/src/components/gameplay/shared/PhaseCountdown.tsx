@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Timer } from "lucide-react";
+import { playSound } from "../../../utils/sound";
 
 interface PhaseCountdownProps {
   deadline: number | null;
@@ -24,6 +25,7 @@ export function PhaseCountdown({
   normalClassName = "border-[#BD83FF]/45 bg-[#2A1047]/90 text-[#FFD43B]"
 }: PhaseCountdownProps) {
   const [now, setNow] = useState(Date.now);
+  const lastTickSecRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!deadline) return;
@@ -32,9 +34,24 @@ export function PhaseCountdown({
     return () => window.clearInterval(id);
   }, [deadline]);
 
-  if (deadline === null) return null;
+  const remainingMs = deadline !== null ? Math.max(0, deadline - now) : null;
+  const totalSec =
+    remainingMs !== null ? Math.max(0, Math.ceil(remainingMs / 1000)) : null;
 
-  const remainingMs = Math.max(0, deadline - now);
+  useEffect(() => {
+    if (totalSec === null || totalSec > 5 || totalSec < 1) {
+      if (totalSec === null || totalSec > 5) {
+        lastTickSecRef.current = null;
+      }
+      return;
+    }
+    if (lastTickSecRef.current === totalSec) return;
+    lastTickSecRef.current = totalSec;
+    playSound(totalSec <= 2 ? "tick_urgent" : "tick");
+  }, [totalSec]);
+
+  if (deadline === null || remainingMs === null) return null;
+
   const urgent = remainingMs <= urgentMs;
 
   return (

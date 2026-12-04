@@ -30,6 +30,7 @@ export function PokerCommunityCards({
                 card={card}
                 size="sm"
                 highlighted={highlightSet.has(card)}
+                flipDeal
                 dealDelayMs={dealDelayMs}
               />
             );
@@ -41,6 +42,7 @@ export function PokerCommunityCards({
                 card={rabbitCard}
                 size="sm"
                 rabbit
+                flipDeal
                 dealDelayMs={dealDelayMs}
               />
             );
@@ -65,6 +67,7 @@ export function PokerCommunityCards({
               card={c}
               size="xs"
               highlighted={highlightSet.has(c)}
+              flipDeal
               dealDelayMs={idx * 75}
             />
           ))}

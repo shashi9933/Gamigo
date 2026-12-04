@@ -219,6 +219,30 @@ export function applyServerSocialSnapshot(payload: {
   }
 }
 
+export interface OpenPublicRoom {
+  roomCode: string;
+  game: GameId;
+  hostId: string;
+  hostName: string;
+  hostAvatar: string;
+  playerCount: number;
+  maxPlayers: number;
+  updatedAt: number;
+}
+
+export async function fetchOpenPublicRooms(viewerId: string): Promise<OpenPublicRoom[]> {
+  try {
+    const res = await fetch(
+      `/api/social/open-rooms?viewerId=${encodeURIComponent(viewerId)}`
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as { rooms?: OpenPublicRoom[] };
+    return Array.isArray(data.rooms) ? data.rooms : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function askToJoinFriendRoom(
   roomCode: string,
   profile: GuestProfile

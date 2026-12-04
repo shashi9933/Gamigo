@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
+import { computeDeductionBadges } from "@shared/games/deductionHighlights";
 import type { ImposterPublicState } from "@shared/games/imposter/types";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { DeductionReactionBar } from "../components/gameplay/shared/DeductionReactionBar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { PhaseCountdown } from "../components/gameplay/shared/PhaseCountdown";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -251,6 +253,27 @@ export function ImposterBoard({
           <div className="rounded-2xl border border-[#FFD43B]/45 bg-[#34145B]/90 px-3.5 py-2 text-center text-xs font-extrabold text-[#FFD43B]">
             {state.endReason}
           </div>
+        )}
+
+        {(state.phase === "clues" ||
+          state.phase === "discussion" ||
+          state.phase === "voting") && (
+          <DeductionReactionBar
+            game="imposter"
+            candidates={state.aliveIds
+              .filter((id) => id !== viewerId)
+              .map((id) => ({ id, name: playerMap.get(id)?.name ?? id }))}
+            canSendChat={isAlive}
+            send={send}
+            onSendChat={
+              state.phase === "discussion" && isAlive
+                ? (text) => {
+                    playSound("chat");
+                    sendGameAction({ type: "send_debate", text });
+                  }
+                : undefined
+            }
+          />
         )}
 
         {/* PHASE 1: ROLE REVEAL */}
@@ -780,18 +803,37 @@ export function ImposterBoard({
         }
         title={state.winningTeam === "crew" ? "Crewmates Win!" : "Imposters Win!"}
         subtitle={state.endReason ?? "Match complete!"}
-        extraContent={
-          <div className="space-y-1 text-left text-xs">
-            {state.playerOrder.map((id) => (
-              <div key={id} className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-1.5">
-                <span className="font-bold text-white">{playerMap.get(id)?.name ?? id}</span>
-                <span className="font-extrabold text-[#FBCFE8]">
-                  {state.knownImposterIds.includes(id) ? "🎭 Imposter" : "🛡️ Crew"} · {state.scores[id] ?? 0} pts
-                </span>
-              </div>
-            ))}
-          </div>
-        }
+        extraContent={(() => {
+          const badges = computeDeductionBadges({ game: "imposter", state });
+          return (
+            <div className="space-y-1 text-left text-xs">
+              {state.playerOrder.map((id) => {
+                const badge = badges[id];
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-white">
+                        {playerMap.get(id)?.name ?? id}
+                      </span>
+                      {badge && (
+                        <span className="ml-1.5 inline-block rounded-full bg-[#FFD43B]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FFD43B]">
+                          {badge.emoji} {badge.title}
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-extrabold text-[#FBCFE8]">
+                      {state.knownImposterIds.includes(id) ? "🎭 Imposter" : "🛡️ Crew"} ·{" "}
+                      {state.scores[id] ?? 0} pts
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         isHost={meHost}
         onRematch={() => send({ type: "rematch" })}
         onBackToLobby={() => send({ type: "return_to_lobby" })}

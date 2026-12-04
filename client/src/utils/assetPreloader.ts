@@ -1,0 +1,111 @@
+import type { GameId } from "@shared/engine";
+import { getAudioContext } from "./sound";
+import { preloadSoundEmotes } from "./soundEmotes";
+
+const preloadedImages = new Set<string>();
+const preloadedBoards = new Set<GameId>();
+
+const GAME_SPECIFIC_ASSETS: Partial<Record<GameId, string[]>> = {
+  uno: ["/assets/backgrounds/uno-lounge-bg.jpg", "/assets/games/uno-card-art.jpg"],
+  poker: ["/assets/games/poker-card-art.jpg"],
+  ludo: ["/assets/games/ludo-card-art.svg"],
+  snakes: ["/assets/games/snakes-card-art.svg"],
+  wordle: ["/assets/games/wordle-card-art.jpg"],
+  scribble: ["/assets/games/scribble-card-art.svg"],
+  crossword: ["/assets/games/crossword-card-art.svg"],
+  crossplay: ["/assets/games/crossplay-card-art.svg"],
+  imposter: [
+    "/assets/games/imposter-card-art.jpg",
+    "/assets/deduction/role-crew.jpg",
+    "/assets/deduction/role-imposter.svg",
+    "/assets/deduction/img-pizza.svg",
+    "/assets/deduction/img-beach.svg",
+    "/assets/deduction/img-cinema.jpg",
+    "/assets/deduction/img-space.svg"
+  ],
+  spyfall: [
+    "/assets/games/spyfall-card-art.svg",
+    "/assets/deduction/role-spy.svg",
+    "/assets/deduction/role-crew.jpg"
+  ],
+  werewolf: [
+    "/assets/games/werewolf-card-art.svg",
+    "/assets/deduction/role-werewolf.svg",
+    "/assets/deduction/role-seer.svg",
+    "/assets/deduction/role-crew.jpg"
+  ],
+  mafia: [
+    "/assets/games/mafia-card-art.svg",
+    "/assets/deduction/role-mafia.svg",
+    "/assets/deduction/role-detective.svg",
+    "/assets/deduction/role-crew.jpg"
+  ]
+};
+
+const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
+  wordle: () => import("../boards/WordleBoard"),
+  uno: () => import("../boards/UnoTable"),
+  poker: () => import("../boards/PokerTable"),
+  ludo: () => import("../boards/LudoBoard"),
+  snakes: () => import("../boards/SnakesBoard"),
+  scribble: () => import("../boards/ScribbleBoard"),
+  crossword: () => import("../boards/CrosswordBoard"),
+  crossplay: () => import("../boards/CrossplayBoard"),
+  imposter: () => import("../boards/ImposterBoard"),
+  spyfall: () => import("../boards/SpyfallBoard"),
+  werewolf: () => import("../boards/WerewolfBoard"),
+  mafia: () => import("../boards/MafiaBoard")
+};
+
+function preloadImageUrl(url: string): Promise<void> {
+  if (!url || typeof window === "undefined") return Promise.resolve();
+  if (preloadedImages.has(url)) return Promise.resolve();
+  preloadedImages.add(url);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (typeof img.decode === "function") {
+        void img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+    img.onerror = () => resolve();
+    img.src = url;
+  });
+}
+
+export function preloadBoardChunk(gameId: GameId): Promise<void> {
+  if (preloadedBoards.has(gameId)) return Promise.resolve();
+  preloadedBoards.add(gameId);
+  return BOARD_LOADERS[gameId]()
+    .then(() => undefined)
+    .catch(() => {
+      preloadedBoards.delete(gameId);
+    });
+}
+
+/**
+ * Downloads and decodes all animations/chunks, board artwork, seated avatars,
+ * and sound effect MP3 clips BEFORE the match starts so gameplay stays 60fps.
+ */
+export async function preloadGameAssets(
+  gameId: GameId,
+  extraAvatarUrls: string[] = []
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  getAudioContext();
+  const gameImages = GAME_SPECIFIC_ASSETS[gameId] ?? [];
+  const allImages = Array.from(
+    new Set([...gameImages, ...extraAvatarUrls.filter(Boolean)])
+  );
+
+  await Promise.allSettled([
+    preloadBoardChunk(gameId),
+    preloadSoundEmotes(),
+    import("../components/gameplay/shared/Dice3D"),
+    ...allImages.map((url) => preloadImageUrl(url))
+  ]);
+}

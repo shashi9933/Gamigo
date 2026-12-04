@@ -1,4 +1,4 @@
-import { memo, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import type { UnoCard, UnoColor, UnoPublicState } from "@shared/games/uno/types";
 import { UnoCard3D } from "./UnoCard3D";
@@ -45,6 +45,30 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
   onSlidePlay
 }: UnoPlayerHandProps) {
   const railRef = useRef<HTMLDivElement | null>(null);
+  const prevHandIdsRef = useRef<Set<string>>(new Set());
+  const [enteringCardOrder, setEnteringCardOrder] = useState<Map<string, number>>(
+    () => new Map()
+  );
+
+  useEffect(() => {
+    const prev = prevHandIdsRef.current;
+    const currentIds = new Set(state.myHand.map((c) => c.id));
+    const addedOrder = new Map<string, number>();
+    let orderIdx = 0;
+    for (const c of state.myHand) {
+      if (!prev.has(c.id)) {
+        addedOrder.set(c.id, orderIdx++);
+      }
+    }
+    prevHandIdsRef.current = currentIds;
+    if (addedOrder.size === 0) return;
+
+    setEnteringCardOrder(addedOrder);
+    const id = window.setTimeout(() => {
+      setEnteringCardOrder(new Map());
+    }, 950);
+    return () => window.clearTimeout(id);
+  }, [state.myHand]);
   const dragRef = useRef<{
     cardId: string;
     startX: number;
@@ -243,6 +267,8 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
                         matchesTable={matchesTable}
                         selected={isSelected}
                         disabled={!playable}
+                        dealFlip={enteringCardOrder.has(card.id)}
+                        dealDelayMs={(enteringCardOrder.get(card.id) ?? 0) * 65}
                         onClick={() => onCardTap(card)}
                       />
                       {jumpIn && (

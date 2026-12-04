@@ -10,7 +10,7 @@ import {
   type IncomingRoomSignal
 } from "../services/friendService";
 import type { GuestProfile } from "../utils/profile";
-import { playSound } from "../utils/sound";
+import { playSound, triggerHaptic } from "../utils/sound";
 
 interface UseSocialPresenceArgs {
   profile: GuestProfile;
@@ -77,6 +77,7 @@ export function useSocialPresence({
           game: snap?.selectedGame ?? null,
           roomPhase: snap?.phase ?? null,
           isHost: meHost,
+          isPublic: snap?.settings.isPublic !== false,
           playerCount: seatedCount,
           maxPlayers: snap?.settings.maxPlayers ?? 0,
           friendIds: localFriendService.getLocalFriendIds()
@@ -120,7 +121,8 @@ export function useSocialPresence({
         } else if (sig.kind === "room_invite") {
           if (sig.roomCode.toUpperCase() !== roomCodeRef.current?.toUpperCase()) {
             setIncomingInvite(sig);
-            playSound("turn");
+            playSound("invite");
+            triggerHaptic(35);
           }
         }
       }
@@ -143,6 +145,7 @@ export function useSocialPresence({
     snapshot?.phase,
     snapshot?.selectedGame,
     snapshot?.players.length,
+    snapshot?.settings.isPublic,
     profile.name,
     profile.avatarUrl,
     syncOnce

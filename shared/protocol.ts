@@ -79,6 +79,11 @@ export interface SpectatorWager {
   settledWon?: boolean;
 }
 
+export interface PostMatchVotes {
+  rematchPlayerIds: string[];
+  nextGameVotes: Partial<Record<GameId, string[]>>;
+}
+
 export interface RoomJoinRequest {
   id: string;
   playerId: string;
@@ -103,6 +108,7 @@ export interface RoomSnapshot {
   gameState: PublicGameState | null;
   sessionStats: Record<string, SessionPlayerStat>;
   wagers?: SpectatorWager[];
+  postMatchVotes?: PostMatchVotes;
   joinRequests?: RoomJoinRequest[];
   roomBoardThemes?: Partial<Record<GameId, string>>;
   viewerId: string;
@@ -139,8 +145,11 @@ export type ClientMessage =
       color: string;
     }
   | { type: "toggle_spectator"; spectator: boolean }
+  | { type: "queue_next_round"; queued: boolean }
   | { type: "toggle_ready" }
   | { type: "suggest_game"; game: GameId }
+  | { type: "vote_post_match"; kind: "rematch" | "next_game"; game?: GameId }
+  | { type: "switch_next_game"; game: GameId }
   | { type: "seat_poker_player"; playerId: string }
   | { type: "select_game"; game: GameId }
   | { type: "update_room_settings"; settings: Partial<RoomSettings> }
@@ -179,6 +188,21 @@ export type ServerMessage =
   | { type: "error"; message: string }
   | { type: "kicked"; reason: string };
 
+export const GAME_ID_SCHEMA = v.picklist([
+  "wordle",
+  "uno",
+  "poker",
+  "ludo",
+  "snakes",
+  "scribble",
+  "crossword",
+  "crossplay",
+  "imposter",
+  "spyfall",
+  "werewolf",
+  "mafia"
+]);
+
 export const ClientMessageSchema = v.variant("type", [
   v.object({
     type: v.literal("join"),
@@ -201,11 +225,24 @@ export const ClientMessageSchema = v.variant("type", [
     spectator: v.boolean()
   }),
   v.object({
+    type: v.literal("queue_next_round"),
+    queued: v.boolean()
+  }),
+  v.object({
     type: v.literal("toggle_ready")
   }),
   v.object({
     type: v.literal("suggest_game"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"])
+    game: GAME_ID_SCHEMA
+  }),
+  v.object({
+    type: v.literal("vote_post_match"),
+    kind: v.picklist(["rematch", "next_game"]),
+    game: v.optional(GAME_ID_SCHEMA)
+  }),
+  v.object({
+    type: v.literal("switch_next_game"),
+    game: GAME_ID_SCHEMA
   }),
   v.object({
     type: v.literal("seat_poker_player"),
@@ -221,7 +258,8 @@ export const ClientMessageSchema = v.variant("type", [
       maxPlayers: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(20))),
       turnTimerSeconds: v.optional(v.picklist([0, 10, 15, 30, 60])),
       allowSpectators: v.optional(v.boolean()),
-      autoBotOnDisconnect: v.optional(v.boolean())
+      autoBotOnDisconnect: v.optional(v.boolean()),
+      isPublic: v.optional(v.boolean())
     })
   }),
   v.object({

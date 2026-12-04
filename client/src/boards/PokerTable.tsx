@@ -62,13 +62,26 @@ export function PokerTable({
   const [raiseAmount, setRaiseAmount] = useState(state.minRaiseTo);
   const [betSliderOpen, setBetSliderOpen] = useState(false);
   const [showTableEditor, setShowTableEditor] = useState(false);
+  const [actionPending, setActionPending] = useState(false);
+  const pendingTimerRef = useRef<number | null>(null);
   const prevPhaseRef = useRef(state.phase);
   const prevHandRef = useRef(state.handNumber);
 
   useEffect(() => {
     setRaiseAmount(state.minRaiseTo);
     setBetSliderOpen(false);
-  }, [state.minRaiseTo, state.street, state.handNumber, state.currentTurnPlayerId]);
+    setActionPending(false);
+    if (pendingTimerRef.current !== null) {
+      window.clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+  }, [state.minRaiseTo, state.street, state.handNumber, state.currentTurnPlayerId, state.phase]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingTimerRef.current !== null) window.clearTimeout(pendingTimerRef.current);
+    };
+  }, []);
 
   // Play win chime when winner pops in, and card-deal sound when next hand deals
   useEffect(() => {
@@ -77,6 +90,7 @@ export function PokerTable({
     }
     if (state.handNumber > prevHandRef.current && state.phase === "playing") {
       playSound("card");
+      triggerHaptic(10);
     }
     prevPhaseRef.current = state.phase;
     prevHandRef.current = state.handNumber;
@@ -85,10 +99,20 @@ export function PokerTable({
   const me = players.find((p) => p.id === viewerId);
   const meHost = Boolean(me?.isHost);
   const myState = state.players[viewerId];
-  const isMyTurn = state.phase === "playing" && state.currentTurnPlayerId === viewerId;
+  const isMyTurn =
+    state.phase === "playing" &&
+    state.currentTurnPlayerId === viewerId &&
+    !actionPending;
   const highlightSet = new Set(state.winningCardsHighlight);
 
   const act = (action: Record<string, unknown>, sound: "chip" | "card" = "chip") => {
+    if (actionPending) return;
+    setActionPending(true);
+    if (pendingTimerRef.current !== null) window.clearTimeout(pendingTimerRef.current);
+    pendingTimerRef.current = window.setTimeout(() => {
+      pendingTimerRef.current = null;
+      setActionPending(false);
+    }, 1500);
     playSound(sound);
     triggerHaptic(15);
     sendGameAction(action);

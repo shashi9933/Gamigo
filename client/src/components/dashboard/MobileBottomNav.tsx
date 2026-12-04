@@ -27,7 +27,7 @@ export function MobileBottomNav({
       className="mobile-bottom-nav"
     >
       <div className="mx-auto max-w-md px-2">
-        <div className="relative flex h-[68px] items-center justify-between rounded-t-[28px] border-t border-x border-[#BD83FF]/25 bg-[#230D40]/95 px-2 shadow-[0_-10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+        <div className="relative flex h-[68px] items-center justify-between rounded-t-[28px] border-t border-x border-[#BD83FF]/25 bg-[#230D40]/98 px-2 shadow-[0_-10px_28px_rgba(0,0,0,0.45)]">
           {/* Home */}
           <button
             type="button"

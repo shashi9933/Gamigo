@@ -14,11 +14,13 @@ import {
 } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
+import { computeDeductionBadges } from "@shared/games/deductionHighlights";
 import { isMafiaRole, MAFIA_ROLE_META } from "@shared/games/mafia/engine";
 import type { MafiaPublicState } from "@shared/games/mafia/types";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import { DeductionReactionBar } from "../components/gameplay/shared/DeductionReactionBar";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { PhaseCountdown } from "../components/gameplay/shared/PhaseCountdown";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
@@ -519,6 +521,22 @@ export function MafiaBoard({
           </div>
         )}
 
+        {(state.phase === "discussion" || state.phase === "voting") && (
+          <DeductionReactionBar
+            game="mafia"
+            candidates={state.aliveIds
+              .filter((id) => id !== viewerId)
+              .map((id) => ({ id, name: playerMap.get(id)?.name ?? id }))}
+            canSendChat={isAlive}
+            send={send}
+            onSendChat={
+              state.phase === "discussion" && isAlive
+                ? (text) => sendAction({ type: "send_town_chat", text }, "tile")
+                : undefined
+            }
+          />
+        )}
+
         {/* DISCUSSION */}
         {state.phase === "discussion" && (
           <div className="grid gap-3 md:grid-cols-2">
@@ -756,24 +774,37 @@ export function MafiaBoard({
               : "Mafia Wins!"
         }
         subtitle={state.endReason ?? "Case closed."}
-        extraContent={
-          <div className="max-h-44 space-y-1 overflow-y-auto text-left text-xs">
-            {state.playerOrder.map((id) => {
-              const r = state.revealedFinalRoles?.[id] ?? "citizen";
-              return (
-                <div
-                  key={id}
-                  className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-1.5"
-                >
-                  <span className="font-bold text-white">{playerMap.get(id)?.name ?? id}</span>
-                  <span className="font-extrabold text-[#FDA4AF]">
-                    {MAFIA_ROLE_META[r].emoji} {MAFIA_ROLE_META[r].title}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        }
+        extraContent={(() => {
+          const badges = computeDeductionBadges({ game: "mafia", state });
+          return (
+            <div className="max-h-44 space-y-1 overflow-y-auto text-left text-xs">
+              {state.playerOrder.map((id) => {
+                const r = state.revealedFinalRoles?.[id] ?? "citizen";
+                const badge = badges[id];
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-white">
+                        {playerMap.get(id)?.name ?? id}
+                      </span>
+                      {badge && (
+                        <span className="ml-1.5 inline-block rounded-full bg-[#FFD43B]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FFD43B]">
+                          {badge.emoji} {badge.title}
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-extrabold text-[#FDA4AF]">
+                      {MAFIA_ROLE_META[r].emoji} {MAFIA_ROLE_META[r].title}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         isHost={meHost}
         onRematch={() => send({ type: "rematch" })}
         onBackToLobby={() => send({ type: "return_to_lobby" })}

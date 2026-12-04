@@ -21,12 +21,15 @@ import {
 } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
 import { hasSeenGameRules, markGameRulesSeen } from "./utils/gameRules";
+import { preloadGameAssets } from "./utils/assetPreloader";
 import { playSound, setHapticsEnabled, setSoundEnabled } from "./utils/sound";
 import { setRoomActionBridge } from "./utils/roomActionBridge";
 import { applyAppUpdate, setPwaMidMatch, useAppUpdateReady } from "./utils/pwaUpdater";
 import {
   clearRoomCache,
   loadActiveRoomCode,
+  loadReconnectRoomHint,
+  type ReconnectRoomHint,
   useRoom
 } from "./hooks/useRoom";
 import { useVoiceChat } from "./hooks/useVoiceChat";
@@ -109,6 +112,9 @@ export function App() {
   const [showGameSettings, setShowGameSettings] = useState(false);
   const [showGameRules, setShowGameRules] = useState(false);
   const [isFirstTimeRules, setIsFirstTimeRules] = useState(false);
+  const [reconnectHint, setReconnectHint] = useState<ReconnectRoomHint | null>(() =>
+    loadReconnectRoomHint()
+  );
   const [lastSeenChatCount, setLastSeenChatCount] = useState(0);
   const [chatPreview, setChatPreview] = useState<{
     senderName: string;
@@ -264,6 +270,14 @@ export function App() {
   const isHostForTheme = Boolean(meForTheme?.isHost);
   const activeGameForTheme = snapshot?.selectedGame;
 
+  useEffect(() => {
+    if (!snapshot?.selectedGame) return;
+    const urls = snapshot.players
+      .map((p) => p.avatarUrl)
+      .filter((u): u is string => Boolean(u));
+    void preloadGameAssets(snapshot.selectedGame, urls);
+  }, [snapshot?.selectedGame, snapshot?.players.length]);
+
   const handleSelectBoardTheme = useCallback(
     (game: GameId, id: BoardThemeId) => {
       if (!isHostForTheme) return;
@@ -298,6 +312,7 @@ export function App() {
     setPreferredGame(initialGame ?? null);
     setSoloBotsTarget(soloBots);
     setRoomCode(upper);
+    setReconnectHint(null);
     const url = new URL(window.location.href);
     url.searchParams.set("room", upper);
     window.history.replaceState({}, "", url.toString());
@@ -306,6 +321,7 @@ export function App() {
 
   const leaveRoom = () => {
     clearRoomCache(roomCode);
+    setReconnectHint(null);
     setRoomCode(null);
     setPreferredGame(null);
     setSoloBotsTarget(0);
@@ -317,6 +333,12 @@ export function App() {
     url.searchParams.delete("room");
     window.history.replaceState({}, "", url.toString());
   };
+
+  useEffect(() => {
+    if (!roomCode) {
+      setReconnectHint(loadReconnectRoomHint());
+    }
+  }, [roomCode]);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -350,16 +372,22 @@ export function App() {
   }, [snapshot, preferredGame, soloBotsTarget, send]);
 
   const hasBridgeSnapshot = Boolean(snapshot);
-  const bridgeMeSpectator = Boolean(
-    snapshot?.players.find((p) => p.id === snapshot.viewerId)?.isSpectator
-  );
+  const bridgeMe = snapshot?.players.find((p) => p.id === snapshot.viewerId);
+  const bridgeMeSpectator = Boolean(bridgeMe?.isSpectator);
+  const bridgeMeQueued = Boolean(bridgeMe?.queuedForNextRound);
   const bridgeHostName =
     snapshot?.players.find((p) => p.isHost)?.name ?? "Host";
 
   useEffect(() => {
-    if (!hasBridgeSnapshot) {
+    if (!hasBridgeSnapshot || !snapshot) {
       setRoomActionBridge({
+        viewerId: "",
+        selectedGame: "uno",
+        maxPlayers: 8,
+        players: [],
+        postMatchVotes: { rematchPlayerIds: [], nextGameVotes: {} },
         isSpectator: false,
+        joinNextRoundQueued: false,
         hostName: "Host",
         send: null,
         onLeaveRoom: null
@@ -367,12 +395,25 @@ export function App() {
       return;
     }
     setRoomActionBridge({
+      viewerId: snapshot.viewerId,
+      selectedGame: snapshot.selectedGame,
+      maxPlayers: snapshot.settings.maxPlayers,
+      players: snapshot.players,
+      postMatchVotes: snapshot.postMatchVotes ?? { rematchPlayerIds: [], nextGameVotes: {} },
       isSpectator: bridgeMeSpectator,
+      joinNextRoundQueued: bridgeMeQueued,
       hostName: bridgeHostName,
       send,
       onLeaveRoom: leaveRoom
     });
-  }, [hasBridgeSnapshot, bridgeMeSpectator, bridgeHostName, send]);
+  }, [
+    hasBridgeSnapshot,
+    snapshot,
+    bridgeMeSpectator,
+    bridgeMeQueued,
+    bridgeHostName,
+    send
+  ]);
 
   useEffect(() => {
     if (showChat) {
@@ -415,18 +456,26 @@ export function App() {
     return (
       <>
         {incomingInvite && (
-          <div className="fixed left-1/2 top-3 z-[90] flex w-[min(94vw,420px)] -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[#FFD43B]/60 bg-[#230D40] px-3 py-2 text-xs text-white shadow-2xl">
-            <div className="flex min-w-0 items-center gap-2">
-              <img
-                src={incomingInvite.fromAvatar || "/assets/avatars/avatar-default.jpg"}
-                alt={incomingInvite.fromName}
-                className="h-8 w-8 shrink-0 rounded-full object-cover"
-              />
+          <div className="fixed left-1/2 top-3 z-[90] flex w-[min(94vw,430px)] -translate-x-1/2 items-center justify-between gap-2.5 rounded-2xl border-2 border-[#FFD43B] bg-[#230D40] px-3.5 py-2.5 text-xs text-white shadow-[0_14px_38px_rgba(0,0,0,0.65)] ring-4 ring-[#942EFF]/35">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="relative shrink-0">
+                <img
+                  src={incomingInvite.fromAvatar || "/assets/avatars/avatar-default.jpg"}
+                  alt={incomingInvite.fromName}
+                  className="h-9 w-9 rounded-full object-cover ring-2 ring-[#FFD43B]"
+                />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#19E58B] ring-2 ring-[#230D40]" />
+              </div>
               <div className="min-w-0">
-                <p className="truncate font-extrabold text-[#FFD43B]">
-                  {incomingInvite.fromName} invited you!
-                </p>
-                <p className="truncate text-[11px] text-[#D8C9EA]">
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-[#FF9E24]/25 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#FFD43B]">
+                    Live Invite
+                  </span>
+                  <p className="truncate font-extrabold text-white">
+                    {incomingInvite.fromName}
+                  </p>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] font-semibold text-[#D8C9EA]">
                   Room {incomingInvite.roomCode}
                   {incomingInvite.game ? ` · ${incomingInvite.game.toUpperCase()}` : ""}
                 </p>
@@ -440,9 +489,9 @@ export function App() {
                   dismissInvite();
                   joinRoom(inv.roomCode, inv.game);
                 }}
-                className="rounded-xl bg-[#12C879] px-3 py-1.5 text-[11px] font-black text-[#052918] active:scale-95"
+                className="rounded-xl bg-[#12C879] px-3 py-1.5 text-[11px] font-black text-[#052918] shadow active:scale-95"
               >
-                Join
+                Join Now
               </button>
               <button
                 type="button"
@@ -463,6 +512,46 @@ export function App() {
           >
             <DoorOpen className="h-4 w-4 shrink-0 text-[#FFD43B]" />
             <span>{joinNotice}</span>
+          </div>
+        )}
+
+        {reconnectHint && (
+          <div className="fixed bottom-[92px] left-1/2 z-[75] flex w-[min(94vw,420px)] -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[#19E58B]/55 bg-[#1B0C33]/96 px-3.5 py-2.5 text-xs text-white shadow-[0_14px_36px_rgba(0,0,0,0.65)] lg:bottom-5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#19E58B]/75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#19E58B]" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-extrabold text-white">
+                  Rejoin Active Room #{reconnectHint.roomCode}
+                </p>
+                <p className="truncate text-[11px] font-semibold text-[#D8C9EA]">
+                  {reconnectHint.game ? reconnectHint.game.toUpperCase() : "Multiplayer Room"}
+                  {reconnectHint.phase === "playing" ? " · Match in progress" : " · Lobby open"}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => joinRoom(reconnectHint.roomCode, reconnectHint.game)}
+                className="rounded-xl bg-[#12C879] px-3 py-1.5 text-[11px] font-black text-[#052918] shadow active:scale-95"
+              >
+                Rejoin
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearRoomCache(reconnectHint.roomCode);
+                  setReconnectHint(null);
+                }}
+                className="rounded-lg bg-white/10 p-1 text-[#D8C9EA]"
+                aria-label="Dismiss reconnect banner"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -900,7 +989,10 @@ export function App() {
       {inGameView && me?.isSpectator && (
         <SpectatorBar
           seatedPlayers={snapshot.players.filter((p) => !p.isSpectator)}
+          spectators={snapshot.players.filter((p) => p.isSpectator)}
+          maxPlayers={snapshot.settings.maxPlayers}
           viewerId={snapshot.viewerId}
+          queuedForNextRound={Boolean(me.queuedForNextRound)}
           coins={coins}
           wagers={snapshot.wagers ?? []}
           isPlaying={snapshot.phase === "playing"}

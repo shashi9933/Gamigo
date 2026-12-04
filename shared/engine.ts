@@ -21,6 +21,7 @@ export interface Player {
   isHost: boolean;
   isBot: boolean;
   isSpectator: boolean;
+  queuedForNextRound?: boolean;
   isReady?: boolean;
   connected: boolean;
   botTakeover: boolean;
@@ -38,6 +39,7 @@ export interface RoomSettings {
   turnTimerSeconds: TurnTimerOption;
   allowSpectators: boolean;
   autoBotOnDisconnect: boolean;
+  isPublic?: boolean;
 }
 
 export interface GameModule<

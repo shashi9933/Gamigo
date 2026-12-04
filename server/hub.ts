@@ -15,9 +15,21 @@ export interface HubPresenceInput {
   game?: GameId | null;
   roomPhase?: string | null;
   isHost?: boolean;
+  isPublic?: boolean;
   playerCount?: number;
   maxPlayers?: number;
   friendIds?: string[];
+}
+
+export interface OpenPublicRoom {
+  roomCode: string;
+  game: GameId;
+  hostId: string;
+  hostName: string;
+  hostAvatar: string;
+  playerCount: number;
+  maxPlayers: number;
+  updatedAt: number;
 }
 
 export interface HubFriendSnapshot {
@@ -82,11 +94,17 @@ export function ensureHubSchema(sql: SqlStorage): void {
       game TEXT,
       room_phase TEXT,
       is_host INTEGER NOT NULL DEFAULT 0,
+      is_public INTEGER NOT NULL DEFAULT 1,
       player_count INTEGER NOT NULL DEFAULT 0,
       max_players INTEGER NOT NULL DEFAULT 0,
       updated_at INTEGER NOT NULL
     )
   `);
+  try {
+    sql.exec(`ALTER TABLE hub_presence ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    // Column already exists on newer tables
+  }
   sql.exec(`
     CREATE TABLE IF NOT EXISTS hub_friend_requests (
       id TEXT PRIMARY KEY,
@@ -191,8 +209,8 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
   sql.exec(
     `INSERT INTO hub_presence (
        player_id, friend_code, name, avatar, avatar_url, color,
-       status, room_code, game, room_phase, is_host, player_count, max_players, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       status, room_code, game, room_phase, is_host, is_public, player_count, max_players, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(player_id) DO UPDATE SET
        friend_code = excluded.friend_code,
        name = excluded.name,
@@ -204,6 +222,7 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
        game = excluded.game,
        room_phase = excluded.room_phase,
        is_host = excluded.is_host,
+       is_public = excluded.is_public,
        player_count = excluded.player_count,
        max_players = excluded.max_players,
        updated_at = excluded.updated_at`,
@@ -218,6 +237,7 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
     input.game ?? null,
     input.roomPhase ?? null,
     input.isHost ? 1 : 0,
+    input.isPublic === false ? 0 : 1,
     Math.max(0, Math.floor(input.playerCount ?? 0)),
     Math.max(0, Math.floor(input.maxPlayers ?? 0)),
     now
@@ -340,6 +360,59 @@ export function searchHubPlayers(sql: SqlStorage, query: string, viewerId: strin
         )
         .toArray();
   return rows.map((r) => rowToFriendSnapshot(r, now));
+}
+
+export function getOpenPublicRooms(sql: SqlStorage, viewerId: string): OpenPublicRoom[] {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const minFresh = now - PRESENCE_TTL_MS;
+  const rows = sql
+    .exec<{
+      player_id: string;
+      name: string;
+      avatar_url: string;
+      room_code: string;
+      game: string | null;
+      player_count: number;
+      max_players: number;
+      updated_at: number;
+    }>(
+      `SELECT player_id, name, avatar_url, room_code, game, player_count, max_players, updated_at
+       FROM hub_presence
+       WHERE status = 'in-room'
+         AND room_phase = 'lobby'
+         AND is_host = 1
+         AND is_public = 1
+         AND room_code IS NOT NULL
+         AND max_players > 0
+         AND player_count < max_players
+         AND updated_at >= ?
+         AND player_id != ?
+       ORDER BY updated_at DESC
+       LIMIT 16`,
+      minFresh,
+      viewerId
+    )
+    .toArray();
+
+  // Deduplicate by room_code just in case
+  const seenCodes = new Set<string>();
+  const rooms: OpenPublicRoom[] = [];
+  for (const r of rows) {
+    if (!r.room_code || seenCodes.has(r.room_code)) continue;
+    seenCodes.add(r.room_code);
+    rooms.push({
+      roomCode: r.room_code,
+      game: (r.game as GameId | null) ?? "uno",
+      hostId: r.player_id,
+      hostName: r.name,
+      hostAvatar: sanitizeAvatarUrl(r.avatar_url),
+      playerCount: Math.max(1, r.player_count),
+      maxPlayers: r.max_players,
+      updatedAt: r.updated_at
+    });
+  }
+  return rooms;
 }
 
 export function sendHubFriendRequest(

@@ -7,14 +7,13 @@ import {
   Bot,
   CheckCheck,
   Clock,
-  Flame,
   Gamepad2,
+  Globe,
   Home as HomeIcon,
   QrCode,
   Settings as SettingsIcon,
+  Shuffle,
   Sparkles,
-  Star,
-  Trophy,
   Users
 } from "lucide-react";
 import type { GameId } from "@shared/engine";
@@ -29,7 +28,12 @@ import {
 import { useFriends } from "../hooks/useFriends";
 import { formatRelativeTime, useDashboard } from "../hooks/useDashboard";
 import { useCareerStats } from "../hooks/useCareerStats";
-import { askToJoinFriendRoom, type Friend } from "../services/friendService";
+import {
+  askToJoinFriendRoom,
+  fetchOpenPublicRooms,
+  type Friend,
+  type OpenPublicRoom
+} from "../services/friendService";
 import { DashboardHeader } from "../components/dashboard/DashboardHeader";
 import { DashboardHero } from "../components/dashboard/DashboardHero";
 import {
@@ -52,7 +56,7 @@ import { BottomSheet } from "../components/common/BottomSheet";
 import { GameRulesModal } from "../components/common/GameRulesModal";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
-import { Friends } from "./Friends";
+import { Friends, type FriendFilterMode } from "./Friends";
 import { Stats } from "./Stats";
 
 interface HomeProps {
@@ -72,6 +76,7 @@ export function Home({
 }: HomeProps) {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [friendsInitialSection, setFriendsInitialSection] = useState<"friends" | "requests">("friends");
+  const [friendsInitialFilter, setFriendsInitialFilter] = useState<FriendFilterMode>("all");
 
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [createGameChoice, setCreateGameChoice] = useState<GameId>("uno");
@@ -89,7 +94,26 @@ export function Home({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [allGamesFolder, setAllGamesFolder] = useState<GameCollectionId | "all">("all");
   const [previewGameId, setPreviewGameId] = useState<GameId | null>(null);
+  const [openPublicRooms, setOpenPublicRooms] = useState<OpenPublicRoom[]>([]);
+  const [showPublicTables, setShowPublicTables] = useState(true);
+  const [loadingPublicRooms, setLoadingPublicRooms] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showPlayActionSheet) return;
+    let mounted = true;
+    setLoadingPublicRooms(true);
+    void fetchOpenPublicRooms(profile.playerId)
+      .then((rooms) => {
+        if (mounted) setOpenPublicRooms(rooms);
+      })
+      .finally(() => {
+        if (mounted) setLoadingPublicRooms(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [showPlayActionSheet, profile.playerId]);
 
   const navigateTab = (tab: NavTab) => {
     setActiveTab(tab);
@@ -114,6 +138,14 @@ export function Home({
     removeFriend,
     searchPlayers
   } = useFriends();
+
+  const onlineFriends = friends.filter((f) => f.status !== "offline");
+  const openFriendTables = onlineFriends.filter(
+    (f) =>
+      f.status === "in-room" &&
+      Boolean(f.roomCode) &&
+      (!f.maxPlayers || (f.playerCount ?? 1) < f.maxPlayers)
+  );
 
   const {
     coins,
@@ -254,7 +286,10 @@ export function Home({
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    if (item.id === "friends") setFriendsInitialSection("friends");
+                    if (item.id === "friends") {
+                      setFriendsInitialSection("friends");
+                      setFriendsInitialFilter("all");
+                    }
                     navigateTab(item.id);
                   }}
                   className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-bold transition ${
@@ -329,35 +364,14 @@ export function Home({
                 onCreateRoom={() => setShowCreateSheet(true)}
                 onJoinRoom={() => setShowJoinSheet(true)}
                 celebrating={heroCelebrating}
+                onlineFriends={onlineFriends}
+                totalFriendsCount={friends.length}
+                onOpenOnlineFriends={() => {
+                  setFriendsInitialSection("friends");
+                  setFriendsInitialFilter(onlineFriends.length > 0 ? "active" : "all");
+                  navigateTab("friends");
+                }}
               />
-
-              {/* Compact Career Summary Strip */}
-              <div className="mx-3 mt-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("stats")}
-                  className="gm-panel flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition active:scale-[0.99]"
-                >
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs font-extrabold">
-                    <span className="inline-flex items-center gap-1 text-[#FFD43B]">
-                      <Trophy className="h-3.5 w-3.5" />
-                      {stats.totalWins} Wins
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[#E9D5FF]">
-                      <Star className="h-3.5 w-3.5 fill-[#FFD43B] text-[#FFD43B]" />
-                      {stats.totalPoints.toLocaleString()} pts
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[#FF9E24]">
-                      <Flame className="h-3.5 w-3.5 fill-[#FF9E24]" />
-                      {stats.bestStreak} Streak
-                    </span>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#942EFF]/35 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                    <span>{rank.badge} Stats</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </span>
-                </button>
-              </div>
 
               <GameCarousel
                 winsByGame={winsByGame}
@@ -371,6 +385,7 @@ export function Home({
                 pendingRequestCount={requests.length}
                 onSeeAllFriends={() => {
                   setFriendsInitialSection("friends");
+                  setFriendsInitialFilter("all");
                   setActiveTab("friends");
                 }}
                 onAddFriend={() => setShowAddFriendSheet(true)}
@@ -533,6 +548,7 @@ export function Home({
               busyId={busyId}
               pendingJoinRoomCode={pendingJoinRoomCode}
               initialView={friendsInitialSection}
+              initialFilter={friendsInitialFilter}
               onBack={() => setActiveTab("home")}
               onOpenAddFriend={() => setShowAddFriendSheet(true)}
               onAcceptRequest={acceptRequest}
@@ -723,7 +739,10 @@ export function Home({
           activeTab={activeTab}
           pendingFriendCount={requests.length}
           onSelectTab={(tab) => {
-            if (tab === "friends") setFriendsInitialSection("friends");
+            if (tab === "friends") {
+              setFriendsInitialSection("friends");
+              setFriendsInitialFilter("all");
+            }
             navigateTab(tab);
           }}
           onCentralPlay={() => setShowPlayActionSheet(true)}
@@ -737,6 +756,157 @@ export function Home({
         title="Ready to Play?"
       >
         <div className="space-y-3">
+          {openFriendTables.length > 0 && (
+            <div className="space-y-2 rounded-2xl border border-[#19E58B]/40 bg-[#122624]/85 p-2.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#19E58B]">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[#19E58B]" />
+                  Open Friend Tables
+                </span>
+                <span className="text-[10px] font-bold text-[#A7F3D0]">
+                  1-Tap Join
+                </span>
+              </div>
+
+              {openFriendTables.slice(0, 2).map((friend) => {
+                const countLabel =
+                  friend.playerCount && friend.maxPlayers
+                    ? ` (${friend.playerCount}/${friend.maxPlayers})`
+                    : "";
+                const gameLabel = friend.currentGame
+                  ? friend.currentGame.toUpperCase()
+                  : "ROOM";
+                const requested =
+                  Boolean(pendingJoinRoomCode) &&
+                  pendingJoinRoomCode === friend.roomCode;
+
+                return (
+                  <button
+                    key={friend.id}
+                    type="button"
+                    disabled={requested}
+                    onClick={() => {
+                      setShowPlayActionSheet(false);
+                      void handleAskToJoinFriend(friend);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#170B2B]/90 px-3 py-2 text-left transition hover:border-[#19E58B]/60 active:scale-[0.99] disabled:opacity-75"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={friend.avatar}
+                        alt={friend.username}
+                        className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-[#19E58B]"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-white">
+                          Join {friend.username}&apos;s {gameLabel}
+                          {countLabel}
+                        </p>
+                        <p className="truncate text-[10px] font-semibold text-[#D8C9EA]">
+                          Room #{friend.roomCode} · Waiting in lobby
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black ${
+                        requested
+                          ? "bg-[#FFD43B]/20 text-[#FFD43B]"
+                          : "bg-[#12C879] text-[#052918]"
+                      }`}
+                    >
+                      {requested ? "Requested" : "Join"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Quick Open-Lobby Matchmaking (Public Tables Toggle + 1-Tap Random Open Room) */}
+          <div className="space-y-2 rounded-2xl border border-[#BD83FF]/35 bg-[#190933] p-2.5">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <button
+                type="button"
+                onClick={() => setShowPublicTables((v) => !v)}
+                className="flex items-center gap-1.5 text-left text-[11px] font-black uppercase tracking-wider text-[#BD83FF]"
+              >
+                <Globe className="h-3.5 w-3.5 text-[#19E58B]" />
+                <span>Live Public Tables ({openPublicRooms.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPublicTables((v) => !v)}
+                className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-extrabold text-[#E9D5FF]"
+              >
+                {showPublicTables ? "Hide" : "Show"}
+              </button>
+            </div>
+
+            {showPublicTables && (
+              <>
+                {openPublicRooms.length > 0 ? (
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosen =
+                          openPublicRooms[
+                            Math.floor(Math.random() * openPublicRooms.length)
+                          ]!;
+                        setShowPlayActionSheet(false);
+                        onJoinRoom(chosen.roomCode, chosen.game);
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#12C879] to-[#00D9A0] py-2.5 text-xs font-black text-[#052918] shadow active:scale-[0.98]"
+                    >
+                      <Shuffle className="h-3.5 w-3.5" />
+                      <span>Join Random Open Room</span>
+                    </button>
+
+                    <div className="max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+                      {openPublicRooms.slice(0, 4).map((room) => (
+                        <button
+                          key={room.roomCode}
+                          type="button"
+                          onClick={() => {
+                            setShowPlayActionSheet(false);
+                            onJoinRoom(room.roomCode, room.game);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#230D40] px-2.5 py-2 text-left transition hover:border-[#19E58B]/60 active:scale-[0.99]"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <img
+                              src={room.hostAvatar}
+                              alt={room.hostName}
+                              className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-[#19E58B]"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-white">
+                                {room.hostName}&apos;s {room.game.toUpperCase()} (
+                                {room.playerCount}/{room.maxPlayers})
+                              </p>
+                              <p className="truncate text-[10px] font-semibold text-[#D8C9EA]">
+                                Room #{room.roomCode} · Open Public Lobby
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-lg bg-[#942EFF] px-2.5 py-1 text-[10.5px] font-black text-white">
+                            Join
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="px-1 py-1 text-[11px] font-semibold text-[#D8C9EA]/80">
+                    {loadingPublicRooms
+                      ? "Scanning live public rooms..."
+                      : "No public lobbies open right now — Create Room below to host a Public table!"}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => {

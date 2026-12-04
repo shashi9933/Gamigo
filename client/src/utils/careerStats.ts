@@ -16,6 +16,8 @@ export interface RecordedMatchReward {
   won: boolean;
   pointsEarned: number;
   coinsEarned: number;
+  xpEarned: number;
+  mvpBadge?: { title: string; emoji: string; bonusXp: number; bonusCoins: number };
   newStreak: number;
   newlyUnlockedAchievements: { id: string; title: string; badge: string; rewardCoins: number }[];
   recordedAt: number;
@@ -171,6 +173,8 @@ export interface RecordMatchInput {
   gameScore: number;
   pointsEarned: number;
   baseCoinsEarned: number;
+  xpEarned?: number;
+  mvpBadge?: { title: string; emoji: string; bonusXp: number; bonusCoins: number };
   playersCount: number;
   opponentNames: string[];
   winnerNames: string[];
@@ -243,6 +247,9 @@ export function recordMatchIntoCareer(
       : {})
   };
 
+  const xpEarned =
+    (input.xpEarned ?? (input.won ? 60 : 20)) + (input.mvpBadge?.bonusXp ?? 0);
+
   const provisionalStats: CareerStatsState = {
     totalGames: prev.totalGames + 1,
     totalWins: prev.totalWins + (input.won ? 1 : 0),
@@ -251,7 +258,7 @@ export function recordMatchIntoCareer(
     totalCoinsEarned: prev.totalCoinsEarned,
     currentStreak: nextStreak,
     bestStreak: nextBestStreak,
-    xp: prev.xp + (input.won ? 60 : 20),
+    xp: prev.xp + xpEarned,
     perGame: {
       ...prev.perGame,
       [input.game]: updatedGame
@@ -281,7 +288,11 @@ export function recordMatchIntoCareer(
     }
   }
 
-  const totalCoinsEarned = input.baseCoinsEarned + streakBonusCoins + achievementCoins;
+  const totalCoinsEarned =
+    input.baseCoinsEarned +
+    streakBonusCoins +
+    achievementCoins +
+    (input.mvpBadge?.bonusCoins ?? 0);
 
   const historyEntry: MatchHistoryEntry = {
     id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -313,6 +324,8 @@ export function recordMatchIntoCareer(
     won: input.won,
     pointsEarned: input.pointsEarned,
     coinsEarned: totalCoinsEarned,
+    xpEarned,
+    ...(input.mvpBadge ? { mvpBadge: input.mvpBadge } : {}),
     newStreak: nextStreak,
     newlyUnlockedAchievements: newlyUnlocked,
     recordedAt: Date.now()

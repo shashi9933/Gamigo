@@ -1,3 +1,7 @@
+import {
+  computeDeductionBadges,
+  type DeductionMvpBadge
+} from "@shared/games/deductionHighlights";
 import type { RoomSnapshot } from "@shared/protocol";
 import type { RecordMatchInput } from "./careerStats";
 
@@ -27,6 +31,8 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
   let biggestPot: number | undefined;
   let wordsSolved: number | undefined;
   let winnerIds: string[] = [];
+  let mvpBadge: DeductionMvpBadge | undefined;
+  let xpEarned: number | undefined;
 
   switch (gs.game) {
     case "uno": {
@@ -123,8 +129,10 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);
       gameScore = s.scores[me.id] ?? 0;
+      mvpBadge = computeDeductionBadges({ game: "imposter", state: s })[me.id];
+      xpEarned = won ? 75 : 35;
       const roleTag = s.knownImposterIds.includes(me.id) ? "Imposter" : "Crew";
-      highlight = `${roleTag} · ${s.clues.length} clues`;
+      highlight = `${mvpBadge ? `${mvpBadge.emoji} ${mvpBadge.title} · ` : ""}${roleTag} · ${s.clues.length} clues`;
       break;
     }
     case "spyfall": {
@@ -132,8 +140,10 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);
       gameScore = s.scores[me.id] ?? 0;
+      mvpBadge = computeDeductionBadges({ game: "spyfall", state: s })[me.id];
+      xpEarned = won ? 75 : 35;
       const roleTag = s.knownSpyIds.includes(me.id) ? "Spy" : "Agent";
-      highlight = `${roleTag}${s.secretLocationName ? ` · ${s.secretLocationName}` : ""}`;
+      highlight = `${mvpBadge ? `${mvpBadge.emoji} ${mvpBadge.title} · ` : ""}${roleTag}${s.secretLocationName ? ` · ${s.secretLocationName}` : ""}`;
       break;
     }
     case "werewolf": {
@@ -141,7 +151,9 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);
       gameScore = s.scores[me.id] ?? 0;
-      highlight = `${s.config.variant === "one_night" ? "One Night" : `Cycle ${s.roundNumber}`}`;
+      mvpBadge = computeDeductionBadges({ game: "werewolf", state: s })[me.id];
+      xpEarned = won ? 80 : 35;
+      highlight = `${mvpBadge ? `${mvpBadge.emoji} ${mvpBadge.title} · ` : ""}${s.config.variant === "one_night" ? "One Night" : `Cycle ${s.roundNumber}`}`;
       break;
     }
     case "mafia": {
@@ -149,7 +161,9 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);
       gameScore = s.scores[me.id] ?? 0;
-      highlight = `Round ${s.roundNumber} · ${s.history.length} events`;
+      mvpBadge = computeDeductionBadges({ game: "mafia", state: s })[me.id];
+      xpEarned = won ? 80 : 35;
+      highlight = `${mvpBadge ? `${mvpBadge.emoji} ${mvpBadge.title} · ` : ""}Round ${s.roundNumber} · ${s.history.length} events`;
       break;
     }
   }
@@ -171,6 +185,8 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
     gameScore,
     pointsEarned,
     baseCoinsEarned,
+    ...(xpEarned ? { xpEarned } : {}),
+    ...(mvpBadge ? { mvpBadge } : {}),
     playersCount: seated.length,
     opponentNames: opponents,
     winnerNames,

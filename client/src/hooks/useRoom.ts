@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PartySocket from "partysocket";
+import type { GameId } from "@shared/engine";
 import type {
   ChatMessage,
   ClientMessage,
@@ -63,6 +64,14 @@ function loadRoomCache(roomCode: string | null): CachedRoomPayload | null {
   }
 }
 
+export interface ReconnectRoomHint {
+  roomCode: string;
+  game?: GameId;
+  phase?: RoomSnapshot["phase"];
+  playerCount?: number;
+  savedAt: number;
+}
+
 function saveRoomCache(
   roomCode: string | null,
   snapshot: RoomSnapshot | null,
@@ -80,6 +89,20 @@ function saveRoomCache(
     window.localStorage.setItem(key, serialized);
   } catch {
     // Ignore quota errors
+  }
+
+  const seatedCount = snapshot.players.filter((p) => !p.isSpectator).length;
+  const activeHint: ReconnectRoomHint = {
+    roomCode: roomCode.toUpperCase(),
+    game: snapshot.selectedGame,
+    phase: snapshot.phase,
+    playerCount: seatedCount,
+    savedAt: Date.now()
+  };
+  try {
+    window.localStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(activeHint));
+  } catch {
+    // Ignore
   }
 }
 
@@ -116,17 +139,34 @@ export function saveActiveRoomCode(roomCode: string): void {
 export function loadActiveRoomCode(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw =
-      window.sessionStorage.getItem(ACTIVE_ROOM_KEY) ??
-      window.localStorage.getItem(ACTIVE_ROOM_KEY);
+    const raw = window.sessionStorage.getItem(ACTIVE_ROOM_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { roomCode?: string; savedAt?: number };
     if (!parsed.roomCode || !parsed.savedAt) return null;
     if (Date.now() - parsed.savedAt > CACHE_TTL_MS) {
-      clearRoomCache(parsed.roomCode);
+      window.sessionStorage.removeItem(ACTIVE_ROOM_KEY);
       return null;
     }
     return parsed.roomCode;
+  } catch {
+    return null;
+  }
+}
+
+export function loadReconnectRoomHint(): ReconnectRoomHint | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw =
+      window.localStorage.getItem(ACTIVE_ROOM_KEY) ??
+      window.sessionStorage.getItem(ACTIVE_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ReconnectRoomHint;
+    if (!parsed?.roomCode || !parsed?.savedAt) return null;
+    if (Date.now() - parsed.savedAt > CACHE_TTL_MS) {
+      clearRoomCache(parsed.roomCode);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -330,7 +370,8 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
             : msg.snapshot.players;
 
         const prevChat = chatRef.current;
-        const mergedChat =
+        const incomingIds = new Set(msg.snapshot.chat.map((c) => c.id));
+        const mergedTail =
           prevChat.length > 0
             ? msg.snapshot.chat.map((c) => {
                 if (c.audioData) return c;
@@ -338,11 +379,23 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
                 return old?.audioData ? { ...c, audioData: old.audioData } : c;
               })
             : msg.snapshot.chat;
+        const keptOlder =
+          prevChat.length > 0 && msg.snapshot.phase === "playing"
+            ? prevChat.filter((c) => !incomingIds.has(c.id)).slice(-28)
+            : [];
+        const mergedChat = [...keptOlder, ...mergedTail].slice(-40);
 
-        const mergedSnapshot: RoomSnapshot =
-          mergedPlayers === msg.snapshot.players && mergedChat === msg.snapshot.chat
-            ? msg.snapshot
-            : { ...msg.snapshot, players: mergedPlayers, chat: mergedChat };
+        const prevConfigs = snapshotRef.current?.gameConfigs;
+        const mergedConfigs = prevConfigs
+          ? { ...prevConfigs, ...msg.snapshot.gameConfigs }
+          : msg.snapshot.gameConfigs;
+
+        const mergedSnapshot: RoomSnapshot = {
+          ...msg.snapshot,
+          gameConfigs: mergedConfigs,
+          players: mergedPlayers,
+          chat: mergedChat
+        };
 
         syncPlayerAvatarCache(mergedSnapshot.players);
         setSnapshot(mergedSnapshot);

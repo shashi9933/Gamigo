@@ -10,7 +10,12 @@ import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
-import { Dice3D } from "../components/gameplay/shared/Dice3D";
+import {
+  DICE_ROLL_DURATION_MS,
+  Dice3D,
+  MiniDie3D,
+  useDiceLifecycle
+} from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { resolveAvatarVoiceState } from "../components/gameplay/shared/GamePlayerAvatar";
@@ -495,6 +500,7 @@ export function SnakesBoard({
   const [isAnimating, setIsAnimating] = useState(false);
   const [animBanner, setAnimBanner] = useState<string | null>(null);
   const [boardShake, setBoardShake] = useState(false);
+  const [rollSpotlightId, setRollSpotlightId] = useState<string | null>(null);
 
   const completedSeqRef = useRef<number>(state.lastMove?.seq ?? 0);
   const roundRef = useRef<number>(state.roundNumber);
@@ -504,6 +510,47 @@ export function SnakesBoard({
   const tokenElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const tokenHopElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const flashElRef = useRef<HTMLDivElement | null>(null);
+  const lastRollAtRef = useRef<number>(0);
+  const optimisticSpotlightSeqRef = useRef<number>(state.rollSeq);
+  const oppRollSeqRef = useRef<number>(state.rollSeq);
+  const spotlightTimerRef = useRef<number | null>(null);
+
+  const openSpotlight = useCallback((rollerId: string) => {
+    lastRollAtRef.current = performance.now();
+    setRollSpotlightId(rollerId);
+    if (spotlightTimerRef.current !== null) {
+      window.clearTimeout(spotlightTimerRef.current);
+    }
+    spotlightTimerRef.current = window.setTimeout(() => {
+      spotlightTimerRef.current = null;
+      setRollSpotlightId(null);
+    }, DICE_ROLL_DURATION_MS + 300);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (spotlightTimerRef.current !== null) {
+        window.clearTimeout(spotlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Must run BEFORE the pawn-hop layout effect so lastRollAtRef is stamped for opponent/bot rolls
+  useLayoutEffect(() => {
+    if (state.rollSeq <= oppRollSeqRef.current) {
+      oppRollSeqRef.current = state.rollSeq;
+      return;
+    }
+    oppRollSeqRef.current = state.rollSeq;
+    if (optimisticSpotlightSeqRef.current === state.rollSeq) {
+      return;
+    }
+    const roller = state.lastMove?.playerId ?? visualTurnId;
+    if (roller) {
+      playSound("dice_roll");
+      openSpotlight(roller);
+    }
+  }, [state.rollSeq, state.lastMove?.playerId, visualTurnId, openSpotlight]);
   const metaRef = useRef({
     players,
     viewerId,
@@ -662,7 +709,7 @@ export function SnakesBoard({
     let prevX = startX;
     let prevY = startY;
 
-    const HOP_MS = 148;
+    const HOP_MS = 210;
     move.steps.forEach((sq) => {
       const [nx, ny] = squareToPct(sq, curSide);
       segments.push({
@@ -700,7 +747,7 @@ export function SnakesBoard({
         segments.push({
           kind: "hop",
           startMs: tCursor,
-          endMs: tCursor + 130,
+          endMs: tCursor + 185,
           x0: prevX,
           y0: prevY,
           x1: nx,
@@ -709,7 +756,7 @@ export function SnakesBoard({
         });
         prevX = nx;
         prevY = ny;
-        tCursor += 130;
+        tCursor += 185;
       }
     }
 
@@ -722,7 +769,7 @@ export function SnakesBoard({
         0,
         snakesList.findIndex((s) => s.from === jump.from && s.to === jump.to)
       );
-      const glideDuration = jump.kind === "ladder" ? 680 : 800;
+      const glideDuration = jump.kind === "ladder" ? 780 : 920;
 
       segments.push({
         kind: "pause",
@@ -803,11 +850,16 @@ export function SnakesBoard({
       }
     };
 
+    const rollWaitMs = Math.max(
+      0,
+      DICE_ROLL_DURATION_MS + 250 - (performance.now() - lastRollAtRef.current)
+    );
+
     sched(() => {
       setAnimBanner(`${moverName} rolled ${move.dice}`);
-    }, 930);
+    }, rollWaitMs);
 
-    // Start single smooth 60/120fps rAF loop after 3D dice settle
+    // Start single smooth 60/120fps rAF loop after 1.65s 3D dice settle
     let walkCompleted = false;
     const runFinish = () => {
       if (walkCompleted) return;
@@ -838,7 +890,10 @@ export function SnakesBoard({
           lastSegIdx = segIdx;
           seg.onEnter?.();
           if (seg.kind === "hop") {
-            playSound("tile");
+            playSound("wood_tap");
+            if (move.playerId === metaRef.current.viewerId) {
+              triggerHaptic(6);
+            }
             const flashEl = flashElRef.current;
             if (flashEl) {
               const half = 50 / curSide;
@@ -859,9 +914,12 @@ export function SnakesBoard({
           const gx = seg.x0 + (seg.x1 - seg.x0) * eased;
           const gy = seg.y0 + (seg.y1 - seg.y0) * eased;
           const hopArc = Math.sin(Math.PI * rawT);
+          const squash = rawT > 0.86 ? Math.sin(((rawT - 0.86) / 0.14) * Math.PI) : 0;
+          const sx = 1 + hopArc * 0.13 + squash * 0.08;
+          const sy = 1 + hopArc * 0.18 - squash * 0.08;
           if (el) el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
           if (hopInner) {
-            hopInner.style.transform = `translate3d(-50%, calc(-52% - ${(hopArc * 10).toFixed(1)}px), 0) scale(${(1 + hopArc * 0.14).toFixed(3)})`;
+            hopInner.style.transform = `translate3d(-50%, calc(-52% - ${(hopArc * 13).toFixed(1)}px), 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
           }
           if (flashElRef.current) {
             flashElRef.current.style.opacity = String(Math.max(0, 0.42 * (1 - rawT)));
@@ -876,8 +934,12 @@ export function SnakesBoard({
             seg.jumpKind === "ladder"
               ? [seg.x0 + (seg.x1 - seg.x0) * eased, seg.y0 + (seg.y1 - seg.y0) * eased]
               : sampleSnakeCurve(seg.x0, seg.y0, seg.x1, seg.y1, seg.snakeIdx, eased);
+          const climbPulse =
+            seg.jumpKind === "ladder" ? Math.abs(Math.sin(rawT * Math.PI * 3)) * 0.06 : 0;
           if (el) el.style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
-          if (hopInner) hopInner.style.transform = "translate3d(-50%, -52%, 0) scale(1.06)";
+          if (hopInner) {
+            hopInner.style.transform = `translate3d(-50%, -52%, 0) scale(${(1.06 + climbPulse).toFixed(3)})`;
+          }
           if (flashElRef.current) flashElRef.current.style.opacity = "0";
         }
 
@@ -890,7 +952,7 @@ export function SnakesBoard({
       };
 
       rafRef.current = window.requestAnimationFrame(stepFrame);
-    }, 960);
+    }, rollWaitMs + 25);
 
     // Watchdog: guarantee animation unlocks even if rAF pauses on mobile OS
     sched(() => {
@@ -900,7 +962,7 @@ export function SnakesBoard({
         rafRef.current = null;
       }
       runFinish();
-    }, 960 + totalWalkMs + 600);
+    }, rollWaitMs + totalWalkMs + 600);
 
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
@@ -944,23 +1006,17 @@ export function SnakesBoard({
 
   const onBoardPlayers = displayPlayers.filter((d) => d.showOnBoard);
 
-  const handleRoll = useCallback(() => {
-    playSound("tile");
-    triggerHaptic(10);
-    sendGameAction({ type: "roll_dice" });
-  }, [sendGameAction]);
-
   const activeDisplayTurnId =
     isAnimating && state.lastMove ? state.lastMove.playerId : visualTurnId;
-  const oppRollSeqRef = useRef<number>(state.rollSeq);
-  useEffect(() => {
-    if (state.rollSeq > oppRollSeqRef.current) {
-      oppRollSeqRef.current = state.rollSeq;
-      if (activeDisplayTurnId && activeDisplayTurnId !== viewerId) {
-        playSound("tile");
-      }
-    }
-  }, [state.rollSeq, activeDisplayTurnId, viewerId]);
+
+  const handleRoll = useCallback(() => {
+    optimisticSpotlightSeqRef.current = state.rollSeq + 1;
+    playSound("dice_roll");
+    triggerHaptic(14);
+    openSpotlight(viewerId);
+    sendGameAction({ type: "roll_dice" });
+  }, [sendGameAction, state.rollSeq, openSpotlight, viewerId]);
+
   const activePlayerObj = activeDisplayTurnId
     ? state.players[activeDisplayTurnId]
     : undefined;
@@ -971,6 +1027,15 @@ export function SnakesBoard({
   const activeGotiColor = activePlayerObj
     ? getGotiStyle(activePlayerObj.slotIndex).fill
     : "#FFD43B";
+
+  const snakesDice = useDiceLifecycle({
+    value: state.diceValue,
+    rollSeq: state.rollSeq,
+    turnKey: activeDisplayTurnId,
+    canRoll: isMyTurn && !handoffPending,
+    isBusy: isAnimating || handoffPending,
+    onRoll: handleRoll
+  });
 
   const staticJumpShapes = useMemo(() => {
     const ladders = state.jumps
@@ -1027,6 +1092,42 @@ export function SnakesBoard({
               {animBanner}
             </div>
           )}
+
+          {/* Center Dice Roll Spotlight — makes every player's 1.65s roll visible */}
+          {rollSpotlightId &&
+            state.players[rollSpotlightId] &&
+            state.phase === "playing" && (
+              <div className="pointer-events-none absolute left-1/2 top-1/2 z-[45] flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-2xl border-2 border-[#FFD43B] bg-[#170B2B]/96 px-4 py-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.85)]">
+                <img
+                  src={resolvePlayerAvatarUrl(rollSpotlightId, viewerId, viewerAvatarUrl)}
+                  alt=""
+                  style={{
+                    borderColor: getGotiStyle(state.players[rollSpotlightId]!.slotIndex).fill
+                  }}
+                  className="h-9 w-9 rounded-full border-2 object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="max-w-[100px] truncate text-xs font-extrabold text-white">
+                    {rollSpotlightId === viewerId
+                      ? "You"
+                      : players.find((p) => p.id === rollSpotlightId)?.name ?? "Player"}
+                  </p>
+                  <p className="text-[10px] font-black uppercase tracking-wider text-[#FFD43B]">
+                    {snakesDice.isRolling
+                      ? "Rolling..."
+                      : `Rolled ${snakesDice.displayFace}!`}
+                  </p>
+                </div>
+                <MiniDie3D
+                  value={snakesDice.displayFace}
+                  size="lg"
+                  playerColor={getGotiStyle(state.players[rollSpotlightId]!.slotIndex).fill}
+                  lifecycle={snakesDice.lifecycle}
+                  spinCount={snakesDice.spinCount}
+                  glow
+                />
+              </div>
+            )}
 
           <SnakesStaticLayer
             side={side}
@@ -1236,12 +1337,13 @@ export function SnakesBoard({
           canRoll={isMyTurn && !handoffPending}
           isBusy={isAnimating || handoffPending}
           playerColor={activeGotiColor}
+          controlled={snakesDice}
           statusSubtext={
             activeDisplayTurnId === viewerId
               ? isAnimating
                 ? "Moving goti..."
                 : undefined
-              : `${activePlayerName} ${isAnimating ? `rolled ${state.diceValue ?? ""}` : "rolling..."}`
+              : `${activePlayerName} ${snakesDice.isRolling ? "rolling..." : isAnimating ? `rolled ${state.diceValue ?? ""}` : "rolling..."}`
           }
           onRoll={handleRoll}
         />

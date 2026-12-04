@@ -506,7 +506,7 @@ export function ChatDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/70 sm:items-center sm:p-4">
       <div className="glass-panel flex h-[78dvh] w-full flex-col rounded-t-3xl p-4 shadow-2xl sm:h-[580px] sm:max-w-sm sm:rounded-3xl">
         {/* Header + Live Voice Controls */}
         <div className="flex items-center justify-between gap-2 pb-2">

@@ -9,6 +9,8 @@ interface UnoCard3DProps {
   matchesTable?: boolean;
   selected?: boolean;
   disabled?: boolean;
+  dealFlip?: boolean;
+  dealDelayMs?: number;
   onClick?: () => void;
 }
 
@@ -18,6 +20,22 @@ const COLOR_HEX: Record<UnoColor | "wild", string> = {
   green: "#12C879",
   yellow: "#FFD43B",
   wild: "#24202B"
+};
+
+const SOLID_GRADIENT_BRIGHT: Record<UnoColor | "wild", string> = {
+  red: "linear-gradient(155deg, #FF5A70 0%, #E81C3A 54%, #9E0A24 100%)",
+  blue: "linear-gradient(155deg, #3DA4FF 0%, #1672F0 54%, #0B3E99 100%)",
+  green: "linear-gradient(155deg, #2EE69B 0%, #0EA866 54%, #075E39 100%)",
+  yellow: "linear-gradient(155deg, #FFE866 0%, #F5B800 58%, #B87600 100%)",
+  wild: "linear-gradient(155deg, #3A3248 0%, #1F1829 56%, #0E0916 100%)"
+};
+
+const SOLID_GRADIENT_MUTED: Record<UnoColor | "wild", string> = {
+  red: "linear-gradient(155deg, #C72C42 0%, #96162A 56%, #5E0A17 100%)",
+  blue: "linear-gradient(155deg, #2564B8 0%, #15458A 56%, #0B2552 100%)",
+  green: "linear-gradient(155deg, #219162 0%, #126643 56%, #093B26 100%)",
+  yellow: "linear-gradient(155deg, #CC9E1E 0%, #9E730B 58%, #6B4C04 100%)",
+  wild: "linear-gradient(155deg, #2B2436 0%, #191422 56%, #0C0912 100%)"
 };
 
 const HC_SYMBOLS: Record<UnoColor | "wild", string> = {
@@ -57,6 +75,8 @@ export function UnoCard3D({
   matchesTable = false,
   selected = false,
   disabled = false,
+  dealFlip = false,
+  dealDelayMs = 0,
   onClick
 }: UnoCard3DProps) {
   // Uniform sizing for hand cards matching horizontal dock spec
@@ -72,31 +92,51 @@ export function UnoCard3D({
   const isYellow = card.color === "yellow";
   const isWild = card.color === "wild";
   const glowColor = isWild ? "#60A5FA" : bg;
+  const mutedCard = disabled && !matchesTable;
+  const solidGradient = mutedCard
+    ? SOLID_GRADIENT_MUTED[card.color]
+    : SOLID_GRADIENT_BRIGHT[card.color];
 
   const boxShadow = playable
-    ? `0 0 0 2.5px #FFFFFF, 0 8px 20px ${glowColor}AA, 0 0 18px rgba(96, 165, 250, 0.45)`
+    ? `-4px 10px 20px rgba(0, 0, 0, 0.78), 0 4px 0 #FDE68A, 0 0 0 2.5px #FFFFFF, 0 0 20px ${glowColor}BB, inset 0 2px 2px rgba(255, 255, 255, 0.78)`
     : matchesTable
-      ? `0 0 0 1.5px rgba(255,255,255,0.65), 0 0 14px ${glowColor}88`
+      ? `-4px 7px 15px rgba(0, 0, 0, 0.72), 0 4px 0 #E2E8F0, 0 0 0 1.5px #FFFFFF, 0 0 14px ${glowColor}88, inset 0 2px 1.5px rgba(255, 255, 255, 0.65)`
       : undefined;
 
   const content = (
     <div
-      style={{ backgroundColor: bg, boxShadow }}
-      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[2.5px] border-white select-none transition-transform duration-150 ease-out ${dims} ${
-        playable ? "-translate-y-3.5 cursor-pointer" : matchesTable ? "-translate-y-1" : ""
-      } ${selected ? "!-translate-y-5 ring-4 ring-[#FFD43B]" : ""} ${
-        disabled && !matchesTable ? "opacity-65" : disabled ? "opacity-85" : ""
-      }`}
+      style={{
+        background: solidGradient,
+        boxShadow,
+        animationDelay: dealFlip ? `${dealDelayMs}ms` : undefined
+      }}
+      className={`uno-card-3d relative flex flex-col items-center justify-center overflow-hidden border-[2.5px] border-[#FFFFFF] select-none transition-transform duration-200 ease-out ${dims} ${
+        dealFlip ? "animate-uno-card-deal-flip" : ""
+      } ${
+        playable
+          ? "uno-card-3d-playable -translate-y-3.5 cursor-pointer"
+          : matchesTable
+            ? "-translate-y-1"
+            : ""
+      } ${selected ? "!-translate-y-5 ring-4 ring-[#FFD43B]" : ""}`}
     >
-      {/* Glossy top-left sheen */}
+      {/* Diagonal glossy 3D specular sheen — strictly non-transparent card body */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-4 -top-4 h-14 w-20 rotate-12 rounded-full bg-white/20"
+        style={{
+          background:
+            "linear-gradient(132deg, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.16) 24%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.18) 100%)"
+        }}
+        className="pointer-events-none absolute inset-0"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-5 -top-5 h-16 w-24 rotate-12 rounded-full bg-white/25"
       />
 
       {/* Top-left corner index — kept bold & tight at left edge for overlapping fan readability */}
       <span
-        className={`absolute left-1.5 top-1 font-display text-[11px] font-black leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] ${
+        className={`absolute left-1.5 top-1 z-10 font-display text-[11px] font-black leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)] ${
           isYellow ? "text-[#2B1700]" : "text-white"
         }`}
       >
@@ -104,11 +144,11 @@ export function UnoCard3D({
         {highContrast ? ` ${HC_SYMBOLS[card.color]}` : ""}
       </span>
 
-      {/* White tilted oval */}
+      {/* Solid Crisp Tilted Oval */}
       <div
-        className={`flex items-center justify-center rounded-full border-2 border-white/85 shadow-inner ${
+        className={`relative z-10 flex items-center justify-center rounded-full border-2 border-[#FFFFFF] bg-[#F8FAFC] shadow-[inset_0_2px_4px_rgba(0,0,0,0.22),0_2px_6px_rgba(0,0,0,0.3)] ${
           size === "lg" ? "h-16 w-12 -rotate-12" : "h-12 w-9 -rotate-12"
-        } ${isWild ? "bg-white" : "bg-white/95"}`}
+        }`}
       >
         {isWild ? (
           <div className="flex flex-col items-center">

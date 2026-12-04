@@ -49,8 +49,13 @@ export type SoundEffect =
   | "card"
   | "chip"
   | "tile"
+  | "wood_tap"
+  | "tick"
+  | "tick_urgent"
+  | "dice_roll"
   | "chat"
   | "turn"
+  | "invite"
   | "uno"
   | "win"
   | "error"
@@ -98,6 +103,71 @@ export function playSound(effect: SoundEffect): void {
         osc.start(now);
         osc.stop(now + 0.065);
         break;
+      case "wood_tap": {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(255, now);
+        osc.frequency.exponentialRampToValueAtTime(118, now + 0.038);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.044);
+        osc.start(now);
+        osc.stop(now + 0.048);
+
+        const knockOsc = ctx.createOscillator();
+        const knockGain = ctx.createGain();
+        knockOsc.type = "sine";
+        knockOsc.frequency.setValueAtTime(690, now);
+        knockOsc.frequency.exponentialRampToValueAtTime(320, now + 0.022);
+        knockGain.gain.setValueAtTime(0.055, now);
+        knockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+        knockOsc.connect(knockGain);
+        knockGain.connect(ctx.destination);
+        knockOsc.start(now);
+        knockOsc.stop(now + 0.03);
+        break;
+      }
+      case "tick":
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.025);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+        osc.start(now);
+        osc.stop(now + 0.035);
+        break;
+      case "tick_urgent":
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(860, now + 0.035);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.start(now);
+        osc.stop(now + 0.05);
+        break;
+      case "dice_roll": {
+        // Multi-tap wooden dice rattle followed by a soft table settle thud
+        osc.disconnect();
+        gain.disconnect();
+        const clicks = [0, 0.14, 0.3, 0.5, 0.74, 1.04, 1.48];
+        clicks.forEach((offset, idx) => {
+          const clickOsc = ctx.createOscillator();
+          const clickGain = ctx.createGain();
+          const t = now + offset;
+          const isFinal = idx === clicks.length - 1;
+          clickOsc.type = isFinal ? "triangle" : "sine";
+          clickOsc.frequency.setValueAtTime(
+            isFinal ? 210 : 620 + (idx % 3) * 140,
+            t
+          );
+          clickOsc.frequency.exponentialRampToValueAtTime(isFinal ? 95 : 290, t + 0.045);
+          clickGain.gain.setValueAtTime(isFinal ? 0.14 : 0.065, t);
+          clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+          clickOsc.connect(clickGain);
+          clickGain.connect(ctx.destination);
+          clickOsc.start(t);
+          clickOsc.stop(t + 0.06);
+        });
+        break;
+      }
       case "chat":
         osc.type = "sine";
         osc.frequency.setValueAtTime(740, now);
@@ -116,6 +186,17 @@ export function playSound(effect: SoundEffect): void {
         osc.start(now);
         osc.stop(now + 0.23);
         break;
+      case "invite": {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(659.25, now);
+        osc.frequency.setValueAtTime(880, now + 0.09);
+        osc.frequency.setValueAtTime(1174.66, now + 0.18);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.start(now);
+        osc.stop(now + 0.44);
+        break;
+      }
       case "uno":
         osc.type = "square";
         osc.frequency.setValueAtTime(660, now);
@@ -187,11 +268,11 @@ export function playSound(effect: SoundEffect): void {
   }
 }
 
-export function triggerHaptic(ms = 15): void {
+export function triggerHaptic(pattern: number | number[] = 15): void {
   if (!hapticsEnabledGlobal) return;
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
     try {
-      navigator.vibrate(ms);
+      navigator.vibrate(pattern);
     } catch {
       // Ignore on unsupported browsers
     }

@@ -51,11 +51,10 @@
 }
 
 .gm-panel {
-  background: linear-gradient(165deg, rgba(66, 27, 112, 0.72) 0%, rgba(42, 16, 77, 0.88) 100%);
-  border: 1px solid rgba(189, 131, 255, 0.22);
+  background: linear-gradient(165deg, rgba(66, 27, 112, 0.94) 0%, rgba(42, 16, 77, 0.98) 100%);
+  border: 1px solid rgba(189, 131, 255, 0.24);
   border-radius: var(--gm-radius-card);
   box-shadow: var(--gm-shadow);
-  backdrop-filter: blur(14px);
 }
 
 .gm-create-btn {
@@ -217,6 +216,10 @@
 
 .animate-gm-hero-float {
   animation: gmFloatHero 3s ease-in-out infinite;
+}
+
+.animate-gm-hero-float-slow {
+  animation: gmFloatHero 4.4s ease-in-out 0.6s infinite;
 }
 
 .animate-gm-ambient {

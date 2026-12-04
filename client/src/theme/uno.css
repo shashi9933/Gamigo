@@ -28,16 +28,22 @@
 
 .uno-card-3d {
   box-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.48),
-    inset 0 2px 3px rgba(255, 255, 255, 0.45);
-  transition: transform 0.18s ease;
+    -4px 6px 14px rgba(0, 0, 0, 0.72),
+    0 4px 0 #cbd5e1,
+    0 6px 10px rgba(0, 0, 0, 0.55),
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.34);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  backface-visibility: hidden;
 }
 
 .uno-card-3d-playable {
   box-shadow:
-    0 0 18px rgba(255, 212, 59, 0.55),
-    0 10px 20px rgba(0, 0, 0, 0.52),
-    inset 0 2px 3px rgba(255, 255, 255, 0.55);
+    -4px 10px 20px rgba(0, 0, 0, 0.76),
+    0 4px 0 #fde68a,
+    0 0 18px rgba(255, 212, 59, 0.6),
+    inset 0 2px 2px rgba(255, 255, 255, 0.78),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.32);
 }
 
 .uno-action-primary {
@@ -107,5 +113,25 @@
 
 .animate-uno-card-draw {
   animation: gmUnoCardDrawSlow 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes gmUnoCardHandDealFlip {
+  0% {
+    opacity: 0;
+    transform: perspective(640px) translate3d(0, -48px, 0) rotateY(150deg) scale(0.76);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(640px) translate3d(0, -4px, 0) rotateY(-10deg) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(640px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
+  }
+}
+
+.animate-uno-card-deal-flip {
+  animation: gmUnoCardHandDealFlip 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }

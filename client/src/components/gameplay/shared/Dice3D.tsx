@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 
+export const DICE_ROLL_DURATION_MS = 1650;
+
 export type DiceLifecyclePhase = "waiting" | "rolling" | "landed" | "rolled-six";
 
-interface Dice3DProps {
+export interface Dice3DProps {
   value: number | null;
   rollSeq?: number;
   turnKey?: string;
@@ -13,6 +15,7 @@ interface Dice3DProps {
   statusSubtext?: string;
   rollingLabel?: string;
   onRoll: () => void;
+  controlled?: ReturnType<typeof useDiceLifecycle>;
 }
 
 const PIPS: Record<number, number[]> = {
@@ -59,6 +62,8 @@ export function useDiceLifecycle({
   const rollStartRef = useRef<number>(0);
   const settleTimerRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
+  const faceCycleTimerRef = useRef<number | null>(null);
+  const isRollingActiveRef = useRef(false);
   const latestValueRef = useRef<number | null>(value);
   latestValueRef.current = value;
 
@@ -71,11 +76,25 @@ export function useDiceLifecycle({
       window.clearTimeout(fallbackTimerRef.current);
       fallbackTimerRef.current = null;
     }
+    if (faceCycleTimerRef.current !== null) {
+      window.clearInterval(faceCycleTimerRef.current);
+      faceCycleTimerRef.current = null;
+    }
+  }, []);
+
+  const startFaceCycle = useCallback(() => {
+    if (faceCycleTimerRef.current !== null) {
+      window.clearInterval(faceCycleTimerRef.current);
+    }
+    faceCycleTimerRef.current = window.setInterval(() => {
+      setDisplayFace((prev) => ((prev + Math.floor(Math.random() * 4)) % 6) + 1);
+    }, 145);
   }, []);
 
   const settleWithValue = useCallback(
     (finalNum: number) => {
       stopTimers();
+      isRollingActiveRef.current = false;
       setOptimisticPending(false);
       setDisplayFace(finalNum);
       setLifecycle(finalNum === 6 ? "rolled-six" : "landed");
@@ -83,30 +102,34 @@ export function useDiceLifecycle({
     [stopTimers]
   );
 
-  // Smooth optimistic trigger on tap/click: immediately begins weighted 3D spin
+  // Smooth optimistic trigger on tap/click: immediately begins weighted 1.65s 3D spin
   const triggerRoll = useCallback(() => {
     if (!canRoll || isBusy || optimisticPending) return;
     stopTimers();
+    isRollingActiveRef.current = true;
     setOptimisticPending(true);
     rollStartRef.current = performance.now();
     setLifecycle("rolling");
     setSpinCount((s) => s + 1);
+    startFaceCycle();
 
     fallbackTimerRef.current = window.setTimeout(() => {
       stopTimers();
+      isRollingActiveRef.current = false;
       setOptimisticPending(false);
       setDisplayFace(latestValueRef.current ?? 1);
       setLifecycle("waiting");
-    }, 3200);
+    }, 3800);
 
     onRoll();
-  }, [canRoll, isBusy, optimisticPending, onRoll, stopTimers]);
+  }, [canRoll, isBusy, optimisticPending, onRoll, stopTimers, startFaceCycle]);
 
-  // Server confirmed rollSeq change: allow full ~940ms smooth 3D cube spin onto true face
+  // Server confirmed rollSeq change: keep full ~1650ms smooth 3D cube spin for ALL players
   useEffect(() => {
     if (rollSeq === 0) {
       prevSeqRef.current = 0;
       stopTimers();
+      isRollingActiveRef.current = false;
       setOptimisticPending(false);
       setLifecycle("waiting");
       return;
@@ -115,30 +138,47 @@ export function useDiceLifecycle({
     prevSeqRef.current = rollSeq;
 
     const finalNum = value ?? 1;
-    setDisplayFace(finalNum);
 
     if (!optimisticPending) {
+      isRollingActiveRef.current = true;
       rollStartRef.current = performance.now();
       setLifecycle("rolling");
       setSpinCount((s) => s + 1);
+      startFaceCycle();
     }
 
     const elapsed = performance.now() - rollStartRef.current;
-    const remaining = Math.max(0, 820 - elapsed);
+    const remaining = Math.max(0, DICE_ROLL_DURATION_MS - elapsed);
+    const lockFaceDelay = Math.max(0, remaining - 520);
 
     if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+    // Lock onto real server face during final 520ms deceleration
+    const lockTimer = window.setTimeout(() => {
+      if (faceCycleTimerRef.current !== null) {
+        window.clearInterval(faceCycleTimerRef.current);
+        faceCycleTimerRef.current = null;
+      }
+      setDisplayFace(finalNum);
+    }, lockFaceDelay);
+
     settleTimerRef.current = window.setTimeout(() => {
+      window.clearTimeout(lockTimer);
       settleWithValue(finalNum);
     }, remaining);
-  }, [rollSeq, value, optimisticPending, settleWithValue]);
+  }, [rollSeq, value, optimisticPending, settleWithValue, stopTimers, startFaceCycle]);
 
-  // Turn handoff into clean waiting state for both viewer and opponents
+  // Turn handoff into clean waiting state (never interrupts an active 1.65s roll)
   const prevTurnKeyRef = useRef<string | undefined>(turnKey);
   useEffect(() => {
     const turnChanged =
       turnKey !== undefined && turnKey !== prevTurnKeyRef.current;
     prevTurnKeyRef.current = turnKey;
-    if ((turnChanged || value === null) && !isBusy && !optimisticPending) {
+    if (
+      (turnChanged || value === null) &&
+      !isBusy &&
+      !optimisticPending &&
+      !isRollingActiveRef.current
+    ) {
       if (value === null) setDisplayFace(1);
       setLifecycle("waiting");
     }
@@ -250,8 +290,8 @@ export function MiniDie3D({
             : "";
 
   const target = FACE_ORIENTATIONS[face] ?? FACE_ORIENTATIONS[1]!;
-  const rotX = target.x + spinCount * 720;
-  const rotY = target.y + spinCount * 720;
+  const rotX = target.x + spinCount * 1080;
+  const rotY = target.y + spinCount * 1440;
 
   return (
     <div
@@ -269,7 +309,7 @@ export function MiniDie3D({
           transform: `rotateX(${rotX}deg) rotateY(${rotY}deg)`,
           transition:
             spinCount > 0
-              ? "transform 800ms cubic-bezier(0.18, 0.88, 0.28, 1.03)"
+              ? `transform ${DICE_ROLL_DURATION_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`
               : "transform 260ms ease-out",
           willChange: "transform",
           boxShadow: glow
@@ -300,16 +340,19 @@ export function Dice3D({
   playerColor = "#FFD43B",
   statusSubtext,
   rollingLabel = "Roll Dice",
-  onRoll
+  onRoll,
+  controlled
 }: Dice3DProps) {
-  const { lifecycle, displayFace, spinCount, isRolling, triggerRoll } = useDiceLifecycle({
-    value,
-    rollSeq,
+  const internal = useDiceLifecycle({
+    value: controlled ? null : value,
+    rollSeq: controlled ? 0 : rollSeq,
     turnKey,
-    canRoll,
+    canRoll: controlled ? false : canRoll,
     isBusy,
     onRoll
   });
+  const { lifecycle, displayFace, spinCount, isRolling, triggerRoll } =
+    controlled ?? internal;
 
   const interactive = canRoll && !isBusy && !isRolling;
 

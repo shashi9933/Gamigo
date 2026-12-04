@@ -8,7 +8,7 @@ interface CoinWalletProps {
 
 export function CoinWallet({ balance, onOpenWallet, onAddCoins }: CoinWalletProps) {
   return (
-    <div className="flex h-10 items-center gap-1.5 rounded-[28px] border border-[#BD83FF]/30 bg-[#34145B]/85 pl-2 pr-1 shadow-lg backdrop-blur-md">
+    <div className="flex h-10 items-center gap-1.5 rounded-[28px] border border-[#BD83FF]/30 bg-[#34145B]/95 pl-2 pr-1 shadow-lg">
       <button
         type="button"
         onClick={onOpenWallet}

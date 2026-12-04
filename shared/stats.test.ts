@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENT_DEFS, ALL_GAME_IDS, getCareerRankTier } from "./stats";
+import { computeDeductionBadges } from "./games/deductionHighlights";
+import type { ImposterPublicState } from "./games/imposter/types";
+import type { WerewolfPublicState } from "./games/werewolf/types";
 import { ClientMessageSchema } from "./protocol";
 import {
   defaultPokerConfig,
@@ -131,5 +134,35 @@ describe("Career Stats & Protocol Extensions", () => {
     // Removing bot_1 mid-hand safely folds/busts it without crashing
     const retired = removePokerPlayer(state, "bot_1");
     expect(retired.players.bot_1?.busted).toBe(true);
+  });
+
+  it("computes Social Deduction MVP badges accurately", () => {
+    const impBadges = computeDeductionBadges({
+      game: "imposter",
+      state: {
+        phase: "finished",
+        winnerIds: ["p1", "p2"],
+        knownImposterIds: ["p3"],
+        revealedVotes: { p1: "p3", p2: "p4", p3: "p1", p4: "p1" },
+        endReason: "Crew caught the Imposter!"
+      } as unknown as ImposterPublicState
+    });
+
+    expect(impBadges.p1?.title).toBe("Master Detective");
+    expect(impBadges.p2?.title).toBe("Sharp Crewmate");
+
+    const wolfBadges = computeDeductionBadges({
+      game: "werewolf",
+      state: {
+        phase: "finished",
+        winnerIds: ["w1"],
+        winningTeam: "werewolves",
+        aliveIds: ["w1", "v1"],
+        revealedFinalRoles: { w1: "werewolf", v1: "villager" }
+      } as unknown as WerewolfPublicState
+    });
+
+    expect(wolfBadges.w1?.title).toBe("Last Wolf Standing");
+    expect(wolfBadges.w1?.bonusCoins).toBe(35);
   });
 });

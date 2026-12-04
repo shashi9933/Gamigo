@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import type { Friend, FriendRequest, FriendStatus } from "../services/friendService";
 import { FriendList } from "../components/friends/FriendList";
@@ -6,12 +6,15 @@ import { FriendRequests } from "../components/friends/FriendRequests";
 import { FriendSearch } from "../components/friends/FriendSearch";
 import { Badge } from "../components/common/Badge";
 
+export type FriendFilterMode = "all" | "active" | FriendStatus;
+
 interface FriendsViewProps {
   friends: Friend[];
   requests: FriendRequest[];
   busyId: string | null;
   pendingJoinRoomCode?: string | null;
   initialView?: "friends" | "requests";
+  initialFilter?: FriendFilterMode;
   onBack: () => void;
   onOpenAddFriend: () => void;
   onAcceptRequest: (id: string) => Promise<void>;
@@ -21,12 +24,20 @@ interface FriendsViewProps {
   onAskToJoinFriend?: (friend: Friend) => void;
 }
 
+const STATUS_SORT_ORDER: Record<FriendStatus, number> = {
+  "in-room": 0,
+  "in-game": 1,
+  online: 2,
+  offline: 3
+};
+
 export function Friends({
   friends,
   requests,
   busyId,
   pendingJoinRoomCode = null,
   initialView = "friends",
+  initialFilter = "all",
   onBack,
   onOpenAddFriend,
   onAcceptRequest,
@@ -36,20 +47,36 @@ export function Friends({
   onAskToJoinFriend
 }: FriendsViewProps) {
   const [section, setSection] = useState<"friends" | "requests">(initialView);
-  const [filter, setFilter] = useState<"all" | FriendStatus>("all");
+  const [filter, setFilter] = useState<FriendFilterMode>(initialFilter);
   const [search, setSearch] = useState("");
 
-  const filteredFriends = friends.filter((f) => {
-    if (filter !== "all" && f.status !== filter) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        f.username.toLowerCase().includes(q) ||
-        f.friendCode.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  useEffect(() => {
+    setSection(initialView);
+  }, [initialView]);
+
+  useEffect(() => {
+    setFilter(initialFilter);
+  }, [initialFilter]);
+
+  const activeCount = friends.filter((f) => f.status !== "offline").length;
+
+  const filteredFriends = friends
+    .filter((f) => {
+      if (filter === "active") {
+        if (f.status === "offline") return false;
+      } else if (filter !== "all" && f.status !== filter) {
+        return false;
+      }
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return (
+          f.username.toLowerCase().includes(q) ||
+          f.friendCode.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status]);
 
   return (
     <div className="px-3 py-3 space-y-3">
@@ -103,30 +130,58 @@ export function Friends({
         <>
           <FriendSearch value={search} onChange={setSearch} />
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-            {(["all", "online", "in-room", "in-game", "offline"] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setFilter(status)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold capitalize ${
-                  filter === status
-                    ? "bg-[#FFD43B] text-[#170B2B]"
-                    : "bg-[#34145B] text-[#D8C9EA]"
-                }`}
-              >
-                {status.replace("-", " ")}
-              </button>
-            ))}
+            {(["all", "active", "online", "in-room", "in-game", "offline"] as const).map(
+              (status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setFilter(status)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold capitalize ${
+                    filter === status
+                      ? "bg-[#FFD43B] text-[#170B2B]"
+                      : "bg-[#34145B] text-[#D8C9EA]"
+                  }`}
+                >
+                  {status === "active"
+                    ? `Online Now (${activeCount})`
+                    : status.replace("-", " ")}
+                </button>
+              )
+            )}
           </div>
 
-          <FriendList
-            friends={filteredFriends}
-            busyId={busyId}
-            pendingJoinRoomCode={pendingJoinRoomCode}
-            onInvite={onInviteFriendToPlay}
-            onAskToJoin={onAskToJoinFriend}
-            onRemove={(id) => void onRemoveFriend(id)}
-          />
+          {filter === "active" && filteredFriends.length === 0 ? (
+            <div className="gm-panel space-y-3 p-6 text-center">
+              <p className="text-sm font-bold text-[#D8C9EA]">
+                No friends are online right now.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFilter("all")}
+                  className="rounded-xl bg-[#34145B] px-3.5 py-2 text-xs font-extrabold text-white active:scale-95"
+                >
+                  Show All Friends
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAddFriend}
+                  className="rounded-xl bg-[#FF9E24] px-3.5 py-2 text-xs font-extrabold text-[#170B2B] active:scale-95"
+                >
+                  Find Online Players
+                </button>
+              </div>
+            </div>
+          ) : (
+            <FriendList
+              friends={filteredFriends}
+              busyId={busyId}
+              pendingJoinRoomCode={pendingJoinRoomCode}
+              onInvite={onInviteFriendToPlay}
+              onAskToJoin={onAskToJoinFriend}
+              onRemove={(id) => void onRemoveFriend(id)}
+            />
+          )}
         </>
       ) : (
         <FriendRequests

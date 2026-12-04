@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bot,
   Check,
@@ -6,6 +6,9 @@ import {
   DoorOpen,
   Eye,
   Flame,
+  Globe,
+  LayoutGrid,
+  Lock,
   Play,
   Send,
   SlidersHorizontal,
@@ -25,11 +28,18 @@ import {
   type BoardThemeId
 } from "../utils/boardThemes";
 import { loadProfile, saveProfile } from "../utils/profile";
+import { preloadGameAssets } from "../utils/assetPreloader";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import {
   PlayerProfileModal,
   type ProfilePreviewTarget
 } from "../components/common/PlayerProfileModal";
+import {
+  DASHBOARD_GAMES,
+  GAME_COLLECTIONS,
+  getGamesByIds,
+  type GameCollectionId
+} from "../components/dashboard/gameCollections";
 import type { GameId, TurnTimerOption } from "@shared/engine";
 import type { ClientMessage, RoomSnapshot } from "@shared/protocol";
 import type { WordleConfig } from "@shared/games/wordle/types";
@@ -281,9 +291,30 @@ const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
 
 export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [showCustomizer, setShowCustomizer] = useState(false);
+  const [showGamePicker, setShowGamePicker] = useState(false);
+  const [pickerFolder, setPickerFolder] = useState<GameCollectionId | "all">("all");
+  const [assetsReady, setAssetsReady] = useState(false);
   const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(() => new Set());
   const [inspectedPlayer, setInspectedPlayer] = useState<ProfilePreviewTarget | null>(null);
   const viewerAvatarUrl = loadProfile().avatarUrl;
+
+  const avatarSignature = snapshot.players
+    .map((p) => p.avatarUrl ?? "")
+    .join("|");
+
+  useEffect(() => {
+    let active = true;
+    setAssetsReady(false);
+    const urls = snapshot.players.map((p) =>
+      resolvePlayerAvatarUrl(p.id, snapshot.viewerId, viewerAvatarUrl, snapshot.players)
+    );
+    void preloadGameAssets(snapshot.selectedGame, urls).then(() => {
+      if (active) setAssetsReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [snapshot.selectedGame, snapshot.viewerId, viewerAvatarUrl, avatarSignature]);
   const { friends, requests, outgoingIds, sendRequest, cancelRequest, acceptRequest } =
     useFriends();
   const friendIds = new Set(friends.map((f) => f.id));
@@ -339,58 +370,77 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const updateMafia = (patch: Partial<MafiaConfig>) =>
     send({ type: "update_game_config", game: "mafia", config: patch });
 
-  return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 pb-24">
-        {/* Game Picker */}
-        <section className="glass-panel rounded-3xl p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                {isHost ? "Choose Game" : "Game Library (Tap to Suggest)"}
-              </h2>
-            </div>
-            <button
-              onClick={() => setShowCustomizer(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-strong)]"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Rules & Settings
-            </button>
-          </div>
+  const activeGameCard =
+    GAME_CARDS.find((g) => g.id === snapshot.selectedGame) ?? GAME_CARDS[0]!;
+  const activeDashCard =
+    DASHBOARD_GAMES.find((g) => g.id === snapshot.selectedGame) ?? DASHBOARD_GAMES[0]!;
+  const readyCount = seated.filter((p) => p.isHost || p.isBot || p.isReady).length;
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {GAME_CARDS.map((g) => {
-              const active = snapshot.selectedGame === g.id;
-              return (
-                <button
-                  key={g.id}
-                  onClick={() => {
-                    if (isHost) {
-                      send({ type: "select_game", game: g.id });
-                    } else if (!active) {
-                      send({ type: "suggest_game", game: g.id });
-                    }
-                  }}
-                  className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition active:scale-95 ${active
-                      ? "border-[var(--accent)] bg-[var(--accent)]/20 shadow-lg"
-                      : "border-[var(--border-subtle)] bg-black/20 opacity-75 hover:opacity-100"
-                    }`}
-                >
-                  <span className="text-2xl">{g.icon}</span>
-                  <span className="mt-1 text-sm font-bold">{g.title}</span>
-                  <span className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-[var(--text-muted)]">
-                    {g.subtitle}
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden bg-[#150828]">
+      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 pb-28">
+        {/* Selected Game Spotlight Card (Selected Game + "More" Switcher) */}
+        <section
+          className={`relative overflow-hidden rounded-[26px] border-2 border-white/25 p-3.5 shadow-[0_14px_34px_rgba(0,0,0,0.45)] ${activeDashCard.theme}`}
+        >
+          {/* Subtle decorative highlight sheen */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/15"
+          />
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <img
+                src={activeDashCard.image}
+                alt={activeGameCard.title}
+                className="h-16 w-16 shrink-0 rounded-2xl border-2 border-white/60 object-cover shadow-lg sm:h-[72px] sm:w-[72px]"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#FFD43B]">
+                    {activeGameCard.icon} Selected
                   </span>
-                </button>
-              );
-            })}
+                  {assetsReady && (
+                    <span className="rounded-full bg-[#12C879]/90 px-2 py-0.5 text-[10px] font-black text-[#052918]">
+                      ⚡ Ready
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-1 truncate font-display text-xl font-black text-white drop-shadow sm:text-2xl">
+                  {activeGameCard.title}
+                </h2>
+                <p className="line-clamp-1 text-xs font-semibold text-white/90">
+                  {activeGameCard.subtitle}
+                </p>
+              </div>
+            </div>
+
+            {/* "More" Games Button + Rules & Settings beside selected game */}
+            <div className="flex shrink-0 flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowGamePicker(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/40 bg-[#170B2B]/90 px-3.5 py-2 text-xs font-black text-[#FFD43B] shadow-lg transition hover:bg-[#170B2B] active:scale-95"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>More</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCustomizer(true)}
+                className="inline-flex items-center justify-center gap-1 rounded-2xl border border-white/25 bg-black/35 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-black/50 active:scale-95"
+              >
+                <SlidersHorizontal className="h-3 w-3" />
+                <span>Rules</span>
+              </button>
+            </div>
           </div>
 
           {isHost && GAME_PRESETS[snapshot.selectedGame] && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
-              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-                <Zap className="h-3 w-3 text-amber-400" />
+            <div className="relative z-10 mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl bg-black/30 px-2.5 py-2">
+              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#FFD43B]">
+                <Zap className="h-3 w-3" />
                 Presets:
               </span>
               {GAME_PRESETS[snapshot.selectedGame].map((preset) => (
@@ -408,7 +458,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       settings: { turnTimerSeconds: preset.timer }
                     });
                   }}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-extrabold text-white transition hover:border-[var(--accent)] active:scale-95"
+                  className="rounded-xl border border-white/25 bg-[#170B2B]/75 px-2.5 py-1 text-[11px] font-extrabold text-white transition hover:border-[#FFD43B] active:scale-95"
                 >
                   {preset.label}
                 </button>
@@ -417,47 +467,101 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
           )}
         </section>
 
-        {/* Quick Room Controls */}
-        <section className="glass-panel rounded-3xl p-3">
+        {/* Colorful Interactive Room Controls & Joined Players */}
+        <section className="rounded-[26px] border border-[#BD83FF]/30 bg-gradient-to-br from-[#2B1050] via-[#200B3D] to-[#15072A] p-3.5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <Users className="h-4 w-4 text-[var(--accent-strong)]" />
-              <span>
-                Seats {seated.length}/{snapshot.settings.maxPlayers}
+            <div className="flex items-center gap-2 text-xs font-extrabold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#942EFF]/35 px-2.5 py-1 text-white">
+                <Users className="h-3.5 w-3.5 text-[#FFD43B]" />
+                <span>
+                  {seated.length}/{snapshot.settings.maxPlayers} Seats
+                </span>
               </span>
-              <span className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px]">
-                Timer:{" "}
+              <span className="rounded-full bg-[#19E58B]/15 px-2.5 py-1 text-[11px] font-black text-[#19E58B]">
+                {readyCount}/{seated.length} Ready
+              </span>
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-[#E9D5FF]">
                 {snapshot.settings.turnTimerSeconds === 0
-                  ? "∞"
+                  ? "∞ Timer"
                   : `${snapshot.settings.turnTimerSeconds}s`}
               </span>
+              {isHost ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    send({
+                      type: "update_room_settings",
+                      settings: { isPublic: snapshot.settings.isPublic === false }
+                    })
+                  }
+                  title={
+                    snapshot.settings.isPublic === false
+                      ? "Private room — tap to make Public Open"
+                      : "Public Open room — tap to make Private"
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition active:scale-95 ${
+                    snapshot.settings.isPublic === false
+                      ? "border-white/20 bg-[#34145B] text-[#D8C9EA]"
+                      : "border-[#19E58B]/50 bg-[#12C879]/20 text-[#19E58B]"
+                  }`}
+                >
+                  {snapshot.settings.isPublic === false ? (
+                    <>
+                      <Lock className="h-3 w-3" />
+                      <span>Private</span>
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="h-3 w-3" />
+                      <span>Public</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-[10.5px] font-bold text-[#D8C9EA]">
+                  {snapshot.settings.isPublic === false ? (
+                    <>
+                      <Lock className="h-3 w-3" />
+                      <span>Private</span>
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="h-3 w-3 text-[#19E58B]" />
+                      <span>Public</span>
+                    </>
+                  )}
+                </span>
+              )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {me && (
                 <button
+                  type="button"
                   onClick={() =>
                     send({ type: "toggle_spectator", spectator: !me.isSpectator })
                   }
-                  className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold"
+                  className="flex items-center gap-1 rounded-xl border border-[#BD83FF]/35 bg-[#34145B] px-2.5 py-1.5 text-xs font-bold text-[#E9D5FF] transition active:scale-95"
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye className="h-3.5 w-3.5 text-[#BD83FF]" />
                   {me.isSpectator ? "Take Seat" : "Spectate"}
                 </button>
               )}
               {isHost && (
                 <button
+                  type="button"
                   onClick={() => send({ type: "add_bot" })}
                   disabled={seated.length >= snapshot.settings.maxPlayers}
-                  className="flex items-center gap-1 rounded-xl bg-[var(--accent)]/20 px-2.5 py-1 text-xs font-bold text-[var(--accent-strong)] disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-xl border border-[#38BDF8]/40 bg-[#0D3C66] px-2.5 py-1.5 text-xs font-extrabold text-[#7DD3FC] transition active:scale-95 disabled:opacity-40"
                 >
                   <Bot className="h-3.5 w-3.5" />
                   + Bot
                 </button>
               )}
               <button
+                type="button"
                 onClick={onOpenInvite}
-                className="flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1 text-xs font-semibold"
+                className="flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#FF9E24] to-[#FFD43B] px-3 py-1.5 text-xs font-black text-[#1F0E38] shadow active:scale-95"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Invite
@@ -588,7 +692,8 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               return (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between rounded-2xl bg-black/25 px-3 py-2"
+                  style={{ borderLeftColor: p.color }}
+                  className="flex items-center justify-between rounded-2xl border border-[#BD83FF]/20 border-l-4 bg-[#17092E]/95 px-3 py-2.5 shadow-sm"
                 >
                   <button
                     type="button"
@@ -741,12 +846,34 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
           </div>
 
           {spectators.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
-              <Eye className="h-3.5 w-3.5" />
-              <span>Spectators:</span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2 text-xs text-[var(--text-muted)]">
+              <Eye className="h-3.5 w-3.5 text-[#BD83FF]" />
+              <span className="font-bold">Spectators ({spectators.length}):</span>
               {spectators.map((s) => (
-                <span key={s.id} className="rounded-full bg-white/10 px-2 py-0.5">
-                  {s.avatar} {s.name}
+                <span
+                  key={s.id}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    s.queuedForNextRound
+                      ? "border border-[#19E58B]/50 bg-[#12C879]/15 text-[#19E58B]"
+                      : "bg-white/10 text-[#E9D5FF]"
+                  }`}
+                >
+                  <span>{s.avatar}</span>
+                  <span>{s.name}</span>
+                  {s.queuedForNextRound && (
+                    <span className="rounded-full bg-[#19E58B]/20 px-1.5 text-[9px] font-black uppercase text-[#19E58B]">
+                      Queued
+                    </span>
+                  )}
+                  {s.id === snapshot.viewerId && seated.length < snapshot.settings.maxPlayers && (
+                    <button
+                      type="button"
+                      onClick={() => send({ type: "toggle_spectator", spectator: false })}
+                      className="ml-0.5 rounded-full bg-[#12C879] px-1.5 py-0.5 text-[9px] font-black text-[#052918] active:scale-95"
+                    >
+                      Take Seat
+                    </button>
+                  )}
                 </span>
               ))}
             </div>
@@ -832,15 +959,18 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
       </div>
 
       {/* Bottom Start Action (Thumb Zone) */}
-      <div className="glass-panel fixed inset-x-0 bottom-0 z-20 px-4 py-3">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#BD83FF]/25 bg-[#190930]/96 px-4 py-3 shadow-[0_-10px_28px_rgba(0,0,0,0.5)]">
         <div className="mx-auto max-w-md">
           {isHost ? (
             <button
+              type="button"
               onClick={() => send({ type: "start_game" })}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-base font-extrabold text-[var(--accent-fg)] shadow-xl active:scale-[0.98]"
+              className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold shadow-xl active:scale-[0.98]"
             >
               <Play className="h-5 w-5 fill-current" />
-              Start {snapshot.selectedGame.toUpperCase()}
+              <span>
+                Start {activeGameCard.title} ({readyCount}/{seated.length} Ready)
+              </span>
             </button>
           ) : (
             <div className="flex items-center gap-2">
@@ -848,18 +978,19 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                 <button
                   type="button"
                   onClick={() => send({ type: "toggle_ready" })}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${me.isReady
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${
+                    me.isReady
                       ? "border border-[#19E58B]/60 bg-[#12C879] text-[#052918]"
-                      : "bg-[var(--accent)] text-[var(--accent-fg)]"
-                    }`}
+                      : "gm-create-btn"
+                  }`}
                 >
                   <Check className="h-4 w-4" />
                   {me.isReady ? "Ready ✓ (Tap to Unready)" : "Tap when Ready"}
                 </button>
               )}
               {(!me || me.isSpectator) && (
-                <div className="w-full rounded-2xl border border-[var(--border-subtle)] bg-black/25 py-3 text-center text-sm font-semibold text-[var(--text-muted)]">
-                  Waiting for host to start {snapshot.selectedGame.toUpperCase()}...
+                <div className="w-full rounded-2xl border border-[#BD83FF]/25 bg-[#230D40] py-3 text-center text-sm font-semibold text-[#D8C9EA]">
+                  Waiting for host to start {activeGameCard.title}...
                 </div>
               )}
             </div>
@@ -867,9 +998,123 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
         </div>
       </div>
 
+      {/* All Games Picker Modal ("More" button beside selected game) */}
+      {showGamePicker && (
+        <div
+          onClick={() => setShowGamePicker(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/82 sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[84dvh] w-full max-w-lg flex-col rounded-t-[28px] border border-[#BD83FF]/35 bg-[#1F0B3A] p-4 shadow-2xl sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between pb-3">
+              <div>
+                <h3 className="font-display text-lg font-black text-white">
+                  {isHost ? "Switch Lobby Game" : "Tap Any Game to Suggest"}
+                </h3>
+                <p className="text-xs text-[#D8C9EA]">
+                  Pick from all {DASHBOARD_GAMES.length} multiplayer games
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGamePicker(false)}
+                className="rounded-full bg-white/10 p-1.5 text-[#D8C9EA] hover:bg-white/20"
+                aria-label="Close game picker"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setPickerFolder("all")}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  pickerFolder === "all"
+                    ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                    : "border-white/15 bg-[#2B114D] text-[#D8C9EA]"
+                }`}
+              >
+                All ({DASHBOARD_GAMES.length})
+              </button>
+              {GAME_COLLECTIONS.map((col) => (
+                <button
+                  key={col.id}
+                  type="button"
+                  onClick={() => setPickerFolder(col.id)}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                    pickerFolder === col.id
+                      ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                      : "border-white/15 bg-[#2B114D] text-[#D8C9EA]"
+                  }`}
+                >
+                  {col.emoji} {col.title}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid flex-1 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
+              {(pickerFolder === "all"
+                ? DASHBOARD_GAMES
+                : getGamesByIds(
+                    GAME_COLLECTIONS.find((c) => c.id === pickerFolder)?.gameIds ?? []
+                  )
+              ).map((g) => {
+                const active = snapshot.selectedGame === g.id;
+                const info = GAME_CARDS.find((c) => c.id === g.id);
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      if (isHost) {
+                        send({ type: "select_game", game: g.id });
+                      } else if (!active) {
+                        send({ type: "suggest_game", game: g.id });
+                      }
+                      setShowGamePicker(false);
+                    }}
+                    className={`relative flex flex-col items-start rounded-2xl border p-2.5 text-left transition active:scale-95 ${
+                      g.theme
+                    } ${
+                      active
+                        ? "border-[#FFD43B] ring-2 ring-[#FFD43B]/75 shadow-xl"
+                        : "border-white/25 opacity-92 hover:opacity-100"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <img
+                        src={g.image}
+                        alt={g.title}
+                        className="h-10 w-10 rounded-xl border border-white/50 object-cover shadow"
+                      />
+                      {active ? (
+                        <span className="rounded-full bg-[#FFD43B] px-2 py-0.5 text-[10px] font-black text-[#170B2B]">
+                          Active ✓
+                        </span>
+                      ) : (
+                        <span className="text-base">{info?.icon}</span>
+                      )}
+                    </div>
+                    <span className="mt-2 font-display text-sm font-black text-white">
+                      {g.title}
+                    </span>
+                    <span className="line-clamp-1 text-[10px] font-semibold text-white/85">
+                      {g.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Game Rules & Room Settings Drawer */}
       {showCustomizer && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-4">
           <div className="glass-panel max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-4 shadow-2xl sm:rounded-3xl">
             <div className="flex items-center justify-between pb-3">
               <h3 className="text-base font-bold">
