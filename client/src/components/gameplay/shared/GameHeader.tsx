@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Maximize2, Minimize2, RotateCw, Settings } from "lucide-react";
+import { ArrowLeft, Info, Maximize2, Minimize2, RotateCw, Settings } from "lucide-react";
 import { Modal } from "../../common/Modal";
 
 interface GameHeaderProps {
@@ -10,6 +10,7 @@ interface GameHeaderProps {
   onBackToLobby: () => void;
   onLeaveRoom: () => void;
   onOpenSettings: () => void;
+  onOpenRules?: () => void;
 }
 
 export function GameHeader({
@@ -19,7 +20,8 @@ export function GameHeader({
   showLandscapeToggle = false,
   onBackToLobby,
   onLeaveRoom,
-  onOpenSettings
+  onOpenSettings,
+  onOpenRules
 }: GameHeaderProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -124,6 +126,18 @@ export function GameHeader({
               {coins.toLocaleString()}
             </span>
           </div>
+
+          {onOpenRules && (
+            <button
+              type="button"
+              onClick={onOpenRules}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#FFD43B]/40 bg-[#34145B]/85 text-[#FFD43B] transition active:scale-90"
+              title="Game rules & how to play"
+              aria-label="Game rules"
+            >
+              <Info className="h-4 w-4" />
+            </button>
+          )}
 
           <button
             type="button"

@@ -16,12 +16,14 @@ export type { GameCollectionId };
 interface GameCarouselProps {
   winsByGame?: Record<string, number>;
   onSelectGame: (game: GameCardConfig["id"]) => void;
+  onPreviewGame?: (game: GameCardConfig["id"]) => void;
   onSeeAll: () => void;
 }
 
 export function GameCarousel({
   winsByGame,
   onSelectGame,
+  onPreviewGame,
   onSeeAll
 }: GameCarouselProps) {
   const [selectedFolder, setSelectedFolder] = useState<GameCollectionId | null>(null);
@@ -54,6 +56,7 @@ export function GameCarousel({
               badge={badge}
               wins={winsByGame?.[game.id] ?? 0}
               onPlay={onSelectGame}
+              onPreview={onPreviewGame}
               fullWidth={false}
             />
           ))}
@@ -155,6 +158,7 @@ export function GameCarousel({
                   {...game}
                   wins={winsByGame?.[game.id] ?? 0}
                   onPlay={onSelectGame}
+                  onPreview={onPreviewGame}
                   fullWidth={selectedFolder === col.id}
                 />
               ))}

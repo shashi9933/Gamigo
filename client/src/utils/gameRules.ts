@@ -1,0 +1,380 @@
+import type { GameId } from "@shared/engine";
+
+export interface GameRuleTheme {
+  accentHex: string;
+  headerBg: string;
+  borderColor: string;
+  pillBg: string;
+  pillText: string;
+}
+
+export interface GameRuleSpec {
+  id: GameId;
+  title: string;
+  emoji: string;
+  playersBadge: string;
+  tagline: string;
+  image: string;
+  objective: string;
+  howToPlay: string[];
+  specialRules: string[];
+  howToWin: string;
+  theme: GameRuleTheme;
+}
+
+const SEEN_RULES_KEY = "gamito_seen_game_rules_v1";
+
+export function hasSeenGameRules(game: GameId): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = window.localStorage.getItem(SEEN_RULES_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Record<string, boolean>;
+    return Boolean(parsed?.[game]);
+  } catch {
+    return false;
+  }
+}
+
+export function markGameRulesSeen(game: GameId): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(SEEN_RULES_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    if (parsed[game]) return;
+    parsed[game] = true;
+    window.localStorage.setItem(SEEN_RULES_KEY, JSON.stringify(parsed));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
+  imposter: {
+    id: "imposter",
+    title: "Imposter",
+    emoji: "🎭",
+    playersBadge: "3–12 Players",
+    tagline: "Find who doesn't know the secret word before they escape!",
+    image: "/assets/games/imposter-card-art.jpg",
+    objective:
+      "Everyone receives the same secret word (or question/image) except the hidden Imposter(s), who must bluff their way through clue rounds.",
+    howToPlay: [
+      "Check your secret dossier privately (Crew sees the secret word; Imposter sees only the category or nothing in Blind mode).",
+      "Take turns giving 1 short clue related to the word without saying the word itself.",
+      "Debate suspicious or vague clues in Discussion, then vote out who you think the Imposter is."
+    ],
+    specialRules: [
+      "Blind Mode hides even the category from the Imposter.",
+      "Question Mode gives the Imposter a slightly different prompt.",
+      "Image Mode shows a secret picture only to Crewmates.",
+      "Final Word Guess: If enabled, a caught Imposter gets 1 last chance to guess the word and steal the win!"
+    ],
+    howToWin:
+      "Crewmates win by voting out every Imposter (and surviving the Final Guess). Imposters win by escaping the vote or guessing the secret word.",
+    theme: {
+      accentHex: "#F472B6",
+      headerBg: "linear-gradient(135deg, rgba(219,39,119,0.34), rgba(148,46,255,0.34))",
+      borderColor: "rgba(244, 114, 182, 0.55)",
+      pillBg: "rgba(244, 114, 182, 0.2)",
+      pillText: "#FBCFE8"
+    }
+  },
+  spyfall: {
+    id: "spyfall",
+    title: "Spyfall",
+    emoji: "🕵️",
+    playersBadge: "3–8 Players",
+    tagline: "Ask sharp questions to catch the Spy before they pinpoint the location!",
+    image: "/assets/games/spyfall-card-art.svg",
+    objective:
+      "All Agents share the same secret location (and an occupation), while the Spy has no idea where everyone is.",
+    howToPlay: [
+      "Read your dossier card privately. Agents learn the location; the Spy sees only SPY.",
+      "Players take turns asking another player 1 question about the location without making it too obvious.",
+      "Use the Question Ideas helper if stuck, or trigger an Accusation Vote anytime you suspect the Spy."
+    ],
+    specialRules: [
+      "Whoever just answered automatically asks the next question.",
+      "The Spy can reveal themselves anytime and tap a location on the Location Grid to try an instant win.",
+      "Wrongful Accusation: Voting guilty on an innocent Agent wins the round for the Spy."
+    ],
+    howToWin:
+      "Agents win by indicting the Spy via majority vote (and surviving Final Spy Guess). The Spy wins by guessing the location or running out the clock.",
+    theme: {
+      accentHex: "#22D3EE",
+      headerBg: "linear-gradient(135deg, rgba(6,182,212,0.34), rgba(55,48,163,0.4))",
+      borderColor: "rgba(34, 211, 238, 0.55)",
+      pillBg: "rgba(34, 211, 238, 0.18)",
+      pillText: "#A5F3FC"
+    }
+  },
+  werewolf: {
+    id: "werewolf",
+    title: "Werewolf",
+    emoji: "🐺",
+    playersBadge: "3–20 Players",
+    tagline: "Survive moonlit nights and unmask the beasts hiding in the village.",
+    image: "/assets/games/werewolf-card-art.svg",
+    objective:
+      "Uncover every hidden Werewolf during daytime village debates before the pack outnumbers the villagers.",
+    howToPlay: [
+      "Night Phase: Special roles act in secret—Werewolves choose a victim, Seer inspects a player, Doctor/Bodyguard protects, and Witch uses potions.",
+      "Morning Announcement: The village learns who survived or fell overnight.",
+      "Day Discussion & Vote: Debate alibis and vote to banish one suspect."
+    ],
+    specialRules: [
+      "One Night Mode: 1 fast night with 3 center cards, swaps/inspections, and a single decisive vote.",
+      "Classic Mode: Multi-night survival with Seer, Doctor, Witch, Hunter (takes a target down), Cupid (linked Lovers), Bodyguard, and Alpha Wolf."
+    ],
+    howToWin:
+      "Villagers win when all Werewolves are eliminated. Werewolves win when they equal or outnumber remaining Villagers (or Lovers survive together).",
+    theme: {
+      accentHex: "#818CF8",
+      headerBg: "linear-gradient(135deg, rgba(67,56,202,0.42), rgba(15,23,42,0.55))",
+      borderColor: "rgba(129, 140, 248, 0.55)",
+      pillBg: "rgba(129, 140, 248, 0.2)",
+      pillText: "#C7D2FE"
+    }
+  },
+  mafia: {
+    id: "mafia",
+    title: "Mafia",
+    emoji: "🕶️",
+    playersBadge: "4–20 Players",
+    tagline: "Nighttime syndicate hits vs. Detective investigations & town trials.",
+    image: "/assets/games/mafia-card-art.svg",
+    objective:
+      "Citizens must investigate leads and vote out every Mafia operative before the syndicate gains parity.",
+    howToPlay: [
+      "Night Phase: Mafia & Don coordinate privately in Syndicate Chat and pick a target; Detective checks a suspect; Doctor saves one citizen.",
+      "Morning Dispatch: Learn if anyone was eliminated or saved.",
+      "Discussion & Voting: Cross-examine suspects and cast your elimination ballot."
+    ],
+    specialRules: [
+      "The Don can scan a player each night to locate the Detective.",
+      "Jester (optional): Wins solo if they trick the town into voting them out!",
+      "Eliminated players join the private Spectator Lounge."
+    ],
+    howToWin:
+      "Citizens win when all Mafia & Don are eliminated. Mafia wins when surviving Mafia equal or outnumber Citizens.",
+    theme: {
+      accentHex: "#FF4D6D",
+      headerBg: "linear-gradient(135deg, rgba(220,38,38,0.38), rgba(15,7,12,0.65))",
+      borderColor: "rgba(255, 77, 109, 0.55)",
+      pillBg: "rgba(255, 48, 77, 0.2)",
+      pillText: "#FDA4AF"
+    }
+  },
+  uno: {
+    id: "uno",
+    title: "UNO",
+    emoji: "🃏",
+    playersBadge: "2–10 Players",
+    tagline: "Match colors or numbers, stack penalties, and shout UNO on your last card!",
+    image: "/assets/games/uno-card-art.jpg",
+    objective: "Be the first player to empty your hand of all cards.",
+    howToPlay: [
+      "Play a card matching the discard pile's color, number, or symbol—or play a Wild card.",
+      "If you have no playable card, draw from the deck (play immediately if playable).",
+      "Tap UNO! before or right when dropping down to 1 card so opponents can't catch you."
+    ],
+    specialRules: [
+      "House Rules (when enabled by host): Stack +2/+4 penalties, 7 swaps hands, 0 rotates all hands, and Jump-In lets anyone drop an exact card match.",
+      "Catch UNO: Tap Catch on a player sitting at 1 card who forgot to call UNO!"
+    ],
+    howToWin: "Empty your hand first (or reach target match score across rounds).",
+    theme: {
+      accentHex: "#FFD43B",
+      headerBg: "linear-gradient(135deg, rgba(239,68,68,0.42), rgba(153,27,27,0.5))",
+      borderColor: "rgba(255, 212, 59, 0.55)",
+      pillBg: "rgba(255, 212, 59, 0.2)",
+      pillText: "#FEF08A"
+    }
+  },
+  poker: {
+    id: "poker",
+    title: "Poker",
+    emoji: "♠️",
+    playersBadge: "2–9 Players",
+    tagline: "No-Limit Hold'em, PLO 4-Card & Short Deck with real side pots.",
+    image: "/assets/games/poker-card-art.jpg",
+    objective: "Win chips by making the best 5-card poker hand or bluffing opponents into folding.",
+    howToPlay: [
+      "Receive private hole cards, then bet across Pre-Flop, Flop (3 community cards), Turn, and River.",
+      "Choose Check, Call, Bet/Raise, All-In, or Fold when it's your turn.",
+      "At Showdown, the highest ranked hand claims the pot (and any eligible side pots)."
+    ],
+    specialRules: [
+      "PLO Mode deals 4 hole cards—you must use exactly 2 hole cards + 3 board cards.",
+      "Short Deck removes 2s–5s, making Flush beat Full House.",
+      "Time Bank gives extra thinking seconds in tough spots."
+    ],
+    howToWin: "Win every chip on the table (Tournament) or finish with the largest stack.",
+    theme: {
+      accentHex: "#19E58B",
+      headerBg: "linear-gradient(135deg, rgba(16,185,129,0.38), rgba(6,78,59,0.55))",
+      borderColor: "rgba(25, 229, 139, 0.55)",
+      pillBg: "rgba(25, 229, 139, 0.2)",
+      pillText: "#6EE7B7"
+    }
+  },
+  ludo: {
+    id: "ludo",
+    title: "Ludo",
+    emoji: "🎲",
+    playersBadge: "2–5 Players",
+    tagline: "Roll 6s, capture rival tokens, use safe stars, and race home!",
+    image: "/assets/games/ludo-card-art.svg",
+    objective: "Move all of your goti tokens out of the yard, around the track, and into the center Home.",
+    howToPlay: [
+      "Roll a 6 to bring a token out of your yard onto the starting square.",
+      "Roll and move clockwise around the main track toward your colored home lane.",
+      "Land on an opponent's single token outside safe star tiles to capture it and earn a bonus roll!"
+    ],
+    specialRules: [
+      "Rolling a 6 grants a bonus roll (three consecutive 6s forfeits the turn).",
+      "Star tiles and home-colored lanes are Safe Zones where tokens cannot be captured.",
+      "You need an exact roll to enter the center finish triangle."
+    ],
+    howToWin: "Be the first player to get all your tokens into the center Home!",
+    theme: {
+      accentHex: "#56B4E9",
+      headerBg: "linear-gradient(135deg, rgba(2,132,199,0.42), rgba(30,27,75,0.55))",
+      borderColor: "rgba(86, 180, 233, 0.55)",
+      pillBg: "rgba(86, 180, 233, 0.2)",
+      pillText: "#BAE6FD"
+    }
+  },
+  snakes: {
+    id: "snakes",
+    title: "Snakes & Ladders",
+    emoji: "🐍",
+    playersBadge: "2–5 Players",
+    tagline: "Climb ladders, dodge snakes, grab shields & sprint to tile 100!",
+    image: "/assets/games/snakes-card-art.svg",
+    objective: "Race your token from tile 1 to the final square before anyone else.",
+    howToPlay: [
+      "Roll the dice on your turn to advance forward along the numbered board.",
+      "Landing at the bottom of a Ladder boosts you upward immediately.",
+      "Landing on a Snake head slides you down—unless you hold an active Shield!"
+    ],
+    specialRules: [
+      "Power Tiles grant Shields, Bonus Rolls, or swaps depending on host settings.",
+      "Exact Finish Bounce-Back sends excess steps backward from the final tile."
+    ],
+    howToWin: "Reach the final board tile first!",
+    theme: {
+      accentHex: "#F0E442",
+      headerBg: "linear-gradient(135deg, rgba(217,119,6,0.42), rgba(69,26,3,0.6))",
+      borderColor: "rgba(240, 228, 66, 0.55)",
+      pillBg: "rgba(240, 228, 66, 0.2)",
+      pillText: "#FEF08A"
+    }
+  },
+  wordle: {
+    id: "wordle",
+    title: "Wordle Party",
+    emoji: "🟩",
+    playersBadge: "2–8 Players",
+    tagline: "Crack the 5-letter mystery word faster and smarter than the room!",
+    image: "/assets/games/wordle-card-art.jpg",
+    objective: "Deduce the secret word using color-coded letter feedback.",
+    howToPlay: [
+      "Type a valid English word and press Enter to submit.",
+      "Green = exact letter & spot; Yellow = in the word, wrong spot; Gray = not in the word.",
+      "Use the clues to solve in as few guesses as possible!"
+    ],
+    specialRules: [
+      "Race Mode: Everyone races simultaneously on the same secret word.",
+      "Co-op Mode: Share one board and solve together before running out of guesses.",
+      "Royale / Hard Mode: Survival elimination or strict hint reuse!"
+    ],
+    howToWin: "Solve in the fewest guesses (or outlast rivals in Royale) across the match.",
+    theme: {
+      accentHex: "#19E58B",
+      headerBg: "linear-gradient(135deg, rgba(148,46,255,0.42), rgba(16,185,129,0.3))",
+      borderColor: "rgba(189, 131, 255, 0.55)",
+      pillBg: "rgba(25, 229, 139, 0.2)",
+      pillText: "#6EE7B7"
+    }
+  },
+  scribble: {
+    id: "scribble",
+    title: "Scribble",
+    emoji: "🎨",
+    playersBadge: "2–10 Players",
+    tagline: "Sketch the secret word fast while rivals race to type the guess!",
+    image: "/assets/games/scribble-card-art.svg",
+    objective: "Earn maximum points by guessing drawings quickly—and drawing clearly so others guess yours!",
+    howToPlay: [
+      "The Drawer picks 1 of 3 secret words and sketches it live on the canvas (no letters or numbers!).",
+      "Guessers type answers into the guess box; faster correct guesses earn higher points.",
+      "Every player takes turns drawing across rounds."
+    ],
+    specialRules: [
+      "Close Guesses give a subtle hint so you know you're nearly right.",
+      "Progressive letter hints reveal blanks as the round clock winds down."
+    ],
+    howToWin: "Finish all rounds with the highest total score!",
+    theme: {
+      accentHex: "#F472B6",
+      headerBg: "linear-gradient(135deg, rgba(204,121,167,0.42), rgba(125,42,232,0.45))",
+      borderColor: "rgba(244, 114, 182, 0.55)",
+      pillBg: "rgba(244, 114, 182, 0.2)",
+      pillText: "#FBCFE8"
+    }
+  },
+  crossword: {
+    id: "crossword",
+    title: "Crossword",
+    emoji: "🧩",
+    playersBadge: "2–8 Players",
+    tagline: "Claim words, solve clues, and dominate the shared crossword grid!",
+    image: "/assets/games/crossword-card-art.svg",
+    objective: "Solve Across and Down clues to claim words and score points before opponents do.",
+    howToPlay: [
+      "Tap any clue or grid cell to select a word slot.",
+      "Fill in letters and submit or auto-check depending on mode.",
+      "Solved words lock in and award points based on length!"
+    ],
+    specialRules: [
+      "Claim-the-Word & Race modes let players compete for each unsolved clue.",
+      "Co-op Mode lets the whole room solve one puzzle together."
+    ],
+    howToWin: "Score the most points once the puzzle grid is completed.",
+    theme: {
+      accentHex: "#67E8F9",
+      headerBg: "linear-gradient(135deg, rgba(6,182,212,0.38), rgba(37,99,235,0.45))",
+      borderColor: "rgba(103, 232, 249, 0.55)",
+      pillBg: "rgba(103, 232, 249, 0.2)",
+      pillText: "#A5F3FC"
+    }
+  },
+  crossplay: {
+    id: "crossplay",
+    title: "NYT Crossplay",
+    emoji: "🔡",
+    playersBadge: "2–4 Players",
+    tagline: "15×15 tile strategy with Double/Triple multipliers & +40 Sweep bonus!",
+    image: "/assets/games/crossplay-card-art.svg",
+    objective: "Form intersecting English words from your 7-tile rack onto multiplier squares.",
+    howToPlay: [
+      "First move must cover the center star square.",
+      "Drag or tap tiles from your rack onto connected horizontal or vertical board cells.",
+      "Hit Play Word to score letter values + DW/TW/DL/TL bonuses and refill your rack."
+    ],
+    specialRules: [
+      "7-Tile Sweep: Playing all 7 tiles in a single turn awards a +40 (or +50) Sweep bonus!",
+      "Equal Final Turns: When the tile bag empties, remaining players get 1 final turn."
+    ],
+    howToWin: "Have the highest total word score when the match ends!",
+    theme: {
+      accentHex: "#FFE066",
+      headerBg: "linear-gradient(135deg, rgba(79,70,229,0.45), rgba(2,132,199,0.45))",
+      borderColor: "rgba(255, 224, 102, 0.55)",
+      pillBg: "rgba(255, 224, 102, 0.2)",
+      pillText: "#FEF08A"
+    }
+  }
+};

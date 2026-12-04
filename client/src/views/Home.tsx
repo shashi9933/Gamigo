@@ -49,6 +49,7 @@ import { ActivityItem } from "../components/dashboard/ActivityItem";
 import { CustomAvatarModal } from "../components/dashboard/CustomAvatarModal";
 import { RewardsModal } from "../components/dashboard/RewardsModal";
 import { BottomSheet } from "../components/common/BottomSheet";
+import { GameRulesModal } from "../components/common/GameRulesModal";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
 import { Friends } from "./Friends";
@@ -87,6 +88,7 @@ export function Home({
   const [heroCelebrating, setHeroCelebrating] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [allGamesFolder, setAllGamesFolder] = useState<GameCollectionId | "all">("all");
+  const [previewGameId, setPreviewGameId] = useState<GameId | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const navigateTab = (tab: NavTab) => {
@@ -360,6 +362,7 @@ export function Home({
               <GameCarousel
                 winsByGame={winsByGame}
                 onSelectGame={handleQuickGameClick}
+                onPreviewGame={(gid) => setPreviewGameId(gid)}
                 onSeeAll={() => setActiveTab("games")}
               />
 
@@ -464,6 +467,7 @@ export function Home({
                           wins={winsByGame[game.id] ?? 0}
                           fullWidth
                           onPlay={handleQuickGameClick}
+                          onPreview={(gid) => setPreviewGameId(gid)}
                         />
                       );
                     })}
@@ -502,6 +506,7 @@ export function Home({
                           wins={winsByGame[game.id] ?? 0}
                           fullWidth
                           onPlay={handleQuickGameClick}
+                          onPreview={(gid) => setPreviewGameId(gid)}
                         />
                       ))}
                     </div>
@@ -1034,6 +1039,16 @@ export function Home({
         onSave={(avatarUrl, emoji) =>
           onUpdateProfile({ ...profile, avatarUrl, avatar: emoji })
         }
+      />
+
+      <GameRulesModal
+        gameId={previewGameId}
+        open={Boolean(previewGameId)}
+        onClose={() => setPreviewGameId(null)}
+        onPlayNow={(gid) => {
+          setPreviewGameId(null);
+          handleQuickGameClick(gid);
+        }}
       />
     </div>
   );

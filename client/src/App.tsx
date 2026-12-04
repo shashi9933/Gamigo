@@ -20,6 +20,7 @@ import {
   type ThemeId
 } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
+import { hasSeenGameRules, markGameRulesSeen } from "./utils/gameRules";
 import { playSound, setHapticsEnabled, setSoundEnabled } from "./utils/sound";
 import { setRoomActionBridge } from "./utils/roomActionBridge";
 import { applyAppUpdate, setPwaMidMatch, useAppUpdateReady } from "./utils/pwaUpdater";
@@ -41,6 +42,7 @@ import { RoomInfoBar } from "./components/gameplay/shared/RoomInfoBar";
 import { SoundEmoteDock } from "./components/gameplay/shared/SoundEmoteDock";
 import { GameSettingsDrawer } from "./components/gameplay/shared/GameSettingsDrawer";
 import { SpectatorBar } from "./components/gameplay/shared/SpectatorBar";
+import { GameRulesModal } from "./components/common/GameRulesModal";
 
 const Lobby = lazy(() => import("./views/Lobby").then((m) => ({ default: m.Lobby })));
 const InviteModal = lazy(() =>
@@ -105,6 +107,8 @@ export function App() {
   const [showInvite, setShowInvite] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showGameSettings, setShowGameSettings] = useState(false);
+  const [showGameRules, setShowGameRules] = useState(false);
+  const [isFirstTimeRules, setIsFirstTimeRules] = useState(false);
   const [lastSeenChatCount, setLastSeenChatCount] = useState(0);
   const [chatPreview, setChatPreview] = useState<{
     senderName: string;
@@ -513,6 +517,20 @@ export function App() {
   const seatedCount = snapshot.players.filter((p) => !p.isSpectator).length;
   const inGameView = snapshot.phase !== "lobby" && Boolean(snapshot.gameState);
   const activeGame = snapshot.selectedGame;
+  const activeGameForAutoRules = inGameView ? snapshot.gameState?.game ?? null : null;
+
+  // Show rules guide automatically once per game for newcomers (first time playing that game)
+  useEffect(() => {
+    if (!activeGameForAutoRules) {
+      setShowGameRules(false);
+      return;
+    }
+    if (!hasSeenGameRules(activeGameForAutoRules)) {
+      markGameRulesSeen(activeGameForAutoRules);
+      setIsFirstTimeRules(true);
+      setShowGameRules(true);
+    }
+  }, [activeGameForAutoRules]);
   const currentBoardThemeId: BoardThemeId =
     (snapshot.roomBoardThemes?.[activeGame] as BoardThemeId | undefined) ??
     profile.boardThemes?.[activeGame] ??
@@ -530,6 +548,10 @@ export function App() {
             onBackToLobby={backToLobbyAction}
             onLeaveRoom={leaveRoom}
             onOpenSettings={openSettingsDrawer}
+            onOpenRules={() => {
+              setIsFirstTimeRules(false);
+              setShowGameRules(true);
+            }}
           />
           <RoomInfoBar
             roomCode={snapshot.roomCode}
@@ -981,6 +1003,13 @@ export function App() {
         isHost={isHost}
         phase={snapshot.phase}
         send={send}
+      />
+
+      <GameRulesModal
+        gameId={inGameView ? activeGame : null}
+        open={inGameView && showGameRules}
+        isFirstTime={isFirstTimeRules}
+        onClose={() => setShowGameRules(false)}
       />
     </div>
   );

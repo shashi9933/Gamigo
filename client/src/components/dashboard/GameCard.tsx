@@ -35,6 +35,7 @@ export interface GameCardConfig {
 
 interface GameCardProps extends GameCardConfig {
   onPlay: (id: GameCardConfig["id"]) => void;
+  onPreview?: (id: GameCardConfig["id"]) => void;
   wins?: number;
   badge?: string;
   disabled?: boolean;
@@ -50,21 +51,28 @@ export function GameCard({
   theme,
   buttonStyle,
   onPlay,
+  onPreview,
   wins = 0,
   badge,
   disabled = false,
   loading = false,
   fullWidth = false
 }: GameCardProps) {
+  const handleCardActivate = () => {
+    if (disabled || loading) return;
+    if (onPreview) onPreview(id);
+    else onPlay(id);
+  };
+
   return (
     <article
-      onClick={() => !disabled && !loading && onPlay(id)}
+      onClick={handleCardActivate}
       role="button"
       tabIndex={disabled ? -1 : 0}
       onKeyDown={(e) => {
         if ((e.key === "Enter" || e.key === " ") && !disabled && !loading) {
           e.preventDefault();
-          onPlay(id);
+          handleCardActivate();
         }
       }}
       className={`group relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] p-2 transition-transform duration-150 hover:-translate-y-1 active:scale-[0.97] ${theme} ${
