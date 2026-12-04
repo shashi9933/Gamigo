@@ -1,7 +1,19 @@
 import { ArrowRight } from "lucide-react";
 
 export interface GameCardConfig {
-  id: "uno" | "poker" | "wordle" | "ludo" | "snakes" | "scribble" | "crossword" | "crossplay";
+  id:
+    | "uno"
+    | "poker"
+    | "wordle"
+    | "ludo"
+    | "snakes"
+    | "scribble"
+    | "crossword"
+    | "crossplay"
+    | "imposter"
+    | "spyfall"
+    | "werewolf"
+    | "mafia";
   title: string;
   subtitle: string;
   image: string;
@@ -13,13 +25,18 @@ export interface GameCardConfig {
     | "gm-snakes-card"
     | "gm-scribble-card"
     | "gm-crossword-card"
-    | "gm-crossplay-card";
+    | "gm-crossplay-card"
+    | "gm-imposter-card"
+    | "gm-spyfall-card"
+    | "gm-werewolf-card"
+    | "gm-mafia-card";
   buttonStyle: string;
 }
 
 interface GameCardProps extends GameCardConfig {
   onPlay: (id: GameCardConfig["id"]) => void;
   wins?: number;
+  badge?: string;
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -34,6 +51,7 @@ export function GameCard({
   buttonStyle,
   onPlay,
   wins = 0,
+  badge,
   disabled = false,
   loading = false,
   fullWidth = false
@@ -60,6 +78,11 @@ export function GameCard({
           alt={title}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
+        {badge && (
+          <span className="absolute left-1.5 top-1.5 rounded-full bg-[#FFD43B] px-2 py-0.5 text-[9px] font-black tracking-wide text-[#170B2B] shadow">
+            {badge}
+          </span>
+        )}
         {wins > 0 && (
           <span className="absolute right-1.5 top-1.5 rounded-full bg-[#170B2B]/85 px-1.5 py-0.5 text-[10px] font-black text-[#FFD43B] ring-1 ring-[#FFD43B]/45">
             {wins}W

@@ -211,7 +211,7 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
     buildFriendCode(input.playerId),
     input.name.slice(0, 24),
     input.avatar.slice(0, 16),
-    incomingAvatarValue || "/assets/avatars/avatar-default.jpg",
+    incomingAvatarValue,
     input.color.slice(0, 24),
     input.status,
     input.roomCode ?? null,
@@ -666,12 +666,17 @@ export function getHubPlayerProfile(sql: SqlStorage, playerId: string) {
   if (!presRow && !statRow) return null;
 
   const friendSnap = presRow ? rowToFriendSnapshot(presRow, now) : null;
+  const rawAvatarUrl =
+    presRow?.avatar_url && presRow.avatar_url.trim().length > 0
+      ? presRow.avatar_url
+      : statRow?.avatar_url;
+
   return {
     playerId,
     friendCode: presRow?.friend_code ?? buildFriendCode(playerId),
     name: presRow?.name ?? statRow?.name ?? "Player",
     avatar: presRow?.avatar ?? statRow?.avatar ?? "😎",
-    avatarUrl: sanitizeAvatarUrl(presRow?.avatar_url ?? statRow?.avatar_url),
+    avatarUrl: sanitizeAvatarUrl(rawAvatarUrl),
     equippedFrame: statRow?.equipped_frame ?? "default",
     status: friendSnap?.status ?? ("offline" as PresenceStatus),
     currentGame: friendSnap?.currentGame,

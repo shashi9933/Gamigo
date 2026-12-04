@@ -74,8 +74,14 @@ export function PlayerProfileModal({
 
   if (!target) return null;
 
+  const defaultAvatar = "/assets/avatars/avatar-default.jpg";
   const displayName = remote?.name || target.name;
-  const displayAvatarUrl = remote?.avatarUrl || target.avatarUrl || "/assets/avatars/avatar-default.jpg";
+  const displayAvatarUrl =
+    remote?.avatarUrl && remote.avatarUrl !== defaultAvatar
+      ? remote.avatarUrl
+      : target.avatarUrl && target.avatarUrl !== defaultAvatar
+        ? target.avatarUrl
+        : remote?.avatarUrl || target.avatarUrl || defaultAvatar;
   const friendCode =
     remote?.friendCode ||
     target.friendCode ||

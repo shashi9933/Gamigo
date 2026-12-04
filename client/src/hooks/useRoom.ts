@@ -134,9 +134,13 @@ export function loadActiveRoomCode(): string | null {
 
 export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoomResult {
   const initialCache = loadRoomCache(roomCode);
-  const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(
-    () => initialCache?.snapshot ?? null
-  );
+  const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(() => {
+    if (initialCache?.snapshot) {
+      syncPlayerAvatarCache(initialCache.snapshot.players);
+      return initialCache.snapshot;
+    }
+    return null;
+  });
   const [connected, setConnected] = useState(false);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +172,7 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
   useEffect(() => {
     const cached = loadRoomCache(roomCode);
     if (cached) {
+      syncPlayerAvatarCache(cached.snapshot.players);
       setSnapshot(cached.snapshot);
       setChatMessages(cached.chatMessages);
     } else if (!roomCode) {

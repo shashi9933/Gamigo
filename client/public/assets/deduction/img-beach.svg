@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="beachSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="65%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="28" fill="url(#beachSky)"/>
+  <circle cx="192" cy="64" r="30" fill="#FEF08A"/>
+  <path d="M0 148 Q128 134 256 148 L256 190 L0 190 Z" fill="#06B6D4"/>
+  <path d="M0 178 Q128 162 256 178 L256 256 L0 256 Z" fill="#FCD34D"/>
+  <!-- Umbrella -->
+  <line x1="92" y1="112" x2="104" y2="212" stroke="#78350F" stroke-width="5"/>
+  <path d="M40 120 Q92 70 144 120 Z" fill="#EF4444"/>
+  <path d="M74 120 Q92 76 112 120 Z" fill="#FFFFFF"/>
+  <!-- Palm Trunk -->
+  <path d="M214 218 Q196 164 214 114" stroke="#92400E" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M214 114 Q174 96 154 116" stroke="#15803D" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M214 114 Q236 90 250 112" stroke="#16A34A" stroke-width="10" fill="none" stroke-linecap="round"/>
+</svg>

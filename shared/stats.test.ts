@@ -24,8 +24,8 @@ describe("Career Stats & Protocol Extensions", () => {
     expect(rMax.nextXp).toBeGreaterThan(rMax.minXp);
   });
 
-  it("covers all 8 games and unique achievement IDs", () => {
-    expect(ALL_GAME_IDS).toHaveLength(8);
+  it("covers all 12 games and unique achievement IDs", () => {
+    expect(ALL_GAME_IDS).toHaveLength(12);
     const ids = new Set(ACHIEVEMENT_DEFS.map((d) => d.id));
     expect(ids.size).toBe(ACHIEVEMENT_DEFS.length);
   });
@@ -57,6 +57,18 @@ describe("Career Stats & Protocol Extensions", () => {
       t: Date.now()
     });
     expect(pingCmd.success).toBe(true);
+
+    const imposterCmd = v.safeParse(ClientMessageSchema, {
+      type: "select_game",
+      game: "imposter"
+    });
+    expect(imposterCmd.success).toBe(true);
+
+    const max20Cmd = v.safeParse(ClientMessageSchema, {
+      type: "update_room_settings",
+      settings: { maxPlayers: 20 }
+    });
+    expect(max20Cmd.success).toBe(true);
   });
 
   it("auto-deals next Poker hand via onTimeout after hand_over winner celebration", () => {

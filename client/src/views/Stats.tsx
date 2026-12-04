@@ -44,7 +44,11 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   wordle: { title: "Wordle Party", emoji: "🟩", accent: "#34D399" },
   scribble: { title: "Scribble", emoji: "🎨", accent: "#EC4899" },
   crossword: { title: "Crossword", emoji: "🧩", accent: "#8B5CF6" },
-  crossplay: { title: "NYT Crossplay", emoji: "🔡", accent: "#38BDF8" }
+  crossplay: { title: "NYT Crossplay", emoji: "🔡", accent: "#38BDF8" },
+  imposter: { title: "Imposter", emoji: "🎭", accent: "#F472B6" },
+  spyfall: { title: "Spyfall", emoji: "🕵️", accent: "#22D3EE" },
+  werewolf: { title: "Werewolf", emoji: "🐺", accent: "#818CF8" },
+  mafia: { title: "Mafia", emoji: "🕶️", accent: "#FF304D" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

@@ -58,7 +58,9 @@ export function useSocialPresence({
 
     const seatedCount = snap ? snap.players.filter((pl) => !pl.isSpectator).length : 0;
     const meHost = Boolean(snap?.players.find((pl) => pl.id === snap.viewerId)?.isHost);
-    const shouldSendAvatar = forceAvatar || lastUploadedAvatarRef.current !== p.avatarUrl;
+    const isCompactUrl = Boolean(p.avatarUrl && !p.avatarUrl.startsWith("data:"));
+    const shouldSendAvatar =
+      forceAvatar || isCompactUrl || lastUploadedAvatarRef.current !== p.avatarUrl;
 
     try {
       const res = await fetch("/api/social/presence", {

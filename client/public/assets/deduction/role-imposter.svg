@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#6B1037"/>
+      <stop offset="60%" stop-color="#29092B"/>
+      <stop offset="100%" stop-color="#120519"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF304D" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#FF304D" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <circle cx="128" cy="120" r="96" fill="url(#aura)"/>
+  <polygon points="128,24 226,196 30,196" fill="none" stroke="#FF304D" stroke-opacity="0.25" stroke-width="4"/>
+  <!-- Hooded Figure -->
+  <path d="M52 246 Q56 168 92 152 L164 152 Q200 168 204 246 Z" fill="#170822" stroke="#FF4D6D" stroke-width="3"/>
+  <path d="M68 158 Q66 56 128 42 Q190 56 188 158 Q160 174 128 174 Q96 174 68 158 Z" fill="#1F0B2E" stroke="#FF4D6D" stroke-width="3"/>
+  <ellipse cx="128" cy="118" rx="40" ry="44" fill="#09020F"/>
+  <!-- Glowing Eyes -->
+  <path d="M98 112 L119 118 L101 124 Z" fill="#FF304D"/>
+  <path d="M158 112 L137 118 L155 124 Z" fill="#FF304D"/>
+  <circle cx="108" cy="118" r="3" fill="#FFF0F3"/>
+  <circle cx="148" cy="118" r="3" fill="#FFF0F3"/>
+</svg>

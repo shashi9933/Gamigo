@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="ns" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0B112E"/>
+      <stop offset="55%" stop-color="#1E1B52"/>
+      <stop offset="100%" stop-color="#0B0F26"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E0E7FF"/>
+      <stop offset="70%" stop-color="#A5B4FC"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#ns)"/>
+  <!-- Moon & Halo -->
+  <circle cx="480" cy="108" r="95" fill="url(#moon)" opacity="0.35"/>
+  <circle cx="480" cy="108" r="56" fill="#EEF2FF"/>
+  <circle cx="465" cy="95" r="10" fill="#C7D2FE" opacity="0.5"/>
+  <circle cx="496" cy="122" r="14" fill="#C7D2FE" opacity="0.4"/>
+  <!-- Stars -->
+  <circle cx="90" cy="56" r="2.5" fill="#E0E7FF"/>
+  <circle cx="190" cy="38" r="2" fill="#A5B4FC"/>
+  <circle cx="310" cy="70" r="2.5" fill="#FFF"/>
+  <circle cx="580" cy="48" r="2" fill="#C7D2FE"/>
+  <!-- Village Roofs -->
+  <path d="M0 360 L0 265 L65 215 L130 265 L130 250 L205 195 L280 250 L280 360 Z" fill="#13163B"/>
+  <rect x="78" y="255" width="14" height="18" rx="2" fill="#FBBF24" opacity="0.85"/>
+  <rect x="200" y="242" width="16" height="20" rx="2" fill="#F59E0B" opacity="0.75"/>
+  <!-- Howling Wolf Silhouette on Cliff -->
+  <path d="M350 360 L375 268 L455 246 L640 282 L640 360 Z" fill="#090D22"/>
+  <g transform="translate(425 110)">
+    <path d="M40 150 L56 96 L46 68 L62 40 L74 62 L92 48 L96 76 L132 104 L126 150 Z" fill="#1E1B4B" stroke="#818CF8" stroke-width="2.5"/>
+    <!-- Glowing Crimson/Violet Eyes -->
+    <ellipse cx="74" cy="76" rx="6" ry="3.5" fill="#FF304D"/>
+    <circle cx="74" cy="76" r="10" fill="#FF304D" opacity="0.3"/>
+  </g>
+  <!-- Mist Strip -->
+  <ellipse cx="320" cy="336" rx="340" ry="36" fill="#4338CA" opacity="0.22"/>
+</svg>

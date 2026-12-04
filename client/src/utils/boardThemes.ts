@@ -221,7 +221,11 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   wordle: "violet-lounge",
   scribble: "sky-dream",
   crossword: "cyber-cyan",
-  crossplay: "cyber-cyan"
+  crossplay: "cyber-cyan",
+  imposter: "violet-lounge",
+  spyfall: "cyber-cyan",
+  werewolf: "violet-lounge",
+  mafia: "sunset-rose"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

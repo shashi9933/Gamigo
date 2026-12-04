@@ -143,6 +143,21 @@ export function getAchievementMetricValue(
       return stats.perGame.uno?.wins ?? 0;
     case "ludoWins":
       return stats.perGame.ludo?.wins ?? 0;
+    case "imposterWins":
+      return stats.perGame.imposter?.wins ?? 0;
+    case "spyfallWins":
+      return stats.perGame.spyfall?.wins ?? 0;
+    case "werewolfWins":
+      return stats.perGame.werewolf?.wins ?? 0;
+    case "mafiaWins":
+      return stats.perGame.mafia?.wins ?? 0;
+    case "deductionWins":
+      return (
+        (stats.perGame.imposter?.wins ?? 0) +
+        (stats.perGame.spyfall?.wins ?? 0) +
+        (stats.perGame.werewolf?.wins ?? 0) +
+        (stats.perGame.mafia?.wins ?? 0)
+      );
     default:
       return 0;
   }

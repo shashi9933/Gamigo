@@ -70,6 +70,18 @@ const CrosswordBoard = lazy(() =>
 const CrossplayBoard = lazy(() =>
   import("./boards/CrossplayBoard").then((m) => ({ default: m.CrossplayBoard }))
 );
+const ImposterBoard = lazy(() =>
+  import("./boards/ImposterBoard").then((m) => ({ default: m.ImposterBoard }))
+);
+const SpyfallBoard = lazy(() =>
+  import("./boards/SpyfallBoard").then((m) => ({ default: m.SpyfallBoard }))
+);
+const WerewolfBoard = lazy(() =>
+  import("./boards/WerewolfBoard").then((m) => ({ default: m.WerewolfBoard }))
+);
+const MafiaBoard = lazy(() =>
+  import("./boards/MafiaBoard").then((m) => ({ default: m.MafiaBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -205,42 +217,38 @@ export function App() {
   const coinsRef = useRef(coins);
   coinsRef.current = coins;
 
+  const uploadingAvatarRef = useRef<string | null>(null);
+
   const updateProfile = useCallback((next: GuestProfile) => {
     setProfile(next);
     saveProfile(next);
     setSoundEnabled(next.soundEnabled);
     setHapticsEnabled(next.hapticsEnabled);
     void syncProfileToCloud(next, coinsRef.current);
+  }, []);
 
-    if (next.avatarUrl.startsWith("data:image/")) {
-      const targetUrl = next.avatarUrl;
-      void uploadAvatarUrlIfNeeded(targetUrl).then((hostedUrl) => {
-        if (hostedUrl === targetUrl) return;
+  // Automatically migrate inline data:image/ avatars once into immutable /api/avatar/db URLs
+  useEffect(() => {
+    if (!profile.avatarUrl.startsWith("data:image/")) return;
+    const rawUrl = profile.avatarUrl;
+    if (uploadingAvatarRef.current === rawUrl) return;
+    uploadingAvatarRef.current = rawUrl;
+    void uploadAvatarUrlIfNeeded(rawUrl)
+      .then((hostedUrl) => {
+        if (hostedUrl === rawUrl) return;
         setProfile((cur) => {
-          if (cur.avatarUrl !== targetUrl) return cur;
+          if (cur.avatarUrl !== rawUrl) return cur;
           const upgraded = { ...cur, avatarUrl: hostedUrl };
           saveProfile(upgraded);
           void syncProfileToCloud(upgraded, coinsRef.current);
           return upgraded;
         });
+      })
+      .finally(() => {
+        if (uploadingAvatarRef.current === rawUrl) {
+          uploadingAvatarRef.current = null;
+        }
       });
-    }
-  }, []);
-
-  // Automatically migrate legacy inline data:image/ avatars once into immutable /api/avatar/db URLs
-  useEffect(() => {
-    if (!profile.avatarUrl.startsWith("data:image/")) return;
-    const rawUrl = profile.avatarUrl;
-    void uploadAvatarUrlIfNeeded(rawUrl).then((hostedUrl) => {
-      if (hostedUrl === rawUrl) return;
-      setProfile((cur) => {
-        if (cur.avatarUrl !== rawUrl) return cur;
-        const upgraded = { ...cur, avatarUrl: hostedUrl };
-        saveProfile(upgraded);
-        void syncProfileToCloud(upgraded, coinsRef.current);
-        return upgraded;
-      });
-    });
   }, [profile.avatarUrl]);
 
   const openInviteModal = useCallback(() => setShowInvite(true), []);
@@ -778,6 +786,66 @@ export function App() {
             viewerAvatarUrl={profile.avatarUrl}
             boardThemeId={currentBoardThemeId}
             onChangeBoardTheme={handleSelectActiveBoardTheme}
+            unreadChat={unreadChat}
+            onOpenChat={openChatDrawer}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "imposter" ? (
+          <ImposterBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
+            turnDeadline={snapshot.turnDeadline}
+            unreadChat={unreadChat}
+            onOpenChat={openChatDrawer}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "spyfall" ? (
+          <SpyfallBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
+            turnDeadline={snapshot.turnDeadline}
+            unreadChat={unreadChat}
+            onOpenChat={openChatDrawer}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "werewolf" ? (
+          <WerewolfBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
+            turnDeadline={snapshot.turnDeadline}
+            unreadChat={unreadChat}
+            onOpenChat={openChatDrawer}
+            voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "mafia" ? (
+          <MafiaBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            onChangeBoardTheme={handleSelectActiveBoardTheme}
+            turnDeadline={snapshot.turnDeadline}
             unreadChat={unreadChat}
             onOpenChat={openChatDrawer}
             voice={voice}

@@ -68,7 +68,7 @@ export function PokerPlayerSeats({
             <div className="relative flex flex-col items-center">
               <GamePlayerAvatar
                 name={pl?.name ?? pid}
-                avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
+                avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl, players)}
                 isActive={isTurn}
                 isWinner={winnerIds.has(pid)}
                 isOffline={Boolean(pl && !pl.connected && !pl.isBot) || ps.folded || ps.busted}

@@ -53,7 +53,11 @@ export type SoundEffect =
   | "turn"
   | "uno"
   | "win"
-  | "error";
+  | "error"
+  | "night"
+  | "dawn"
+  | "howl"
+  | "gavel";
 
 export function playSound(effect: SoundEffect): void {
   try {
@@ -139,6 +143,43 @@ export function playSound(effect: SoundEffect): void {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
         osc.start(now);
         osc.stop(now + 0.15);
+        break;
+      case "night":
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(329.63, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.24);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.27);
+        break;
+      case "dawn":
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(783.99, now + 0.1);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.3);
+        break;
+      case "howl":
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(230, now);
+        osc.frequency.linearRampToValueAtTime(430, now + 0.16);
+        osc.frequency.linearRampToValueAtTime(270, now + 0.34);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.start(now);
+        osc.stop(now + 0.38);
+        break;
+      case "gavel":
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.09);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.13);
         break;
     }
   } catch {

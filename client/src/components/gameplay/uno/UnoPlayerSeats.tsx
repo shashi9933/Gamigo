@@ -89,7 +89,7 @@ export function UnoPlayerSeats({
             <div className="flex flex-col items-center">
               <GamePlayerAvatar
                 name={p?.name ?? pid}
-                avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
+                avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl, players)}
                 isActive={isTurn}
                 isWinner={isWinner}
                 isOffline={Boolean(p && !p.connected && !p.isBot)}

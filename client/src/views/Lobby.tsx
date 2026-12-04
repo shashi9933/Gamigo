@@ -40,6 +40,10 @@ import type { SnakesConfig } from "@shared/games/snakes/types";
 import type { ScribbleConfig } from "@shared/games/scribble/types";
 import type { CrosswordConfig } from "@shared/games/crossword/types";
 import type { CrossplayConfig } from "@shared/games/crossplay/types";
+import type { ImposterConfig } from "@shared/games/imposter/types";
+import type { SpyfallConfig } from "@shared/games/spyfall/types";
+import type { WerewolfConfig } from "@shared/games/werewolf/types";
+import type { MafiaConfig } from "@shared/games/mafia/types";
 import { GOTI_PALETTE } from "@shared/games/gotiPalette";
 
 interface LobbyProps {
@@ -56,7 +60,11 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "wordle", title: "Wordle Party", icon: "🟩", subtitle: "Race, Co-op, Custom Word & Royale" },
   { id: "scribble", title: "Scribble", icon: "🎨", subtitle: "Live drawing & fast guess sprints" },
   { id: "crossword", title: "Crossword", icon: "🧩", subtitle: "Claim-the-Word, Race, Co-op & Duel" },
-  { id: "crossplay", title: "NYT Crossplay", icon: "🔡", subtitle: "15×15 tile board, +40 Sweep & multipliers" }
+  { id: "crossplay", title: "NYT Crossplay", icon: "🔡", subtitle: "15×15 tile board, +40 Sweep & multipliers" },
+  { id: "imposter", title: "Imposter", icon: "🎭", subtitle: "3–12 Players · Secret word, clues & voting" },
+  { id: "spyfall", title: "Spyfall", icon: "🕵️", subtitle: "3–8 Players · Q&A interrogation & locations" },
+  { id: "werewolf", title: "Werewolf", icon: "🐺", subtitle: "One Night (3–10) & Classic Village (4–20)" },
+  { id: "mafia", title: "Mafia", icon: "🕶️", subtitle: "Syndicate night chat, Detective & voting (4–20)" }
 ];
 
 const GAME_PRESETS: Record<
@@ -192,6 +200,80 @@ const GAME_PRESETS: Record<
       timer: 30,
       patch: { boardSize: 11, dictionaryMode: "standard", sweepBonus: 40, showScorePreview: true }
     }
+  ],
+  imposter: [
+    {
+      id: "classic_hint",
+      label: "Classic Party (Hint)",
+      timer: 30,
+      patch: { variant: "hint", imposterCount: 1, clueRounds: 1, discussionSeconds: 60, finalGuessEnabled: true }
+    },
+    {
+      id: "blind_hard",
+      label: "Blind Chaos (2 Rounds)",
+      timer: 30,
+      patch: { variant: "blind", imposterCount: 1, clueRounds: 2, discussionSeconds: 90, votingMode: "anonymous" }
+    },
+    {
+      id: "question_mode",
+      label: "Question Swap",
+      timer: 30,
+      patch: { variant: "question", imposterCount: 1, clueRounds: 1, discussionSeconds: 60 }
+    },
+    {
+      id: "image_mode",
+      label: "Image Reveal",
+      timer: 30,
+      patch: { variant: "image", imposterCount: 1, clueRounds: 1, discussionSeconds: 60 }
+    }
+  ],
+  spyfall: [
+    {
+      id: "quick_spy",
+      label: "Quick 3m",
+      timer: 30,
+      patch: { spyCount: 1, durationMinutes: 3, locationHints: true, finalSpyGuess: true, pack: "all" }
+    },
+    {
+      id: "standard_spy",
+      label: "Classic 5m",
+      timer: 30,
+      patch: { spyCount: 1, durationMinutes: 5, locationHints: true, finalSpyGuess: true, pack: "all" }
+    },
+    {
+      id: "double_spy",
+      label: "Double Agents (8m)",
+      timer: 30,
+      patch: { spyCount: 2, durationMinutes: 8, locationHints: true, finalSpyGuess: true, pack: "all" }
+    }
+  ],
+  werewolf: [
+    {
+      id: "classic_village",
+      label: "Classic Village",
+      timer: 30,
+      patch: { variant: "classic", nightSeconds: 35, dayDiscussionSeconds: 90, votingMode: "public", revealRoleOnElimination: true }
+    },
+    {
+      id: "one_night",
+      label: "One Night Blitz",
+      timer: 30,
+      patch: { variant: "one_night", nightSeconds: 25, dayDiscussionSeconds: 120, votingMode: "anonymous", revealRoleOnElimination: true }
+    }
+  ],
+  mafia: [
+    {
+      id: "classic_mafia",
+      label: "Classic Syndicate",
+      timer: 30,
+      patch: { mafiaRatio: "auto", enableDon: true, enableBodyguard: false, enableJester: false, nightSeconds: 35, discussionSeconds: 90 }
+    },
+    {
+      id: "chaos_jester",
+      label: "City Chaos + Jester",
+      timer: 30,
+      patch: { mafiaRatio: "heavy", enableDon: true, enableBodyguard: true, enableJester: true, nightSeconds: 35, discussionSeconds: 90 }
+    }
   ]
 };
 
@@ -227,6 +309,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const scribbleCfg = snapshot.gameConfigs.scribble;
   const crosswordCfg = snapshot.gameConfigs.crossword;
   const crossplayCfg = snapshot.gameConfigs.crossplay;
+  const imposterCfg = snapshot.gameConfigs.imposter;
+  const spyfallCfg = snapshot.gameConfigs.spyfall;
+  const werewolfCfg = snapshot.gameConfigs.werewolf;
+  const mafiaCfg = snapshot.gameConfigs.mafia;
 
   const updateWordle = (patch: Partial<WordleConfig>) =>
     send({ type: "update_game_config", game: "wordle", config: patch });
@@ -244,6 +330,14 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
     send({ type: "update_game_config", game: "crossword", config: patch });
   const updateCrossplay = (patch: Partial<CrossplayConfig>) =>
     send({ type: "update_game_config", game: "crossplay", config: patch });
+  const updateImposter = (patch: Partial<ImposterConfig>) =>
+    send({ type: "update_game_config", game: "imposter", config: patch });
+  const updateSpyfall = (patch: Partial<SpyfallConfig>) =>
+    send({ type: "update_game_config", game: "spyfall", config: patch });
+  const updateWerewolf = (patch: Partial<WerewolfConfig>) =>
+    send({ type: "update_game_config", game: "werewolf", config: patch });
+  const updateMafia = (patch: Partial<MafiaConfig>) =>
+    send({ type: "update_game_config", game: "mafia", config: patch });
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -808,7 +902,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <input
                       type="range"
                       min={2}
-                      max={10}
+                      max={20}
                       disabled={!isHost}
                       value={snapshot.settings.maxPlayers}
                       onChange={(e) =>
@@ -819,8 +913,8 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       }
                     />
                   </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {[2, 3, 4, 5].map((count) => (
+                  <div className="grid grid-cols-5 gap-1">
+                    {[3, 6, 8, 12, 20].map((count) => (
                       <button
                         key={count}
                         disabled={!isHost}
@@ -835,7 +929,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             : "bg-white/10"
                           }`}
                       >
-                        {count} Players
+                        {count}
                       </button>
                     ))}
                   </div>
@@ -1896,6 +1990,567 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       checked={crossplayCfg.showScorePreview}
                       onChange={(e) =>
                         updateCrossplay({ showScorePreview: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Imposter Customizations */}
+              {snapshot.selectedGame === "imposter" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Imposter Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Game Mode Variant</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(
+                        [
+                          { id: "hint", label: "Hint (Category)" },
+                          { id: "blind", label: "Blind (No Hint)" },
+                          { id: "question", label: "Question Mode" },
+                          { id: "image", label: "Image Mode" }
+                        ] as const
+                      ).map((v) => (
+                        <button
+                          key={v.id}
+                          disabled={!isHost}
+                          onClick={() => updateImposter({ variant: v.id })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            imposterCfg.variant === v.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Category</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          "all",
+                          "food",
+                          "movies",
+                          "sports",
+                          "places",
+                          "celebrities",
+                          "animals"
+                        ] as const
+                      ).map((cat) => (
+                        <button
+                          key={cat}
+                          disabled={!isHost}
+                          onClick={() => updateImposter({ category: cat })}
+                          className={`rounded-lg py-1 font-bold capitalize ${
+                            imposterCfg.category === cat
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block pb-1">Imposters</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {([1, 2, 3] as const).map((cnt) => (
+                          <button
+                            key={cnt}
+                            disabled={!isHost}
+                            onClick={() => updateImposter({ imposterCount: cnt })}
+                            className={`rounded-lg py-1 font-bold ${
+                              imposterCfg.imposterCount === cnt
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {cnt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block pb-1">Clue Rounds</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {([1, 2, 3] as const).map((rnd) => (
+                          <button
+                            key={rnd}
+                            disabled={!isHost}
+                            onClick={() => updateImposter({ clueRounds: rnd })}
+                            className={`rounded-lg py-1 font-bold ${
+                              imposterCfg.clueRounds === rnd
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {rnd}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block pb-1">Discussion Timer</span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {([30, 60, 90, 120] as const).map((sec) => (
+                          <button
+                            key={sec}
+                            disabled={!isHost}
+                            onClick={() => updateImposter({ discussionSeconds: sec })}
+                            className={`rounded-lg py-1 font-bold ${
+                              imposterCfg.discussionSeconds === sec
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block pb-1">Difficulty</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {(["easy", "medium", "hard"] as const).map((diff) => (
+                          <button
+                            key={diff}
+                            disabled={!isHost}
+                            onClick={() => updateImposter({ difficulty: diff })}
+                            className={`rounded-lg py-1 font-bold capitalize ${
+                              imposterCfg.difficulty === diff
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {diff}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Voting Privacy</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(["public", "anonymous"] as const).map((vm) => (
+                        <button
+                          key={vm}
+                          disabled={!isHost}
+                          onClick={() => updateImposter({ votingMode: vm })}
+                          className={`rounded-lg py-1 font-bold capitalize ${
+                            imposterCfg.votingMode === vm
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {vm}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Final Word-Guess Chance</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={imposterCfg.finalGuessEnabled}
+                      onChange={(e) =>
+                        updateImposter({ finalGuessEnabled: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <div>
+                    <span className="block pb-1">
+                      Custom Words Pack ({imposterCfg.customWords?.length ?? 0} words)
+                    </span>
+                    <input
+                      type="text"
+                      disabled={!isHost}
+                      defaultValue={(imposterCfg.customWords ?? []).join(", ")}
+                      key={`imp_cw_${(imposterCfg.customWords ?? []).join(",")}`}
+                      placeholder="Optional comma-separated (e.g. Biryani, Goa, Cricket)"
+                      onBlur={(e) => {
+                        const list = e.target.value
+                          .split(/[,\n]+/)
+                          .map((s) => s.trim().slice(0, 32))
+                          .filter((s) => s.length >= 2)
+                          .slice(0, 24);
+                        updateImposter({ customWords: list });
+                      }}
+                      className="w-full rounded-xl border border-white/15 bg-black/35 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Spyfall Customizations */}
+              {snapshot.selectedGame === "spyfall" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Spyfall Rules
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block pb-1">Spies</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {([1, 2] as const).map((cnt) => (
+                          <button
+                            key={cnt}
+                            disabled={!isHost}
+                            onClick={() => updateSpyfall({ spyCount: cnt })}
+                            className={`rounded-lg py-1 font-bold ${
+                              spyfallCfg.spyCount === cnt
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {cnt} Spy{cnt > 1 ? "s" : ""}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block pb-1">Round Timer</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {([3, 5, 8] as const).map((mins) => (
+                          <button
+                            key={mins}
+                            disabled={!isHost}
+                            onClick={() => updateSpyfall({ durationMinutes: mins })}
+                            className={`rounded-lg py-1 font-bold ${
+                              spyfallCfg.durationMinutes === mins
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {mins}m
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Location Pack</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(["all", "travel", "city", "adventure"] as const).map((pack) => (
+                        <button
+                          key={pack}
+                          disabled={!isHost}
+                          onClick={() => updateSpyfall({ pack })}
+                          className={`rounded-lg py-1 font-bold capitalize ${
+                            spyfallCfg.pack === pack
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {pack}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Location Role Hints</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={spyfallCfg.locationHints}
+                      onChange={(e) =>
+                        updateSpyfall({ locationHints: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Caught Spy Final Guess</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={spyfallCfg.finalSpyGuess}
+                      onChange={(e) =>
+                        updateSpyfall({ finalSpyGuess: e.target.checked })
+                      }
+                    />
+                  </label>
+                  <div>
+                    <span className="block pb-1">
+                      Custom Locations ({spyfallCfg.customLocations?.length ?? 0} added)
+                    </span>
+                    <input
+                      type="text"
+                      disabled={!isHost}
+                      defaultValue={(spyfallCfg.customLocations ?? []).join(", ")}
+                      key={`spy_cl_${(spyfallCfg.customLocations ?? []).join(",")}`}
+                      placeholder="Optional comma-separated (e.g. Rooftop Cafe, Hostel)"
+                      onBlur={(e) => {
+                        const list = e.target.value
+                          .split(/[,\n]+/)
+                          .map((s) => s.trim().slice(0, 32))
+                          .filter((s) => s.length >= 2)
+                          .slice(0, 16);
+                        updateSpyfall({ customLocations: list });
+                      }}
+                      className="w-full rounded-xl border border-white/15 bg-black/35 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Werewolf Customizations */}
+              {snapshot.selectedGame === "werewolf" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Werewolf Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Experience Mode</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(
+                        [
+                          { id: "classic", label: "Classic Village (4–20)" },
+                          { id: "one_night", label: "One Night (3–10)" }
+                        ] as const
+                      ).map((v) => (
+                        <button
+                          key={v.id}
+                          disabled={!isHost}
+                          onClick={() => updateWerewolf({ variant: v.id })}
+                          className={`rounded-lg py-1.5 font-bold ${
+                            werewolfCfg.variant === v.id
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block pb-1">Night Timer</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {([25, 35, 45] as const).map((sec) => (
+                          <button
+                            key={sec}
+                            disabled={!isHost}
+                            onClick={() => updateWerewolf({ nightSeconds: sec })}
+                            className={`rounded-lg py-1 font-bold ${
+                              werewolfCfg.nightSeconds === sec
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block pb-1">Day Discussion</span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {([45, 60, 90, 120] as const).map((sec) => (
+                          <button
+                            key={sec}
+                            disabled={!isHost}
+                            onClick={() => updateWerewolf({ dayDiscussionSeconds: sec })}
+                            className={`rounded-lg py-1 font-bold ${
+                              werewolfCfg.dayDiscussionSeconds === sec
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block pb-1">Enabled Special Roles</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          ["seer", "Seer 🔮"],
+                          ["doctor", "Doctor 🩺"],
+                          ["witch", "Witch 🧪"],
+                          ["hunter", "Hunter 🏹"],
+                          ["bodyguard", "Bodyguard 🛡️"],
+                          ["cupid", "Cupid 💘"],
+                          ["alphaWolf", "Alpha Wolf 🌑"]
+                        ] as const
+                      ).map(([key, label]) => (
+                        <label key={key} className="flex items-center justify-between rounded-lg bg-white/5 px-2 py-1">
+                          <span>{label}</span>
+                          <input
+                            type="checkbox"
+                            disabled={!isHost}
+                            checked={werewolfCfg.enabledRoles[key]}
+                            onChange={(e) =>
+                              updateWerewolf({
+                                enabledRoles: {
+                                  ...werewolfCfg.enabledRoles,
+                                  [key]: e.target.checked
+                                }
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(["public", "anonymous"] as const).map((vm) => (
+                      <button
+                        key={vm}
+                        disabled={!isHost}
+                        onClick={() => updateWerewolf({ votingMode: vm })}
+                        className={`rounded-lg py-1 font-bold capitalize ${
+                          werewolfCfg.votingMode === vm
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Vote: {vm}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Reveal Role on Elimination</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={werewolfCfg.revealRoleOnElimination}
+                      onChange={(e) =>
+                        updateWerewolf({ revealRoleOnElimination: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Mafia Customizations */}
+              {snapshot.selectedGame === "mafia" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Mafia Rules
+                  </p>
+                  <div>
+                    <span className="block pb-1">Syndicate Ratio</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["light", "auto", "heavy"] as const).map((r) => (
+                        <button
+                          key={r}
+                          disabled={!isHost}
+                          onClick={() => updateMafia({ mafiaRatio: r })}
+                          className={`rounded-lg py-1 font-bold capitalize ${
+                            mafiaCfg.mafiaRatio === r
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-white/10"
+                          }`}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block pb-1">Night Timer</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {([25, 35, 45] as const).map((sec) => (
+                          <button
+                            key={sec}
+                            disabled={!isHost}
+                            onClick={() => updateMafia({ nightSeconds: sec })}
+                            className={`rounded-lg py-1 font-bold ${
+                              mafiaCfg.nightSeconds === sec
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block pb-1">Discussion</span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {([45, 60, 90, 120] as const).map((sec) => (
+                          <button
+                            key={sec}
+                            disabled={!isHost}
+                            onClick={() => updateMafia({ discussionSeconds: sec })}
+                            className={`rounded-lg py-1 font-bold ${
+                              mafiaCfg.discussionSeconds === sec
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                                : "bg-white/10"
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>The Don (Detective Scan)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={mafiaCfg.enableDon}
+                      onChange={(e) => updateMafia({ enableDon: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Bodyguard Role 🛡️</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={mafiaCfg.enableBodyguard}
+                      onChange={(e) => updateMafia({ enableBodyguard: e.target.checked })}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>Jester Wildcard 🃏</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={mafiaCfg.enableJester}
+                      onChange={(e) => updateMafia({ enableJester: e.target.checked })}
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(["public", "anonymous"] as const).map((vm) => (
+                      <button
+                        key={vm}
+                        disabled={!isHost}
+                        onClick={() => updateMafia({ votingMode: vm })}
+                        className={`rounded-lg py-1 font-bold capitalize ${
+                          mafiaCfg.votingMode === vm
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Vote: {vm}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span>Reveal Role on Elimination</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={mafiaCfg.revealRoleOnElimination}
+                      onChange={(e) =>
+                        updateMafia({ revealRoleOnElimination: e.target.checked })
                       }
                     />
                   </label>

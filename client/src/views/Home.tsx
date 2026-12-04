@@ -32,7 +32,14 @@ import { useCareerStats } from "../hooks/useCareerStats";
 import { askToJoinFriendRoom, type Friend } from "../services/friendService";
 import { DashboardHeader } from "../components/dashboard/DashboardHeader";
 import { DashboardHero } from "../components/dashboard/DashboardHero";
-import { DASHBOARD_GAMES, GameCarousel } from "../components/dashboard/GameCarousel";
+import {
+  DASHBOARD_GAMES,
+  GAME_COLLECTIONS,
+  GameCarousel,
+  getGamesByIds,
+  RECOMMENDED_GAMES,
+  type GameCollectionId
+} from "../components/dashboard/GameCarousel";
 import { GameCard } from "../components/dashboard/GameCard";
 import { SocialDashboardSection } from "../components/dashboard/SocialDashboardSection";
 import { RecentActivity } from "../components/dashboard/RecentActivity";
@@ -79,6 +86,7 @@ export function Home({
   const [showAllActivity, setShowAllActivity] = useState(false);
   const [heroCelebrating, setHeroCelebrating] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [allGamesFolder, setAllGamesFolder] = useState<GameCollectionId | "all">("all");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const navigateTab = (tab: NavTab) => {
@@ -389,9 +397,14 @@ export function Home({
           {activeTab === "games" && (
             <main className="space-y-4 px-3 py-3">
               <div className="flex items-center justify-between">
-                <h1 className="font-display text-2xl font-bold text-white">
-                  All Games
-                </h1>
+                <div>
+                  <h1 className="font-display text-2xl font-bold text-white">
+                    Game Collections
+                  </h1>
+                  <p className="text-xs text-[#D8C9EA]">
+                    Pick a folder or browse recommended hits
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab("home")}
@@ -400,17 +413,101 @@ export function Home({
                   Back
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {DASHBOARD_GAMES.map((game) => (
-                  <GameCard
-                    key={game.id}
-                    {...game}
-                    wins={winsByGame[game.id] ?? 0}
-                    fullWidth
-                    onPlay={handleQuickGameClick}
-                  />
+
+              {/* Folder Filter Tabs */}
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setAllGamesFolder("all")}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
+                    allGamesFolder === "all"
+                      ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                      : "border-white/15 bg-[#230D40] text-[#D8C9EA]"
+                  }`}
+                >
+                  All ({DASHBOARD_GAMES.length})
+                </button>
+                {GAME_COLLECTIONS.map((col) => (
+                  <button
+                    key={col.id}
+                    type="button"
+                    onClick={() => setAllGamesFolder(col.id)}
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
+                      allGamesFolder === col.id
+                        ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                        : "border-white/15 bg-[#230D40] text-[#D8C9EA]"
+                    }`}
+                  >
+                    {col.emoji} {col.title} ({col.gameIds.length})
+                  </button>
                 ))}
               </div>
+
+              {/* Recommended Strip in All Games */}
+              {allGamesFolder === "all" && (
+                <section className="space-y-2.5">
+                  <div className="flex items-center gap-1.5 px-1">
+                    <Sparkles className="h-4 w-4 text-[#FFD43B]" />
+                    <h2 className="font-display text-base font-bold text-white">
+                      Recommended
+                    </h2>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {RECOMMENDED_GAMES.map((rec) => {
+                      const game = DASHBOARD_GAMES.find((g) => g.id === rec.id);
+                      if (!game) return null;
+                      return (
+                        <GameCard
+                          key={game.id}
+                          {...game}
+                          badge={rec.badge}
+                          wins={winsByGame[game.id] ?? 0}
+                          fullWidth
+                          onPlay={handleQuickGameClick}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Grouped Collection Folders */}
+              {GAME_COLLECTIONS.filter(
+                (col) => allGamesFolder === "all" || col.id === allGamesFolder
+              ).map((col) => {
+                const games = getGamesByIds(col.gameIds);
+                return (
+                  <section
+                    key={col.id}
+                    className={`space-y-2.5 rounded-3xl border bg-gradient-to-b p-3 ${col.folderGradient} ${col.borderClass}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="flex items-center gap-1.5 font-display text-base font-bold text-white">
+                          <span>{col.emoji}</span>
+                          <span>{col.title}</span>
+                        </h2>
+                        <p className="text-[11px] text-[#D8C9EA]">{col.subtitle}</p>
+                      </div>
+                      <span className="rounded-full bg-black/35 px-2.5 py-0.5 text-[11px] font-black text-[#FFD43B]">
+                        {games.length} Games
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {games.map((game) => (
+                        <GameCard
+                          key={game.id}
+                          {...game}
+                          wins={winsByGame[game.id] ?? 0}
+                          fullWidth
+                          onPlay={handleQuickGameClick}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </main>
           )}
 
@@ -731,7 +828,10 @@ export function Home({
                   createGameChoice === "crossword" ||
                   createGameChoice === "crossplay"
                     ? 1
-                    : 3;
+                    : createGameChoice === "werewolf" ||
+                        createGameChoice === "mafia"
+                      ? 5
+                      : 3;
                 launchNewRoom(createGameChoice, false, soloCount);
               }}
               className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FFD43B]/45 bg-[#2A114B] py-3 text-xs font-extrabold text-[#FFD43B] shadow active:scale-95"

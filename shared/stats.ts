@@ -8,7 +8,11 @@ export const ALL_GAME_IDS: GameId[] = [
   "wordle",
   "scribble",
   "crossword",
-  "crossplay"
+  "crossplay",
+  "imposter",
+  "spyfall",
+  "werewolf",
+  "mafia"
 ];
 
 export interface GameCareerStat {
@@ -76,7 +80,12 @@ export interface AchievementDef {
     | "wordleQuickSolve"
     | "pokerWins"
     | "unoWins"
-    | "ludoWins";
+    | "ludoWins"
+    | "imposterWins"
+    | "spyfallWins"
+    | "werewolfWins"
+    | "mafiaWins"
+    | "deductionWins";
 }
 
 export const ACHIEVEMENT_DEFS: AchievementDef[] = [
@@ -178,6 +187,51 @@ export const ACHIEVEMENT_DEFS: AchievementDef[] = [
     rewardCoins: 175,
     target: 3,
     metric: "ludoWins"
+  },
+  {
+    id: "imposter_wins",
+    title: "Master of Deception",
+    description: "Win 3 matches of Imposter",
+    badge: "🎭",
+    rewardCoins: 175,
+    target: 3,
+    metric: "imposterWins"
+  },
+  {
+    id: "spyfall_wins",
+    title: "Undercover Ace",
+    description: "Win 3 matches of Spyfall",
+    badge: "🕵️",
+    rewardCoins: 175,
+    target: 3,
+    metric: "spyfallWins"
+  },
+  {
+    id: "werewolf_wins",
+    title: "Moonlit Survivor",
+    description: "Win 3 matches of Werewolf",
+    badge: "🐺",
+    rewardCoins: 200,
+    target: 3,
+    metric: "werewolfWins"
+  },
+  {
+    id: "mafia_wins",
+    title: "Syndicate Legend",
+    description: "Win 3 matches of Mafia",
+    badge: "🕶️",
+    rewardCoins: 200,
+    target: 3,
+    metric: "mafiaWins"
+  },
+  {
+    id: "deduction_master",
+    title: "Social Deduction Pro",
+    description: "Win 5 matches across Imposter, Spyfall, Werewolf, or Mafia",
+    badge: "🧠",
+    rewardCoins: 275,
+    target: 5,
+    metric: "deductionWins"
   }
 ];
 

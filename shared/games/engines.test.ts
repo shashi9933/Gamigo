@@ -25,6 +25,10 @@ import {
 import { crosswordModule, defaultCrosswordConfig } from "./crossword/engine";
 import { buildBonusGrid, buildCrossplayBag } from "./crossplay/board";
 import { crossplayModule, defaultCrossplayConfig } from "./crossplay/engine";
+import { defaultImposterConfig, imposterModule } from "./imposter/engine";
+import { defaultSpyfallConfig, spyfallModule } from "./spyfall/engine";
+import { defaultWerewolfConfig, isWolfRole, werewolfModule } from "./werewolf/engine";
+import { defaultMafiaConfig, isMafiaRole, mafiaModule } from "./mafia/engine";
 
 function makePlayers(count: number): Player[] {
   return Array.from({ length: count }).map((_, i) => ({
@@ -618,5 +622,293 @@ describe("NYT Crossplay Engine", () => {
     state = crossplayModule.applyAction(state, "p1", { type: "pass_turn" });
     expect(state.phase).toBe("match_over");
     expect(state.winnerIds).toEqual(["p1"]);
+  });
+});
+
+describe("Imposter Engine (3-12 Players)", () => {
+  it("hides secret word from imposters, rejects exact-word spoilers, and supports final guess", () => {
+    let state = imposterModule.init(makePlayers(5), {
+      ...defaultImposterConfig,
+      imposterCount: 1,
+      clueRounds: 1,
+      finalGuessEnabled: true,
+      variant: "hint"
+    });
+    expect(state.phase).toBe("role_reveal");
+    expect(state.imposterIds).toHaveLength(1);
+
+    const imposterId = state.imposterIds[0]!;
+    const crewId = state.playerOrder.find((id) => id !== imposterId)!;
+
+    // Security: Imposter never receives secretWord; crew sees secretWord & zero imposterIds
+    const imposterView = imposterModule.sanitizeForPlayer(state, imposterId);
+    const crewView = imposterModule.sanitizeForPlayer(state, crewId);
+    expect(imposterView.myRole).toBe("imposter");
+    expect(imposterView.secretWord).toBeNull();
+    expect(imposterView.categoryLabel).toBe(state.categoryLabel);
+    expect(crewView.myRole).toBe("crew");
+    expect(crewView.secretWord).toBe(state.secretWord);
+    expect(crewView.knownImposterIds).toEqual([]);
+
+    // Blind variant hides even category from imposter
+    const blindState = imposterModule.init(makePlayers(4), {
+      ...defaultImposterConfig,
+      variant: "blind"
+    });
+    const blindImpView = imposterModule.sanitizeForPlayer(blindState, blindState.imposterIds[0]!);
+    expect(blindImpView.categoryLabel).toBeNull();
+
+    // Confirm all roles to enter clues
+    for (const id of state.playerOrder) {
+      state = imposterModule.applyAction(state, id, { type: "confirm_role" });
+    }
+    expect(state.phase).toBe("clues");
+
+    // Reject typing the exact secret word as clue
+    const firstTurnId = state.playerOrder[0]!;
+    expect(
+      imposterModule.validateAction(state, firstTurnId, {
+        type: "submit_clue",
+        text: state.secretWord
+      })
+    ).toBeTruthy();
+
+    // Submit 1 clue per player -> automatically transitions to discussion
+    for (let i = 0; i < state.playerOrder.length; i++) {
+      const pid = state.playerOrder[state.turnInRoundIndex]!;
+      state = imposterModule.applyAction(state, pid, {
+        type: "submit_clue",
+        text: `Clue${i}`
+      });
+    }
+    expect(state.phase).toBe("discussion");
+
+    // Force start voting and catch the imposter -> triggers final_guess
+    state = imposterModule.applyAction(state, crewId, { type: "force_start_vote" });
+    expect(state.phase).toBe("voting");
+    for (const pid of state.aliveIds) {
+      const target = pid === imposterId ? crewId : imposterId;
+      state = imposterModule.applyAction(state, pid, { type: "cast_vote", targetId: target });
+    }
+    expect(state.phase).toBe("final_guess");
+    expect(state.caughtImposterId).toBe(imposterId);
+
+    // Correct final guess steals win for imposters
+    state = imposterModule.applyAction(state, imposterId, {
+      type: "submit_final_guess",
+      guess: state.secretWord.toLowerCase()
+    });
+    expect(state.phase).toBe("finished");
+    expect(state.winningTeam).toBe("imposters");
+    expect(state.winnerIds).toEqual([imposterId]);
+  });
+});
+
+describe("Spyfall Engine (3-8 Players)", () => {
+  it("hides secret location from spy, runs Q&A, accusation vote, and final location guess", () => {
+    let state = spyfallModule.init(makePlayers(4), {
+      ...defaultSpyfallConfig,
+      spyCount: 1,
+      finalSpyGuess: true
+    });
+    expect(state.phase).toBe("role_reveal");
+    expect(state.spyIds).toHaveLength(1);
+
+    const spyId = state.spyIds[0]!;
+    const agentId = state.playerOrder.find((id) => id !== spyId)!;
+
+    // Security: Spy never receives secretLocationId or secretLocationName
+    const spyView = spyfallModule.sanitizeForPlayer(state, spyId);
+    const agentView = spyfallModule.sanitizeForPlayer(state, agentId);
+    expect(spyView.myRole).toBe("spy");
+    expect(spyView.secretLocationId).toBeNull();
+    expect(spyView.secretLocationName).toBeNull();
+    expect(agentView.myRole).toBe("agent");
+    expect(agentView.secretLocationId).toBe(state.secretLocationId);
+    expect(agentView.knownSpyIds).toEqual([]);
+
+    for (const id of state.playerOrder) {
+      state = spyfallModule.applyAction(state, id, { type: "confirm_role" });
+    }
+    expect(state.phase).toBe("questioning");
+
+    // Questioner asks another player; questionSuggestions visible only to active questioner
+    const qId = state.currentQuestionerId;
+    const targetId = state.playerOrder.find((id) => id !== qId)!;
+    expect(spyfallModule.sanitizeForPlayer(state, qId).questionSuggestions.length).toBeGreaterThan(0);
+    expect(spyfallModule.sanitizeForPlayer(state, targetId).questionSuggestions).toEqual([]);
+
+    state = spyfallModule.applyAction(state, qId, {
+      type: "ask_question",
+      targetId,
+      question: "Is it crowded here?"
+    });
+    expect(state.pendingTargetId).toBe(targetId);
+
+    state = spyfallModule.applyAction(state, targetId, {
+      type: "answer_question",
+      answer: "Depends on the hour!"
+    });
+    expect(state.pendingTargetId).toBeNull();
+    expect(state.currentQuestionerId).toBe(targetId);
+
+    // Agents accuse spy and indict -> spy_final_guess -> wrong guess gives Agents win
+    state = spyfallModule.applyAction(state, agentId, {
+      type: "start_accusation",
+      suspectId: spyId
+    });
+    expect(state.phase).toBe("accusation_vote");
+    for (const id of state.playerOrder) {
+      if (id !== spyId && id !== agentId) {
+        state = spyfallModule.applyAction(state, id, { type: "vote_accusation", guilty: true });
+      }
+    }
+    expect(state.phase).toBe("spy_final_guess");
+
+    const wrongLoc = state.availableLocationIds.find((id) => id !== state.secretLocationId)!;
+    state = spyfallModule.applyAction(state, spyId, {
+      type: "submit_final_guess",
+      locationId: wrongLoc
+    });
+    expect(state.phase).toBe("finished");
+    expect(state.winningTeam).toBe("agents");
+    expect(state.winnerIds).not.toContain(spyId);
+  });
+});
+
+describe("Werewolf Engine (One Night & Classic 4-20 Players)", () => {
+  it("keeps roles and wolf chat secret via sanitizeForPlayer and supports Classic night-day elimination", () => {
+    let state = werewolfModule.init(makePlayers(6), {
+      ...defaultWerewolfConfig,
+      variant: "classic"
+    });
+    expect(state.phase).toBe("role_reveal");
+
+    const wolfId = state.playerOrder.find((id) => isWolfRole(state.roles[id]!))!;
+    const villagerId = state.playerOrder.find((id) => !isWolfRole(state.roles[id]!))!;
+
+    for (const id of state.playerOrder) {
+      state = werewolfModule.applyAction(state, id, { type: "confirm_role" });
+    }
+    expect(state.phase).toBe("night");
+
+    // Wolf pack chat is hidden from villagers
+    state = werewolfModule.applyAction(state, wolfId, {
+      type: "send_wolf_chat",
+      text: "Target villager tonight"
+    });
+    expect(werewolfModule.sanitizeForPlayer(state, wolfId).wolfChat).toHaveLength(1);
+    expect(werewolfModule.sanitizeForPlayer(state, villagerId).wolfChat).toEqual([]);
+    expect(werewolfModule.sanitizeForPlayer(state, villagerId).knownWolfIds).toEqual([]);
+
+    // Resolve night via wolf kill + timeout/skip
+    state = werewolfModule.applyAction(state, wolfId, {
+      type: "night_wolf_kill",
+      targetId: villagerId
+    });
+    state = werewolfModule.onTimeout(state);
+    expect(["morning", "finished"]).toContain(state.phase);
+  });
+
+  it("supports One Night Werewolf simultaneous day vote", () => {
+    let state = werewolfModule.init(makePlayers(5), {
+      ...defaultWerewolfConfig,
+      variant: "one_night"
+    });
+    for (const id of state.playerOrder) {
+      state = werewolfModule.applyAction(state, id, { type: "confirm_role" });
+    }
+    expect(state.phase).toBe("night");
+    state = werewolfModule.onTimeout(state);
+    expect(state.phase).toBe("day_discussion");
+    state = werewolfModule.applyAction(state, state.playerOrder[0]!, {
+      type: "force_start_vote"
+    });
+    expect(state.phase).toBe("day_voting");
+
+    const wolfId = state.playerOrder.find((id) => isWolfRole(state.roles[id]!));
+    const fallbackTarget = state.playerOrder.find((id) => id !== wolfId)!;
+    for (const id of state.aliveIds) {
+      state = werewolfModule.applyAction(state, id, {
+        type: "cast_vote",
+        targetId: wolfId ? (id === wolfId ? fallbackTarget : wolfId) : "skip"
+      });
+    }
+    expect(state.phase).toBe("finished");
+    expect(state.winningTeam).toBe("villagers");
+  });
+});
+
+describe("Mafia Engine (4-20 Players)", () => {
+  it("hides mafia roles and private team chat from citizens, supports doctor saves & detective files", () => {
+    let state = mafiaModule.init(makePlayers(6), {
+      ...defaultMafiaConfig,
+      enableDon: true
+    });
+    for (const id of state.playerOrder) {
+      state = mafiaModule.applyAction(state, id, { type: "confirm_role" });
+    }
+    expect(state.phase).toBe("night");
+
+    const mafiaId = state.playerOrder.find((id) => isMafiaRole(state.roles[id]!))!;
+    const detId = state.playerOrder.find((id) => state.roles[id] === "detective")!;
+    const docId = state.playerOrder.find((id) => state.roles[id] === "doctor")!;
+    const targetId = state.playerOrder.find(
+      (id) => !isMafiaRole(state.roles[id]!) && id !== detId && id !== docId
+    )!;
+
+    state = mafiaModule.applyAction(state, mafiaId, {
+      type: "send_mafia_chat",
+      text: "Stay low tomorrow"
+    });
+    expect(mafiaModule.sanitizeForPlayer(state, mafiaId).mafiaChat).toHaveLength(1);
+    expect(mafiaModule.sanitizeForPlayer(state, detId).mafiaChat).toEqual([]);
+    expect(mafiaModule.sanitizeForPlayer(state, detId).knownMafiaIds).toEqual([]);
+
+    // Doctor saves the exact mafia hit target + Detective inspects mafiaId
+    state = mafiaModule.applyAction(state, mafiaId, {
+      type: "night_mafia_hit",
+      targetId
+    });
+    state = mafiaModule.applyAction(state, docId, {
+      type: "night_doctor_save",
+      targetId
+    });
+    state = mafiaModule.applyAction(state, detId, {
+      type: "night_detective_check",
+      targetId: mafiaId
+    });
+    state = mafiaModule.onTimeout(state);
+
+    expect(state.phase).toBe("morning");
+    expect(state.aliveIds).toContain(targetId);
+    expect(mafiaModule.sanitizeForPlayer(state, detId).myPrivateFiles[0]).toContain("MAFIA");
+
+    // Spectator/eliminated lounge chat is strictly hidden from living players
+    state = mafiaModule.applyAction(state, detId, { type: "start_discussion" });
+    state = { ...state, aliveIds: state.aliveIds.filter((id) => id !== targetId) };
+    state = mafiaModule.applyAction(state, targetId, {
+      type: "send_spectator_chat",
+      text: "Ghost theory here!"
+    });
+    expect(mafiaModule.sanitizeForPlayer(state, targetId).spectatorChat).toHaveLength(1);
+    expect(mafiaModule.sanitizeForPlayer(state, detId).spectatorChat).toEqual([]);
+  });
+
+  it("supports custom words in Imposter and custom locations in Spyfall", () => {
+    const impState = imposterModule.init(makePlayers(4), {
+      ...defaultImposterConfig,
+      variant: "hint",
+      customWords: ["Biryani", "Chai"]
+    });
+    expect(["BIRYANI", "CHAI"]).toContain(impState.secretWord);
+    expect(impState.categoryLabel).toBe("Custom Pack");
+
+    const spyState = spyfallModule.init(makePlayers(4), {
+      ...defaultSpyfallConfig,
+      customLocations: ["College Canteen", "Terrace Party"]
+    });
+    expect(Object.values(spyState.customLocationNames)).toContain("College Canteen");
+    expect(Object.values(spyState.customLocationNames)).toContain("Terrace Party");
   });
 });

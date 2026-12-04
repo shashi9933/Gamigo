@@ -15,7 +15,11 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   snakes: { img: "/assets/games/snakes-card-art.svg", label: "Snakes" },
   scribble: { img: "/assets/games/scribble-card-art.svg", label: "Scribble" },
   crossword: { img: "/assets/games/crossword-card-art.svg", label: "Crossword" },
-  crossplay: { img: "/assets/games/crossplay-card-art.svg", label: "Crossplay" }
+  crossplay: { img: "/assets/games/crossplay-card-art.svg", label: "Crossplay" },
+  imposter: { img: "/assets/games/imposter-card-art.jpg", label: "Imposter" },
+  spyfall: { img: "/assets/games/spyfall-card-art.svg", label: "Spyfall" },
+  werewolf: { img: "/assets/games/werewolf-card-art.svg", label: "Werewolf" },
+  mafia: { img: "/assets/games/mafia-card-art.svg", label: "Mafia" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

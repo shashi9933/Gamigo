@@ -118,6 +118,40 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
         : `${cpp?.wordsPlayed ?? 0} words placed`;
       break;
     }
+    case "imposter": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = s.scores[me.id] ?? 0;
+      const roleTag = s.knownImposterIds.includes(me.id) ? "Imposter" : "Crew";
+      highlight = `${roleTag} · ${s.clues.length} clues`;
+      break;
+    }
+    case "spyfall": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = s.scores[me.id] ?? 0;
+      const roleTag = s.knownSpyIds.includes(me.id) ? "Spy" : "Agent";
+      highlight = `${roleTag}${s.secretLocationName ? ` · ${s.secretLocationName}` : ""}`;
+      break;
+    }
+    case "werewolf": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = s.scores[me.id] ?? 0;
+      highlight = `${s.config.variant === "one_night" ? "One Night" : `Cycle ${s.roundNumber}`}`;
+      break;
+    }
+    case "mafia": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = s.scores[me.id] ?? 0;
+      highlight = `Round ${s.roundNumber} · ${s.history.length} events`;
+      break;
+    }
   }
 
   const winnerNames = winnerIds

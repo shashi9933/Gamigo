@@ -8,6 +8,10 @@ import type { SnakesConfig, SnakesPublicState } from "./games/snakes/types";
 import type { ScribbleConfig, ScribblePublicState } from "./games/scribble/types";
 import type { CrosswordConfig, CrosswordPublicState } from "./games/crossword/types";
 import type { CrossplayConfig, CrossplayPublicState } from "./games/crossplay/types";
+import type { ImposterConfig, ImposterPublicState } from "./games/imposter/types";
+import type { SpyfallConfig, SpyfallPublicState } from "./games/spyfall/types";
+import type { WerewolfConfig, WerewolfPublicState } from "./games/werewolf/types";
+import type { MafiaConfig, MafiaPublicState } from "./games/mafia/types";
 
 export interface GameConfigs {
   wordle: WordleConfig;
@@ -18,6 +22,10 @@ export interface GameConfigs {
   scribble: ScribbleConfig;
   crossword: CrosswordConfig;
   crossplay: CrossplayConfig;
+  imposter: ImposterConfig;
+  spyfall: SpyfallConfig;
+  werewolf: WerewolfConfig;
+  mafia: MafiaConfig;
 }
 
 export type PublicGameState =
@@ -28,7 +36,11 @@ export type PublicGameState =
   | { game: "snakes"; state: SnakesPublicState }
   | { game: "scribble"; state: ScribblePublicState }
   | { game: "crossword"; state: CrosswordPublicState }
-  | { game: "crossplay"; state: CrossplayPublicState };
+  | { game: "crossplay"; state: CrossplayPublicState }
+  | { game: "imposter"; state: ImposterPublicState }
+  | { game: "spyfall"; state: SpyfallPublicState }
+  | { game: "werewolf"; state: WerewolfPublicState }
+  | { game: "mafia"; state: MafiaPublicState };
 
 export interface ChatMessage {
   id: string;
@@ -193,7 +205,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("suggest_game"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"])
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"])
   }),
   v.object({
     type: v.literal("seat_poker_player"),
@@ -201,12 +213,12 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("select_game"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"])
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"])
   }),
   v.object({
     type: v.literal("update_room_settings"),
     settings: v.object({
-      maxPlayers: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(10))),
+      maxPlayers: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(20))),
       turnTimerSeconds: v.optional(v.picklist([0, 10, 15, 30, 60])),
       allowSpectators: v.optional(v.boolean()),
       autoBotOnDisconnect: v.optional(v.boolean())
@@ -214,7 +226,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("update_game_config"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"]),
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"]),
     config: v.record(v.string(), v.unknown())
   }),
   v.object({
@@ -288,7 +300,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("set_room_theme"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay"]),
+    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"]),
     boardThemeId: v.picklist(["violet-lounge", "sky-dream", "cyber-cyan", "emerald-jade", "sunset-rose", "frosted-pearl"])
   }),
   v.object({ type: v.literal("request_sync") }),

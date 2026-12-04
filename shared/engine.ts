@@ -6,7 +6,11 @@ export type GameId =
   | "snakes"
   | "scribble"
   | "crossword"
-  | "crossplay";
+  | "crossplay"
+  | "imposter"
+  | "spyfall"
+  | "werewolf"
+  | "mafia";
 
 export interface Player {
   id: string;
@@ -56,6 +60,7 @@ export interface GameModule<
   getBotAction?(state: TState, botId: string): TAction | null;
   getBotDelayMs?(state: TState): number;
   getActiveTurnPlayerIds?(state: TState): string[];
+  getDeadlineMs?(state: TState): number | null;
   isMatchOver?(state: TState): boolean;
   getMatchWinners?(state: TState): string[];
 }

@@ -524,7 +524,10 @@ export class ArcadeRoom extends Server<Env> {
       return Boolean(p && (p.isBot || (p.botTakeover && !p.connected)));
     });
 
-    if (room.settings.turnTimerSeconds > 0 && activeIds.length > 0) {
+    const gameDeadline = mod.getDeadlineMs?.(room.gameMasterState) ?? null;
+    if (gameDeadline !== null) {
+      room.turnDeadline = gameDeadline;
+    } else if (room.settings.turnTimerSeconds > 0 && activeIds.length > 0) {
       room.turnDeadline = now + room.settings.turnTimerSeconds * 1000;
     } else {
       room.turnDeadline = null;

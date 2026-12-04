@@ -1,0 +1,173 @@
+import type { GameCardConfig } from "./GameCard";
+
+export type GameCollectionId = "deduction" | "cards" | "party" | "word";
+
+export interface GameCollectionDef {
+  id: GameCollectionId;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  accentHex: string;
+  folderGradient: string;
+  borderClass: string;
+  gameIds: GameCardConfig["id"][];
+}
+
+export const DASHBOARD_GAMES: GameCardConfig[] = [
+  {
+    id: "imposter",
+    title: "Imposter",
+    subtitle: "Bluff & Deduce",
+    image: "/assets/games/imposter-card-art.jpg",
+    theme: "gm-imposter-card",
+    buttonStyle: "bg-[#F472B6] text-[#280620]"
+  },
+  {
+    id: "spyfall",
+    title: "Spyfall",
+    subtitle: "Find the Spy",
+    image: "/assets/games/spyfall-card-art.svg",
+    theme: "gm-spyfall-card",
+    buttonStyle: "bg-[#22D3EE] text-[#042130]"
+  },
+  {
+    id: "werewolf",
+    title: "Werewolf",
+    subtitle: "Hunt by Night",
+    image: "/assets/games/werewolf-card-art.svg",
+    theme: "gm-werewolf-card",
+    buttonStyle: "bg-[#A5B4FC] text-[#111236]"
+  },
+  {
+    id: "mafia",
+    title: "Mafia",
+    subtitle: "City Syndicate",
+    image: "/assets/games/mafia-card-art.svg",
+    theme: "gm-mafia-card",
+    buttonStyle: "bg-[#FF4D6D] text-white"
+  },
+  {
+    id: "uno",
+    title: "UNO",
+    subtitle: "Card Madness",
+    image: "/assets/games/uno-card-art.jpg",
+    theme: "gm-uno-card",
+    buttonStyle: "bg-[#FFD43B] text-[#2B0C0C]"
+  },
+  {
+    id: "poker",
+    title: "Poker",
+    subtitle: "Feel the Bluff",
+    image: "/assets/games/poker-card-art.jpg",
+    theme: "gm-poker-card",
+    buttonStyle: "bg-[#19E58B] text-[#05291C]"
+  },
+  {
+    id: "ludo",
+    title: "Ludo",
+    subtitle: "Roll & Conquer",
+    image: "/assets/games/ludo-card-art.svg",
+    theme: "gm-ludo-card",
+    buttonStyle: "bg-[#56B4E9] text-[#062336]"
+  },
+  {
+    id: "snakes",
+    title: "Snakes & Ladders",
+    subtitle: "Climb to Win",
+    image: "/assets/games/snakes-card-art.svg",
+    theme: "gm-snakes-card",
+    buttonStyle: "bg-[#F0E442] text-[#1B1600]"
+  },
+  {
+    id: "scribble",
+    title: "Scribble",
+    subtitle: "Draw & Guess",
+    image: "/assets/games/scribble-card-art.svg",
+    theme: "gm-scribble-card",
+    buttonStyle: "bg-[#FBCFE8] text-[#1F0918]"
+  },
+  {
+    id: "wordle",
+    title: "Wordle",
+    subtitle: "Find the Word",
+    image: "/assets/games/wordle-card-art.jpg",
+    theme: "gm-wordle-card",
+    buttonStyle: "bg-[#BD83FF] text-[#170B2B]"
+  },
+  {
+    id: "crossword",
+    title: "Crossword",
+    subtitle: "Claim & Solve",
+    image: "/assets/games/crossword-card-art.svg",
+    theme: "gm-crossword-card",
+    buttonStyle: "bg-[#67E8F9] text-[#042130]"
+  },
+  {
+    id: "crossplay",
+    title: "NYT Crossplay",
+    subtitle: "Tiles & Multipliers",
+    image: "/assets/games/crossplay-card-art.svg",
+    theme: "gm-crossplay-card",
+    buttonStyle: "bg-[#FFE066] text-[#1E1B4B]"
+  }
+];
+
+export const RECOMMENDED_GAMES: {
+  id: GameCardConfig["id"];
+  badge: string;
+}[] = [
+  { id: "imposter", badge: "HOT" },
+  { id: "werewolf", badge: "NEW" },
+  { id: "mafia", badge: "NEW" },
+  { id: "uno", badge: "TOP PICK" }
+];
+
+export const GAME_COLLECTIONS: GameCollectionDef[] = [
+  {
+    id: "deduction",
+    title: "Social Deduction",
+    subtitle: "Bluffing, roles & voting",
+    emoji: "🎭",
+    accentHex: "#F472B6",
+    folderGradient: "from-[#501046]/90 via-[#2D0E4E]/90 to-[#180A2E]/95",
+    borderClass: "border-[#F472B6]/40",
+    gameIds: ["imposter", "spyfall", "werewolf", "mafia"]
+  },
+  {
+    id: "cards",
+    title: "Card & Bluff Tables",
+    subtitle: "Fast hands & big pots",
+    emoji: "🃏",
+    accentHex: "#19E58B",
+    folderGradient: "from-[#0A4738]/90 via-[#15294A]/90 to-[#120B2B]/95",
+    borderClass: "border-[#19E58B]/40",
+    gameIds: ["uno", "poker"]
+  },
+  {
+    id: "party",
+    title: "Board & Party",
+    subtitle: "Dice, ladders & drawing",
+    emoji: "🎲",
+    accentHex: "#38BDF8",
+    folderGradient: "from-[#0D3C66]/90 via-[#241657]/90 to-[#160A2D]/95",
+    borderClass: "border-[#38BDF8]/40",
+    gameIds: ["ludo", "snakes", "scribble"]
+  },
+  {
+    id: "word",
+    title: "Word & Puzzle",
+    subtitle: "Grids, clues & word tiles",
+    emoji: "🧩",
+    accentHex: "#BD83FF",
+    folderGradient: "from-[#3F136B]/90 via-[#22124D]/90 to-[#130829]/95",
+    borderClass: "border-[#BD83FF]/40",
+    gameIds: ["wordle", "crossword", "crossplay"]
+  }
+];
+
+export function getGamesByIds(ids: GameCardConfig["id"][]): GameCardConfig[] {
+  const byId = new Map(DASHBOARD_GAMES.map((g) => [g.id, g]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((g): g is GameCardConfig => Boolean(g));
+}
