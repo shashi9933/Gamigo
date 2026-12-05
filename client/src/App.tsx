@@ -23,6 +23,13 @@ import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardTheme
 import { hasSeenGameRules, markGameRulesSeen } from "./utils/gameRules";
 import { preloadGameAssets } from "./utils/assetPreloader";
 import { playSound, setHapticsEnabled, setSoundEnabled } from "./utils/sound";
+import {
+  applyScreenOrientation,
+  loadOrientationPref,
+  prefersLandscapeForGame,
+  saveOrientationPref,
+  type ScreenOrientationPref
+} from "./utils/screenOrientation";
 import { setRoomActionBridge } from "./utils/roomActionBridge";
 import { applyAppUpdate, setPwaMidMatch, useAppUpdateReady } from "./utils/pwaUpdater";
 import {
@@ -181,6 +188,7 @@ export function App() {
   const [showGameSettings, setShowGameSettings] = useState(false);
   const [showGameRules, setShowGameRules] = useState(false);
   const [isFirstTimeRules, setIsFirstTimeRules] = useState(false);
+  const [orientationPref, setOrientationPref] = useState<ScreenOrientationPref>(loadOrientationPref);
   const [reconnectHint, setReconnectHint] = useState<ReconnectRoomHint | null>(() =>
     loadReconnectRoomHint()
   );
@@ -334,6 +342,21 @@ export function App() {
   const openChatDrawer = useCallback(() => setShowChat(true), []);
   const openSettingsDrawer = useCallback(() => setShowGameSettings(true), []);
   const backToLobbyAction = useCallback(() => send({ type: "return_to_lobby" }), [send]);
+
+  const handleChangeOrientation = useCallback(
+    (next: ScreenOrientationPref, activeGameId?: GameId | null) => {
+      setOrientationPref(next);
+      saveOrientationPref(next);
+      const targetMode: ScreenOrientationPref =
+        next === "auto"
+          ? prefersLandscapeForGame(activeGameId, "auto")
+            ? "landscape"
+            : "auto"
+          : next;
+      void applyScreenOrientation(targetMode, next === "landscape");
+    },
+    []
+  );
 
   const meForTheme = snapshot?.players.find((p) => p.id === snapshot.viewerId);
   const isHostForTheme = Boolean(meForTheme?.isHost);
@@ -691,13 +714,36 @@ export function App() {
   const seatedCount = snapshot.players.filter((p) => !p.isSpectator).length;
   const inGameView = snapshot.phase !== "lobby" && Boolean(snapshot.gameState);
   const activeGame = snapshot.selectedGame;
+  const isLandscapeMode =
+    inGameView && prefersLandscapeForGame(activeGame, orientationPref);
+
+  useEffect(() => {
+    if (!inGameView) {
+      if (orientationPref === "auto") {
+        void applyScreenOrientation("auto", false);
+      }
+      return;
+    }
+    const wantLandscape = prefersLandscapeForGame(activeGame, orientationPref);
+    if (wantLandscape) {
+      void applyScreenOrientation("landscape", false);
+    } else if (orientationPref === "portrait") {
+      void applyScreenOrientation("portrait", false);
+    } else {
+      void applyScreenOrientation("auto", false);
+    }
+  }, [inGameView, activeGame, orientationPref]);
+
   const currentBoardThemeId: BoardThemeId =
     (snapshot.roomBoardThemes?.[activeGame] as BoardThemeId | undefined) ??
     profile.boardThemes?.[activeGame] ??
     DEFAULT_GAME_BOARD_THEMES[activeGame];
 
   return (
-    <div className="game-screen flex flex-col overflow-x-hidden overflow-y-auto">
+    <div
+      data-landscape-max={isLandscapeMode ? "true" : "false"}
+      className="game-screen flex flex-col overflow-x-hidden overflow-y-auto"
+    >
       {isHost && inGameView && (snapshot.joinRequests?.length ?? 0) > 0 && (
         <div className="fixed left-1/2 top-14 z-[85] w-[min(94vw,420px)] -translate-x-1/2 space-y-1.5 rounded-2xl border-2 border-[#FFD43B] bg-[#230D40]/95 p-2.5 text-xs text-white shadow-2xl backdrop-blur">
           <p className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wider text-[#FFD43B]">
@@ -761,7 +807,10 @@ export function App() {
             coins={coins}
             inProgress={snapshot.phase === "playing"}
             isHost={isHost}
-            showLandscapeToggle={activeGame === "uno" || activeGame === "poker"}
+            showLandscapeToggle
+            orientationPref={orientationPref}
+            isLandscapeMode={isLandscapeMode}
+            onChangeOrientation={(next) => handleChangeOrientation(next, activeGame)}
             onBackToLobby={backToLobbyAction}
             onLeaveRoom={leaveRoom}
             onOpenSettings={openSettingsDrawer}
@@ -770,21 +819,23 @@ export function App() {
               setShowGameRules(true);
             }}
           />
-          <RoomInfoBar
-            roomCode={snapshot.roomCode}
-            seatedCount={seatedCount}
-            maxPlayers={snapshot.settings.maxPlayers}
-            modeLabel={snapshot.selectedGame}
-            connected={connected}
-            latencyMs={latencyMs}
-            turnDeadline={snapshot.turnDeadline}
-            pausedRemainingMs={snapshot.pausedRemainingMs}
-            isPlaying={snapshot.phase === "playing"}
-            unreadChat={unreadChat}
-            voice={voice}
-            onOpenInvite={() => setShowInvite(true)}
-            onOpenChat={() => setShowChat(true)}
-          />
+          {!isLandscapeMode && (
+            <RoomInfoBar
+              roomCode={snapshot.roomCode}
+              seatedCount={seatedCount}
+              maxPlayers={snapshot.settings.maxPlayers}
+              modeLabel={snapshot.selectedGame}
+              connected={connected}
+              latencyMs={latencyMs}
+              turnDeadline={snapshot.turnDeadline}
+              pausedRemainingMs={snapshot.pausedRemainingMs}
+              isPlaying={snapshot.phase === "playing"}
+              unreadChat={unreadChat}
+              voice={voice}
+              onOpenInvite={() => setShowInvite(true)}
+              onOpenChat={() => setShowChat(true)}
+            />
+          )}
         </>
       ) : (
         <TopBar
@@ -1565,6 +1616,8 @@ export function App() {
         activeGame={activeGame}
         boardThemeId={currentBoardThemeId}
         onChangeBoardTheme={(id) => handleSelectBoardTheme(activeGame, id)}
+        orientationPref={orientationPref}
+        onChangeOrientation={(next) => handleChangeOrientation(next, activeGame)}
         isHost={isHost}
         phase={snapshot.phase}
         send={send}

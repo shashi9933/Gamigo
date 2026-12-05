@@ -1,6 +1,6 @@
 export const POCKET_TERRAIN_WIDTH = 800;
 export const POCKET_TERRAIN_HEIGHT = 450;
-export const MAX_MOVES_PER_MATCH = 4;
+export const MAX_MOVES_PER_MATCH = 6;
 
 export type PocketTerrainPreset = "hills" | "twin_peaks" | "canyon" | "flatlands";
 export type PocketWallMode = "open" | "bouncy" | "wrap";

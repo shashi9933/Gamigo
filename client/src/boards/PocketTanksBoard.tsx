@@ -27,6 +27,7 @@ import {
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { TurnTimer } from "../components/gameplay/shared/TurnTimer";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
+import { PocketWeaponIcon } from "./PocketTanksWeaponIcon";
 
 interface PocketTanksBoardProps {
   state: PocketTanksPublicState;
@@ -278,6 +279,36 @@ export function PocketTanksBoard({
       triggerHaptic([15, 25, 20]);
     }
   }, [state.phase]);
+
+  // Keyboard Tank Movement & Aiming (A/D or Left/Right move, Up/Down adjust angle)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isMyTurn || state.phase !== "aim") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        if ((state.movesRemaining?.[viewerId] ?? 0) > 0) {
+          e.preventDefault();
+          triggerHaptic(6);
+          sendGameAction({ type: "MOVE", direction: -1 });
+        }
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        if ((state.movesRemaining?.[viewerId] ?? 0) > 0) {
+          e.preventDefault();
+          triggerHaptic(6);
+          sendGameAction({ type: "MOVE", direction: 1 });
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setAngle((a) => Math.min(180, a + 2));
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setAngle((a) => Math.max(0, a - 2));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMyTurn, state.phase, state.movesRemaining, viewerId, sendGameAction]);
 
   const pushThrottledAim = (nextAngle: number, nextPower: number) => {
     if (!isMyTurn || state.phase !== "aim") return;
@@ -631,7 +662,7 @@ export function PocketTanksBoard({
     <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#060E1E]">
       <ArenaBackground theme={boardTheme} />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-2 px-3 py-2">
+      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-2 px-2.5 py-1.5 sm:px-4">
         {/* Top Scoreboard, Wind & Timer */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-slate-900/90 px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -754,24 +785,27 @@ export function PocketTanksBoard({
                         playSound("tile");
                         sendGameAction({ type: "pick_weapon", weaponId: wId });
                       }}
-                      className={`flex flex-col gap-0.5 rounded-xl border p-2 text-left transition ${
+                      className={`flex items-start gap-2.5 rounded-xl border p-2 text-left transition ${
                         isMyTurn
                           ? "cursor-pointer border-cyan-400/60 bg-slate-800/95 hover:border-amber-300 active:scale-95"
                           : "cursor-default border-slate-700 bg-slate-900/80 opacity-65"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-white">{w.name}</span>
-                        <span
-                          style={{ backgroundColor: w.color }}
-                          className="rounded px-1.5 py-0.5 text-[9px] font-black text-slate-950"
-                        >
-                          {w.badge}
-                        </span>
+                      <PocketWeaponIcon weaponId={wId} className="mt-0.5 h-8 w-8 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-xs font-black text-white">{w.name}</span>
+                          <span
+                            style={{ backgroundColor: w.color }}
+                            className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black text-slate-950"
+                          >
+                            {w.badge}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[10px] leading-tight text-slate-300">
+                          {w.shortDesc}
+                        </p>
                       </div>
-                      <p className="text-[10px] leading-tight text-slate-300">
-                        {w.shortDesc}
-                      </p>
                     </button>
                   );
                 })}
@@ -793,16 +827,19 @@ export function PocketTanksBoard({
                     key={`${wId}-${idx}`}
                     type="button"
                     onClick={() => setSelectedWeapon(wId)}
-                    className={`shrink-0 rounded-xl border px-2.5 py-1.5 text-left transition ${
+                    className={`flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
                       selected
                         ? "border-amber-300 bg-slate-800 ring-2 ring-amber-400/60"
                         : "border-slate-700 bg-slate-950/80"
                     }`}
                   >
-                    <p className="text-[11px] font-black text-white">{w.name}</p>
-                    <p className="text-[9px] font-bold text-slate-400">
-                      DMG {w.damage} · {w.badge}
-                    </p>
+                    <PocketWeaponIcon weaponId={wId} className="h-7 w-7 shrink-0" />
+                    <div>
+                      <p className="text-[11px] font-black text-white">{w.name}</p>
+                      <p className="text-[9px] font-bold text-slate-400">
+                        DMG {w.damage} · {w.badge}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
@@ -903,10 +940,14 @@ export function PocketTanksBoard({
                     triggerHaptic(6);
                     sendGameAction({ type: "MOVE", direction: -1 });
                   }}
-                  className="rounded-xl bg-slate-800 px-2.5 py-2 text-xs font-black text-white disabled:opacity-35"
+                  title="Drive tank left (or press A / Left Arrow)"
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-950/80 px-2.5 py-2 text-xs font-black text-emerald-200 transition active:scale-95 disabled:opacity-35"
                 >
-                  ◀ Fuel ({myMovesLeft})
+                  ◀ Drive
                 </button>
+                <span className="min-w-[38px] text-center text-[10px] font-black text-emerald-300">
+                  ⛽ {myMovesLeft}/6
+                </span>
                 <button
                   type="button"
                   disabled={!isMyTurn || myMovesLeft <= 0}
@@ -914,9 +955,10 @@ export function PocketTanksBoard({
                     triggerHaptic(6);
                     sendGameAction({ type: "MOVE", direction: 1 });
                   }}
-                  className="rounded-xl bg-slate-800 px-2.5 py-2 text-xs font-black text-white disabled:opacity-35"
+                  title="Drive tank right (or press D / Right Arrow)"
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-950/80 px-2.5 py-2 text-xs font-black text-emerald-200 transition active:scale-95 disabled:opacity-35"
                 >
-                  ▶
+                  Drive ▶
                 </button>
                 <button
                   type="button"
@@ -938,7 +980,7 @@ export function PocketTanksBoard({
               </div>
             </div>
             <p className="text-center text-[10px] font-bold text-slate-400">
-              Drag canvas to slingshot · Walls: {(state.config?.wallMode ?? "open").toUpperCase()} · Terrain: {(state.config?.terrainPreset ?? "hills").replace("_", " ").toUpperCase()}
+              Drag sky to aim · Use ◀ Drive ▶ or Arrow/A-D keys ({myMovesLeft} fuel) · Walls: {(state.config?.wallMode ?? "open").toUpperCase()}
             </p>
           </div>
         )}

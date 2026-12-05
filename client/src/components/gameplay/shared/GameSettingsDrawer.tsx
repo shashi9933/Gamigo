@@ -3,6 +3,7 @@ import type { GameId } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import { THEME_OPTIONS, type GuestProfile, type ThemeId } from "../../../utils/profile";
 import { BOARD_THEMES, type BoardThemeId } from "../../../utils/boardThemes";
+import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { BottomSheet } from "../../common/BottomSheet";
 
 interface GameSettingsDrawerProps {
@@ -13,6 +14,8 @@ interface GameSettingsDrawerProps {
   activeGame?: GameId;
   boardThemeId?: BoardThemeId;
   onChangeBoardTheme?: (id: BoardThemeId) => void;
+  orientationPref?: ScreenOrientationPref;
+  onChangeOrientation?: (pref: ScreenOrientationPref) => void;
   isHost: boolean;
   phase: "lobby" | "playing" | "paused" | "finished";
   send: (msg: ClientMessage) => void;
@@ -26,6 +29,8 @@ export function GameSettingsDrawer({
   activeGame,
   boardThemeId,
   onChangeBoardTheme,
+  orientationPref = "auto",
+  onChangeOrientation,
   isHost,
   phase,
   send
@@ -57,6 +62,36 @@ export function GameSettingsDrawer({
             />
           </label>
         </div>
+
+        {onChangeOrientation && (
+          <div>
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+              Screen Orientation
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: "auto", label: "Auto" },
+                  { id: "landscape", label: "Landscape" },
+                  { id: "portrait", label: "Portrait" }
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeOrientation(opt.id)}
+                  className={`rounded-2xl px-2 py-2 text-center text-xs font-bold transition ${
+                    orientationPref === opt.id
+                      ? "bg-cyan-500 text-slate-950 ring-2 ring-amber-300"
+                      : "bg-[#170B2B] text-[#D8C9EA]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {boardThemeId && onChangeBoardTheme && (
           <div>

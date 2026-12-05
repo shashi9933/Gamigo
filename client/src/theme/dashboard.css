@@ -317,6 +317,18 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.32);
 }
 
+[data-landscape-max="true"] .gm-hud-header {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+[data-landscape-max="true"] .max-w-lg,
+[data-landscape-max="true"] .max-w-xl,
+[data-landscape-max="true"] .max-w-2xl,
+[data-landscape-max="true"] .max-w-3xl {
+  max-width: min(98vw, 1180px);
+}
+
 .gm-requests-card {
   background: linear-gradient(160deg, rgba(111, 44, 189, 0.68) 0%, rgba(52, 20, 91, 0.9) 100%);
   border: 1px solid rgba(189, 131, 255, 0.28);

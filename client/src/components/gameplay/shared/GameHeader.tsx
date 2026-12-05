@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Info, Maximize2, Minimize2, RotateCw, Settings } from "lucide-react";
+import { ArrowLeft, Info, Maximize2, Minimize2, Monitor, RotateCw, Settings, Smartphone } from "lucide-react";
+import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { Modal } from "../../common/Modal";
 
 interface GameHeaderProps {
@@ -7,6 +8,9 @@ interface GameHeaderProps {
   inProgress: boolean;
   isHost: boolean;
   showLandscapeToggle?: boolean;
+  orientationPref?: ScreenOrientationPref;
+  isLandscapeMode?: boolean;
+  onChangeOrientation?: (pref: ScreenOrientationPref) => void;
   onBackToLobby: () => void;
   onLeaveRoom: () => void;
   onOpenSettings: () => void;
@@ -17,7 +21,10 @@ export function GameHeader({
   coins,
   inProgress,
   isHost,
-  showLandscapeToggle = false,
+  showLandscapeToggle = true,
+  orientationPref = "auto",
+  isLandscapeMode = false,
+  onChangeOrientation,
   onBackToLobby,
   onLeaveRoom,
   onOpenSettings,
@@ -25,6 +32,7 @@ export function GameHeader({
 }: GameHeaderProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showOrientationMenu, setShowOrientationMenu] = useState(false);
 
   useEffect(() => {
     const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -39,7 +47,10 @@ export function GameHeader({
         const orientation = screen.orientation as ScreenOrientation & {
           lock?: (mode: string) => Promise<void>;
         };
-        await orientation?.lock?.("landscape").catch(() => {});
+        await orientation?.lock?.(orientationPref === "portrait" ? "portrait" : "landscape").catch(() => {});
+        if (orientationPref === "auto" && onChangeOrientation) {
+          onChangeOrientation("landscape");
+        }
       } else {
         const orientation = screen.orientation as ScreenOrientation & {
           unlock?: () => void;
@@ -93,29 +104,76 @@ export function GameHeader({
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {showLandscapeToggle && (
-            <button
-              type="button"
-              onClick={() => void toggleLandscapeFullscreen()}
-              className={`flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 ${
-                isFullscreen
-                  ? "border-[#19E58B]/60 bg-[#19E58B]/20 text-[#19E58B]"
-                  : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
-              }`}
-              title={isFullscreen ? "Exit fullscreen" : "Fullscreen landscape mode"}
-              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen landscape"}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-3.5 w-3.5" />
-              ) : (
-                <>
-                  <RotateCw className="h-3.5 w-3.5 text-[#FFD43B]" />
-                  <Maximize2 className="hidden h-3 w-3 text-[#BD83FF] sm:block" />
-                </>
+            <div className="relative flex items-center gap-1">
+              {onChangeOrientation && (
+                <button
+                  type="button"
+                  onClick={() => setShowOrientationMenu((v) => !v)}
+                  className={`flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 ${
+                    isLandscapeMode
+                      ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200"
+                      : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
+                  }`}
+                  title="Set Screen Orientation"
+                >
+                  {orientationPref === "portrait" ? (
+                    <Smartphone className="h-3.5 w-3.5 text-amber-300" />
+                  ) : (
+                    <Monitor className="h-3.5 w-3.5 text-cyan-300" />
+                  )}
+                  <span className="hidden sm:inline capitalize">{orientationPref}</span>
+                </button>
               )}
-              <span className="hidden sm:inline">
-                {isFullscreen ? "Exit Full" : "Landscape"}
-              </span>
-            </button>
+
+              {showOrientationMenu && onChangeOrientation && (
+                <div className="glass-panel absolute right-0 top-11 z-50 w-44 rounded-2xl border border-white/15 bg-[#1C0B36] p-1.5 shadow-2xl">
+                  {(
+                    [
+                      { id: "auto", label: "Auto (Table = Wide)" },
+                      { id: "landscape", label: "Landscape (Max Space)" },
+                      { id: "portrait", label: "Portrait Mode" }
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeOrientation(opt.id);
+                        setShowOrientationMenu(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-bold ${
+                        orientationPref === opt.id
+                          ? "bg-[#942EFF] text-white"
+                          : "text-slate-200 hover:bg-white/10"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void toggleLandscapeFullscreen()}
+                className={`flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 ${
+                  isFullscreen
+                    ? "border-[#19E58B]/60 bg-[#19E58B]/20 text-[#19E58B]"
+                    : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
+                }`}
+                title={isFullscreen ? "Exit fullscreen" : "Maximize screen space"}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Maximize screen space"}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <>
+                    <RotateCw className="h-3.5 w-3.5 text-[#FFD43B]" />
+                    <Maximize2 className="hidden h-3 w-3 text-[#BD83FF] sm:block" />
+                  </>
+                )}
+              </button>
+            </div>
           )}
 
           <div className="flex h-8 items-center gap-1.5 rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2.5 shadow">
