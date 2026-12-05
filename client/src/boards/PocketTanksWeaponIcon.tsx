@@ -168,6 +168,47 @@ export function PocketWeaponIcon({
           <path d="M13 16 L8 12 M13 20 L8 24 M23 16 L28 12 M23 20 L28 24 M18 13 L18 8" stroke="#F0ABFC" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
+    case "mud_splash":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#291408" stroke="#92400E" strokeWidth="1.5" />
+          <path d="M7 25 Q18 16 29 25 Z" fill="#78350F" stroke="#B45309" strokeWidth="1.5" />
+          <circle cx="14" cy="15" r="3" fill="#92400E" />
+          <circle cx="22" cy="13" r="2.2" fill="#B45309" />
+          <circle cx="19" cy="18" r="2.5" fill="#78350F" />
+        </svg>
+      );
+    case "mud_geyser":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#291408" stroke="#B45309" strokeWidth="1.5" />
+          <path d="M10 27 Q18 14 26 27" fill="#78350F" stroke="#D97706" strokeWidth="1.5" />
+          <path d="M18 17 L12 10 M18 17 L18 8 M18 17 L24 10" fill="none" stroke="#92400E" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="12" cy="10" r="2" fill="#B45309" />
+          <circle cx="18" cy="8" r="2.2" fill="#D97706" />
+          <circle cx="24" cy="10" r="2" fill="#B45309" />
+        </svg>
+      );
+    case "cluster_bomb":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#4C0519" stroke="#FB7185" strokeWidth="1.5" />
+          <circle cx="18" cy="12" r="3.4" fill="#FB7185" stroke="#FFE4E6" strokeWidth="1.2" />
+          <circle cx="11" cy="21" r="2.6" fill="#F43F5E" />
+          <circle cx="18" cy="22" r="2.6" fill="#FB7185" />
+          <circle cx="25" cy="21" r="2.6" fill="#F43F5E" />
+          <path d="M18 12 L11 21 M18 12 L18 22 M18 12 L25 21" stroke="#FDA4AF" strokeWidth="1.4" />
+        </svg>
+      );
+    case "plasma_orb":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#082F49" stroke="#38BDF8" strokeWidth="1.5" />
+          <circle cx="18" cy="18" r="7.5" fill="#0EA5E9" stroke="#E0F2FE" strokeWidth="1.6" />
+          <circle cx="18" cy="18" r="3.2" fill="#FFFFFF" />
+          <path d="M9 12 L13 15 M27 12 L23 15 M9 24 L13 21 M27 24 L23 21" stroke="#7DD3FC" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
     case "heat_seeker":
       return (
         <svg viewBox="0 0 36 36" className={className}>

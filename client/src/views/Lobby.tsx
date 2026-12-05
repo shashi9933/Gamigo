@@ -3517,6 +3517,62 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <option value="off">No Wind</option>
                     </select>
                   </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Attacks / Weapons</span>
+                    <div className="flex items-center gap-1">
+                      {([5, 6, 7, 8, 9, 10] as const).map((cnt) => {
+                        const active =
+                          (snapshot.gameConfigs["pocket-tanks"].rounds ?? 5) === cnt;
+                        return (
+                          <button
+                            key={cnt}
+                            type="button"
+                            disabled={!isHost}
+                            onClick={() =>
+                              send({
+                                type: "update_game_config",
+                                game: "pocket-tanks",
+                                config: { rounds: cnt }
+                              })
+                            }
+                            className={`rounded-lg px-2 py-1 text-xs font-black transition ${
+                              active
+                                ? "bg-amber-400 text-slate-950"
+                                : "border border-white/15 bg-slate-900 text-white hover:bg-slate-800"
+                            } disabled:opacity-50`}
+                          >
+                            {cnt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Weapon Selection</span>
+                    <select
+                      disabled={!isHost}
+                      value={snapshot.gameConfigs["pocket-tanks"].draftMode ?? "alternating"}
+                      onChange={(e) => {
+                        const nextMode = e.target.value as
+                          | "alternating"
+                          | "snake"
+                          | "all_weapons";
+                        send({
+                          type: "update_game_config",
+                          game: "pocket-tanks",
+                          config: {
+                            draftMode: nextMode,
+                            draftEnabled: nextMode !== "all_weapons"
+                          }
+                        });
+                      }}
+                      className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
+                    >
+                      <option value="alternating">Alternating (A→B→A→B)</option>
+                      <option value="snake">Snake Draft (A→B→B→A)</option>
+                      <option value="all_weapons">All 22 Weapons (Pick Live)</option>
+                    </select>
+                  </div>
                   <label className="flex items-center justify-between">
                     <span className="font-bold">Final Volley 2× Damage</span>
                     <input

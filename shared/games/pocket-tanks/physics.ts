@@ -95,6 +95,24 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
     color: "#B45309",
     badge: "WALL"
   },
+  mud_splash: {
+    id: "mud_splash",
+    name: "Mud Bomb",
+    shortDesc: "Sticky sludge puddle slows & weakens (+15 bonus)",
+    damage: 16,
+    radius: 42,
+    color: "#78350F",
+    badge: "MUD"
+  },
+  mud_geyser: {
+    id: "mud_geyser",
+    name: "Mud Geyser",
+    shortDesc: "Erupts 3 sticky mud globs across terrain",
+    damage: 18,
+    radius: 28,
+    color: "#92400E",
+    badge: "OOZE"
+  },
   napalm: {
     id: "napalm",
     name: "Napalm",
@@ -139,6 +157,24 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
     radius: 20,
     color: "#FACC15",
     badge: "SPLIT"
+  },
+  cluster_bomb: {
+    id: "cluster_bomb",
+    name: "Cluster Storm",
+    shortDesc: "Airbursts into 6 high-speed warheads",
+    damage: 16,
+    radius: 19,
+    color: "#FB7185",
+    badge: "6X"
+  },
+  plasma_orb: {
+    id: "plasma_orb",
+    name: "Plasma Sphere",
+    shortDesc: "High-energy plasma bolt ignoring wind",
+    damage: 62,
+    radius: 34,
+    color: "#38BDF8",
+    badge: "PLASMA"
   },
   roller: {
     id: "roller",
@@ -238,7 +274,7 @@ export function applyTerrainMod(
   terrain: number[],
   cx: number,
   radius: number,
-  mode: "crater" | "dirt",
+  mode: "crater" | "dirt" | "mud",
   heightDelta = 48
 ): void {
   const minX = Math.max(0, Math.floor(cx - radius));
@@ -254,7 +290,7 @@ export function applyTerrainMod(
         Math.round((terrain[x] ?? 320) + depth)
       );
     } else {
-      const lift = ratio * heightDelta;
+      const lift = ratio * (mode === "mud" ? Math.round(heightDelta * 0.62) : heightDelta);
       terrain[x] = Math.max(76, Math.round((terrain[x] ?? 320) - lift));
     }
   }
@@ -279,6 +315,8 @@ export interface ShotSimulationResult {
   selfDamageTotal: number;
   buryBonus: number;
   buriedTargets: string[];
+  muddiedTargets: string[];
+  plantedMud: { x: number; radius: number }[];
   bouncedOffWall: boolean;
   plantedMines: { x: number; y: number }[];
   points: ProjectileTracePoint[];
@@ -332,11 +370,12 @@ interface ActiveShell {
   rollStepsLeft: number;
   maxDmg: number;
   radius: number;
-  mode: "crater" | "dirt";
+  mode: "crater" | "dirt" | "mud";
   heightDelta?: number;
   onImpactKind?:
     | "normal"
     | "napalm_parent"
+    | "mud_geyser_parent"
     | "air_strike_beacon"
     | "hopper"
     | "pineapple_parent"
@@ -346,6 +385,7 @@ interface ActiveShell {
   hopsLeft?: number;
   drillsLeft?: number;
   homing?: boolean;
+  splitAtApex?: boolean;
 }
 
 export function simulateWeaponShot(params: {
@@ -379,15 +419,21 @@ export function simulateWeaponShot(params: {
         ? 880
         : params.power * 5.25;
   const windFactor =
-    params.weaponId === "sniper" || params.weaponId === "laser_beam" ? 0 : 1.1;
+    params.weaponId === "sniper" ||
+    params.weaponId === "laser_beam" ||
+    params.weaponId === "plasma_orb"
+      ? 0
+      : 1.1;
   const gravityFactor =
     (params.weaponId === "sniper"
       ? 0.62
       : params.weaponId === "laser_beam"
         ? 0
-        : params.weaponId === "big_bertha"
-          ? 1.15
-          : 1) * gravityMult;
+        : params.weaponId === "plasma_orb"
+          ? 0.82
+          : params.weaponId === "big_bertha"
+            ? 1.15
+            : 1) * gravityMult;
 
   const shells: ActiveShell[] = [];
 
@@ -407,10 +453,17 @@ export function simulateWeaponShot(params: {
       maxDmg: weapon.damage,
       radius: weapon.radius,
       mode:
-        params.weaponId === "dirt_mover" || params.weaponId === "dirt_ball"
-          ? "dirt"
-          : "crater",
-      heightDelta: params.weaponId === "dirt_ball" ? 68 : 48,
+        params.weaponId === "mud_splash" || params.weaponId === "mud_geyser"
+          ? "mud"
+          : params.weaponId === "dirt_mover" || params.weaponId === "dirt_ball"
+            ? "dirt"
+            : "crater",
+      heightDelta:
+        params.weaponId === "dirt_ball"
+          ? 68
+          : params.weaponId === "mud_splash" || params.weaponId === "mud_geyser"
+            ? 38
+            : 48,
       onImpactKind: "normal",
       ...overrides
     });
@@ -424,6 +477,10 @@ export function simulateWeaponShot(params: {
     for (const off of [-10, -5, 0, 5, 10]) spawnAtAngle(off);
   } else if (params.weaponId === "napalm") {
     spawnAtAngle(0, { onImpactKind: "napalm_parent" });
+  } else if (params.weaponId === "mud_geyser") {
+    spawnAtAngle(0, { onImpactKind: "mud_geyser_parent" });
+  } else if (params.weaponId === "cluster_bomb") {
+    spawnAtAngle(0, { splitAtApex: true });
   } else if (params.weaponId === "air_strike") {
     spawnAtAngle(0, { onImpactKind: "air_strike_beacon" });
   } else if (params.weaponId === "hopper") {
@@ -447,9 +504,11 @@ export function simulateWeaponShot(params: {
   const points: ProjectileTracePoint[] = [];
   const damageTotals: Record<string, number> = { [params.shooterId]: 0 };
   const plantedMines: { x: number; y: number }[] = [];
+  const plantedMud: { x: number; radius: number }[] = [];
   let selfDamageTotal = 0;
   let buryBonus = 0;
   const buriedTargets: string[] = [];
+  const muddiedTargets: string[] = [];
   let bouncedOffWall = false;
 
   const triggerBlast = (
@@ -458,7 +517,7 @@ export function simulateWeaponShot(params: {
     by: number,
     radius: number,
     dmg: number,
-    mode: "crater" | "dirt",
+    mode: "crater" | "dirt" | "mud",
     color: string,
     heightDelta?: number
   ) => {
@@ -483,6 +542,19 @@ export function simulateWeaponShot(params: {
 
     applyTerrainMod(terrain, bx, radius, mode, heightDelta);
 
+    if (mode === "mud") {
+      plantedMud.push({ x: Math.round(bx), radius });
+      for (const [pid, tx] of Object.entries(params.tankX)) {
+        if (pid === params.shooterId) continue;
+        if (Math.abs(tx - bx) <= radius + 16 && !muddiedTargets.includes(pid)) {
+          muddiedTargets.push(pid);
+          buryBonus += 15;
+          damageTotals[params.shooterId] =
+            (damageTotals[params.shooterId] ?? 0) + 15;
+        }
+      }
+    }
+
     if (mode === "dirt") {
       for (const [pid, tx] of Object.entries(params.tankX)) {
         if (pid === params.shooterId) continue;
@@ -501,7 +573,7 @@ export function simulateWeaponShot(params: {
       y: Math.round(by),
       radius,
       mode,
-      ...(mode === "dirt" ? { heightDelta } : {}),
+      ...(mode === "dirt" || mode === "mud" ? { heightDelta } : {}),
       color,
       damageByPlayer: byPlayer
     };
@@ -568,6 +640,30 @@ export function simulateWeaponShot(params: {
       s.vy += GRAVITY * s.gravityScale * DT;
       s.x += s.vx * DT;
       s.y += s.vy * DT;
+
+      if (s.splitAtApex && s.vy > 18) {
+        s.splitAtApex = false;
+        triggerBlast(step, s.x, s.y, 12, 0, "crater", "#FB7185");
+        for (const svxOff of [-115, -68, -22, 22, 68, 115]) {
+          nextWave.push({
+            x: s.x,
+            y: s.y,
+            vx: s.vx * 0.85 + svxOff,
+            vy: s.vy + 24,
+            gravityScale: gravityFactor,
+            windScale: 0.4,
+            color: "#FB7185",
+            bouncesLeft: 0,
+            digStepsLeft: 0,
+            rollStepsLeft: 0,
+            maxDmg: weapon.damage,
+            radius: weapon.radius,
+            mode: "crater",
+            onImpactKind: "normal"
+          });
+        }
+        continue;
+      }
 
       if (params.recordTrace && step % 2 === 0) {
         points.push({ step, x: s.x, y: s.y, color: s.color });
@@ -720,6 +816,30 @@ export function simulateWeaponShot(params: {
           continue;
         }
 
+        if (s.onImpactKind === "mud_geyser_parent") {
+          triggerBlast(step, s.x, hitY, 26, 12, "mud", "#78350F", 28);
+          for (const mvx of [-75, 0, 75]) {
+            nextWave.push({
+              x: s.x,
+              y: hitY - 6,
+              vx: mvx,
+              vy: -145,
+              gravityScale: 1.05,
+              windScale: 0.15,
+              color: "#92400E",
+              bouncesLeft: 0,
+              digStepsLeft: 0,
+              rollStepsLeft: 0,
+              maxDmg: weapon.damage,
+              radius: weapon.radius,
+              mode: "mud",
+              heightDelta: 34,
+              onImpactKind: "normal"
+            });
+          }
+          continue;
+        }
+
         if (s.onImpactKind === "hopper" && (s.hopsLeft ?? 0) > 0) {
           triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", s.color);
           s.hopsLeft = (s.hopsLeft ?? 1) - 1;
@@ -756,6 +876,8 @@ export function simulateWeaponShot(params: {
     selfDamageTotal,
     buryBonus,
     buriedTargets,
+    muddiedTargets,
+    plantedMud,
     bouncedOffWall,
     plantedMines,
     points,

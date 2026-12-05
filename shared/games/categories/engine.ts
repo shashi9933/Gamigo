@@ -1,5 +1,6 @@
 import type { GameModule, Player } from "../../engine";
 import { cryptoRandomInt } from "../../random";
+import { getBotWordBank, validateCategoryWord } from "./dictionary";
 import type {
   CategoriesAction,
   CategoriesCategory,
@@ -25,123 +26,6 @@ const LETTER_POOL = [
   "L", "M", "N", "O", "P", "R", "S", "T", "W"
 ];
 
-const BOT_ANSWERS: Record<string, Record<CategoriesCategory, string[]>> = {
-  A: {
-    Name: ["Alice", "Arjun", "Aaron"],
-    Place: ["Athens", "Australia", "Austin"],
-    Animal: ["Antelope", "Alligator", "Alpaca"],
-    Thing: ["Anchor", "Atlas", "Apron"]
-  },
-  B: {
-    Name: ["Bruno", "Bella", "Ben"],
-    Place: ["Brazil", "Boston", "Berlin"],
-    Animal: ["Bear", "Beaver", "Bison"],
-    Thing: ["Bridge", "Backpack", "Bottle"]
-  },
-  C: {
-    Name: ["Clara", "Carlos", "Chloe"],
-    Place: ["Cairo", "Canada", "Chicago"],
-    Animal: ["Camel", "Cheetah", "Cobra"],
-    Thing: ["Compass", "Camera", "Candle"]
-  },
-  D: {
-    Name: ["David", "Diana", "Dev"],
-    Place: ["Delhi", "Denver", "Denmark"],
-    Animal: ["Dolphin", "Deer", "Duck"],
-    Thing: ["Drum", "Diamond", "Desk"]
-  },
-  E: {
-    Name: ["Elena", "Ethan", "Eva"],
-    Place: ["Egypt", "Edinburgh", "Ecuador"],
-    Animal: ["Eagle", "Elephant", "Emu"],
-    Thing: ["Envelope", "Engine", "Easel"]
-  },
-  F: {
-    Name: ["Felix", "Fiona", "Farah"],
-    Place: ["France", "Florence", "Finland"],
-    Animal: ["Falcon", "Fox", "Flamingo"],
-    Thing: ["Flute", "Flashlight", "Fountain"]
-  },
-  G: {
-    Name: ["Grace", "Gavin", "Gita"],
-    Place: ["Greece", "Geneva", "Germany"],
-    Animal: ["Giraffe", "Gazelle", "Gorilla"],
-    Thing: ["Guitar", "Globe", "Glove"]
-  },
-  H: {
-    Name: ["Hannah", "Hugo", "Hari"],
-    Place: ["Hawaii", "Helsinki", "Hungary"],
-    Animal: ["Hawk", "Hippo", "Hedgehog"],
-    Thing: ["Hammer", "Helmet", "Hourglass"]
-  },
-  J: {
-    Name: ["Julia", "Jason", "Jai"],
-    Place: ["Japan", "Jamaica", "Jakarta"],
-    Animal: ["Jaguar", "Jackal", "Jellyfish"],
-    Thing: ["Jacket", "Journal", "Jewel"]
-  },
-  K: {
-    Name: ["Kabir", "Kate", "Ken"],
-    Place: ["Kenya", "Kyoto", "Korea"],
-    Animal: ["Kangaroo", "Koala", "Kingfisher"],
-    Thing: ["Kettle", "Keychain", "Kite"]
-  },
-  L: {
-    Name: ["Liam", "Luna", "Leo"],
-    Place: ["London", "Lisbon", "Lebanon"],
-    Animal: ["Leopard", "Llama", "Lobster"],
-    Thing: ["Lantern", "Ladder", "Locket"]
-  },
-  M: {
-    Name: ["Maya", "Marco", "Meera"],
-    Place: ["Madrid", "Mexico", "Mumbai"],
-    Animal: ["Meerkat", "Monkey", "Moose"],
-    Thing: ["Mirror", "Magnet", "Microscope"]
-  },
-  N: {
-    Name: ["Nora", "Noah", "Nikhil"],
-    Place: ["Norway", "Nepal", "Nairobi"],
-    Animal: ["Narwhal", "Newt", "Nightingale"],
-    Thing: ["Notebook", "Necklace", "Needle"]
-  },
-  O: {
-    Name: ["Oliver", "Olivia", "Omar"],
-    Place: ["Oslo", "Oman", "Orlando"],
-    Animal: ["Octopus", "Otter", "Ostrich"],
-    Thing: ["Organ", "Oar", "Ornament"]
-  },
-  P: {
-    Name: ["Priya", "Peter", "Paula"],
-    Place: ["Paris", "Peru", "Prague"],
-    Animal: ["Panther", "Penguin", "Parrot"],
-    Thing: ["Piano", "Pillow", "Passport"]
-  },
-  R: {
-    Name: ["Rohan", "Ruby", "Ryan"],
-    Place: ["Rome", "Russia", "Reno"],
-    Animal: ["Rabbit", "Raccoon", "Rhino"],
-    Thing: ["Rocket", "Radio", "Ribbon"]
-  },
-  S: {
-    Name: ["Sofia", "Sam", "Sora"],
-    Place: ["Spain", "Seattle", "Sydney"],
-    Animal: ["Seal", "Sparrow", "Sloth"],
-    Thing: ["Suitcase", "Scooter", "Sundial"]
-  },
-  T: {
-    Name: ["Tara", "Theo", "Tom"],
-    Place: ["Tokyo", "Toronto", "Turkey"],
-    Animal: ["Tiger", "Turtle", "Toucan"],
-    Thing: ["Telescope", "Teapot", "Trophy"]
-  },
-  W: {
-    Name: ["Will", "Wendy", "Waqar"],
-    Place: ["Wales", "Warsaw", "Wellington"],
-    Animal: ["Whale", "Wolf", "Walrus"],
-    Thing: ["Watch", "Whistle", "Wheel"]
-  }
-};
-
 function pickLetter(used: string[], exclude?: string[]): string {
   const blocked = new Set([...used, ...(exclude ?? [])].map((x) => x.toUpperCase()));
   const fresh = LETTER_POOL.filter((l) => !blocked.has(l));
@@ -157,85 +41,121 @@ function normalizeAnswer(raw: string | undefined): string {
   return (raw ?? "").trim().replace(/\s+/g, " ");
 }
 
-function defaultValidForAnswer(answer: string, letter: string): boolean {
-  const clean = normalizeAnswer(answer);
-  if (clean.length < 2) return false;
-  return clean[0]!.toUpperCase() === letter.toUpperCase();
-}
-
 function computeRoundResult(state: CategoriesMasterState): CategoriesRoundResult {
   const answers: Record<string, Record<CategoriesCategory, string>> = {};
   const validFlags: Record<string, Record<CategoriesCategory, boolean>> = {};
   const pointsAwarded: Record<string, Record<CategoriesCategory, number>> = {};
+  const cellNotes: Record<string, Record<CategoriesCategory, string>> = {};
   const roundTotals: Record<string, number> = {};
+
+  const lockOrdered = [
+    ...state.submissionOrder.filter((id) => state.playerOrder.includes(id)),
+    ...state.playerOrder.filter((id) => !state.submissionOrder.includes(id))
+  ];
 
   for (const pid of state.playerOrder) {
     answers[pid] = { Name: "", Place: "", Animal: "", Thing: "" };
     validFlags[pid] = { Name: false, Place: false, Animal: false, Thing: false };
     pointsAwarded[pid] = { Name: 0, Place: 0, Animal: 0, Thing: 0 };
+    cellNotes[pid] = { Name: "", Place: "", Animal: "", Thing: "" };
     roundTotals[pid] = 0;
   }
 
   for (const cat of state.categories) {
-    const counts = new Map<string, number>();
-    for (const pid of state.playerOrder) {
+    const firstLockByWord = new Map<string, string>(); // lowerWord -> first playerId who locked it
+
+    for (const pid of lockOrdered) {
       const text = normalizeAnswer(state.submissions[pid]?.[cat]);
       answers[pid]![cat] = text;
-      const isValid = state.validFlags[pid]?.[cat] ?? defaultValidForAnswer(text, state.letter);
+      const check = validateCategoryWord(cat, state.letter, text);
+      const isValid = state.validFlags[pid]?.[cat] ?? check.valid;
       validFlags[pid]![cat] = isValid && text.length >= 2;
-      if (validFlags[pid]![cat]) {
-        const key = text.toLowerCase();
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-    }
 
-    for (const pid of state.playerOrder) {
       if (!validFlags[pid]![cat]) {
         pointsAwarded[pid]![cat] = 0;
+        cellNotes[pid]![cat] = state.invalidReasons[pid]?.[cat] || check.reason || "Invalid";
         continue;
       }
-      const key = answers[pid]![cat].toLowerCase();
-      const freq = counts.get(key) ?? 1;
-      const pts = freq > 1 ? 5 : 10;
-      pointsAwarded[pid]![cat] = pts;
-      roundTotals[pid] = (roundTotals[pid] ?? 0) + pts;
+
+      const key = text.toLowerCase();
+      const winnerOfWord = firstLockByWord.get(key);
+      if (!winnerOfWord) {
+        firstLockByWord.set(key, pid);
+        pointsAwarded[pid]![cat] = 10;
+        cellNotes[pid]![cat] = "+10 Full Marks";
+      } else {
+        // Locked same word later -> 5 less marks (+5 instead of +10) and explain exact why & where!
+        pointsAwarded[pid]![cat] = 5;
+        const lockIdx = lockOrdered.indexOf(winnerOfWord) + 1;
+        cellNotes[pid]![cat] = `-5 pts: Locked after Seat #${lockIdx} on "${text}"`;
+      }
+      roundTotals[pid] = (roundTotals[pid] ?? 0) + pointsAwarded[pid]![cat];
+    }
+
+    // Tag the first player cleanly if someone else duplicated their word later
+    const freqMap = new Map<string, number>();
+    for (const pid of lockOrdered) {
+      if (!validFlags[pid]![cat]) continue;
+      const k = answers[pid]![cat].toLowerCase();
+      freqMap.set(k, (freqMap.get(k) ?? 0) + 1);
+    }
+    for (const pid of lockOrdered) {
+      if (!validFlags[pid]![cat]) continue;
+      const k = answers[pid]![cat].toLowerCase();
+      if ((freqMap.get(k) ?? 0) > 1 && firstLockByWord.get(k) === pid) {
+        cellNotes[pid]![cat] = `+10 First Lock! (Kept full marks)`;
+      }
     }
   }
 
   return {
     round: state.round,
     letter: state.letter,
+    submissionOrder: lockOrdered,
     answers,
     validFlags,
     pointsAwarded,
+    cellNotes,
     roundTotals
   };
 }
 
 function enterReviewPhase(state: CategoriesMasterState): CategoriesMasterState {
   const validFlags: Record<string, Record<CategoriesCategory, boolean>> = {};
+  const invalidReasons: Record<string, Record<CategoriesCategory, string>> = {};
   for (const pid of state.playerOrder) {
-    validFlags[pid] = {
-      Name: defaultValidForAnswer(state.submissions[pid]?.Name ?? "", state.letter),
-      Place: defaultValidForAnswer(state.submissions[pid]?.Place ?? "", state.letter),
-      Animal: defaultValidForAnswer(state.submissions[pid]?.Animal ?? "", state.letter),
-      Thing: defaultValidForAnswer(state.submissions[pid]?.Thing ?? "", state.letter)
-    };
+    validFlags[pid] = { Name: false, Place: false, Animal: false, Thing: false };
+    invalidReasons[pid] = { Name: "", Place: "", Animal: "", Thing: "" };
+    for (const cat of CATEGORIES_LIST) {
+      const check = validateCategoryWord(
+        cat,
+        state.letter,
+        state.submissions[pid]?.[cat] ?? ""
+      );
+      validFlags[pid]![cat] = check.valid;
+      invalidReasons[pid]![cat] = check.reason ?? "";
+    }
   }
-  const staged = { ...state, validFlags };
+  const staged: CategoriesMasterState = { ...state, validFlags, invalidReasons };
   const result = computeRoundResult(staged);
   return {
     ...staged,
     phase: "review",
     readyNextIds: [],
     lastRoundResult: result,
-    lastEvent: `Letter "${state.letter}" locked! Review answers & scores.`
+    lastEvent: `Letter "${state.letter}" locked! First to lock keeps full +10 on shared words.`
   };
 }
 
 function finalizeReviewAndAdvance(state: CategoriesMasterState): CategoriesMasterState {
   const result = computeRoundResult(state);
   const nextScores = { ...state.scores };
+  const nextLockOrderScore = { ...state.totalLockOrderScore };
+
+  result.submissionOrder.forEach((pid, rankIdx) => {
+    nextLockOrderScore[pid] = (nextLockOrderScore[pid] ?? 0) + rankIdx;
+  });
+
   for (const pid of state.playerOrder) {
     nextScores[pid] = (nextScores[pid] ?? 0) + (result.roundTotals[pid] ?? 0);
   }
@@ -243,17 +163,34 @@ function finalizeReviewAndAdvance(state: CategoriesMasterState): CategoriesMaste
 
   if (state.round >= state.maxRounds) {
     const maxScore = Math.max(...state.playerOrder.map((id) => nextScores[id] ?? 0));
-    const winnerIds = state.playerOrder.filter(
+    const topTied = state.playerOrder.filter(
       (id) => (nextScores[id] ?? 0) === maxScore
     );
+    let winnerIds = topTied;
+    let tieMsg = "";
+    if (topTied.length > 1) {
+      // Tie-breaker: overall earliest locker gets full win, slower gets -5 tie penalty shown!
+      const minRank = Math.min(...topTied.map((id) => nextLockOrderScore[id] ?? 999));
+      const fastest = topTied.filter((id) => (nextLockOrderScore[id] ?? 999) === minRank);
+      if (fastest.length < topTied.length) {
+        winnerIds = fastest;
+        for (const id of topTied) {
+          if (!fastest.includes(id)) {
+            nextScores[id] = Math.max(0, (nextScores[id] ?? 0) - 5);
+          }
+        }
+        tieMsg = " Score tie broken by faster lock (-5 late lock penalty applied)!";
+      }
+    }
     return {
       ...state,
       phase: "match_over",
       scores: nextScores,
+      totalLockOrderScore: nextLockOrderScore,
       lastRoundResult: result,
       history,
       winnerIds,
-      lastEvent: "Categories match finished! Winner crowned."
+      lastEvent: `Categories match finished!${tieMsg}`
     };
   }
 
@@ -265,9 +202,12 @@ function finalizeReviewAndAdvance(state: CategoriesMasterState): CategoriesMaste
     letter: nextLetter,
     usedLetters: [...state.usedLetters, nextLetter],
     submissions: {},
+    submissionOrder: [],
     validFlags: {},
+    invalidReasons: {},
     readyNextIds: [],
     scores: nextScores,
+    totalLockOrderScore: nextLockOrderScore,
     lastRoundResult: result,
     history,
     lastEvent: `Round ${state.round + 1}: New letter is "${nextLetter}"!`
@@ -288,7 +228,11 @@ export const categoriesModule: GameModule<
   init(players: Player[], config: CategoriesConfig): CategoriesMasterState {
     const order = players.filter((p) => !p.isSpectator).map((p) => p.id);
     const scores: Record<string, number> = {};
-    for (const id of order) scores[id] = 0;
+    const totalLockOrderScore: Record<string, number> = {};
+    for (const id of order) {
+      scores[id] = 0;
+      totalLockOrderScore[id] = 0;
+    }
 
     const firstLetter = pickLetter([], config._exclude);
     return {
@@ -304,13 +248,16 @@ export const categoriesModule: GameModule<
       letter: firstLetter,
       categories: [...CATEGORIES_LIST],
       submissions: {},
+      submissionOrder: [],
+      totalLockOrderScore,
       validFlags: {},
+      invalidReasons: {},
       readyNextIds: [],
       scores,
       lastRoundResult: null,
       history: [],
       winnerIds: [],
-      lastEvent: `Round 1 started! Letter is "${firstLetter}".`
+      lastEvent: `Round 1 started! Letter is "${firstLetter}". Lock fast to secure full marks!`
     };
   },
 
@@ -348,14 +295,18 @@ export const categoriesModule: GameModule<
         Thing: normalizeAnswer(action.answers.Thing).slice(0, 28)
       };
       const submissions = { ...state.submissions, [playerId]: cleaned };
+      const submissionOrder = state.submissionOrder.includes(playerId)
+        ? state.submissionOrder
+        : [...state.submissionOrder, playerId];
       const allSubmitted = state.playerOrder.every((id) => Boolean(submissions[id]));
       if (allSubmitted) {
-        return enterReviewPhase({ ...state, submissions });
+        return enterReviewPhase({ ...state, submissions, submissionOrder });
       }
       return {
         ...state,
         submissions,
-        lastEvent: `${Object.keys(submissions).length}/${state.playerOrder.length} players submitted.`
+        submissionOrder,
+        lastEvent: `${submissionOrder.length}/${state.playerOrder.length} locked answers!`
       };
     }
 
@@ -370,11 +321,24 @@ export const categoriesModule: GameModule<
         }),
         [action.category]: !current
       };
+      const targetReasons = {
+        ...(state.invalidReasons[action.targetPlayerId] ?? {
+          Name: "",
+          Place: "",
+          Animal: "",
+          Thing: ""
+        }),
+        [action.category]: !current ? "" : "Disputed invalid by table"
+      };
       const nextState: CategoriesMasterState = {
         ...state,
         validFlags: {
           ...state.validFlags,
           [action.targetPlayerId]: targetFlags
+        },
+        invalidReasons: {
+          ...state.invalidReasons,
+          [action.targetPlayerId]: targetReasons
         }
       };
       return {
@@ -404,12 +368,14 @@ export const categoriesModule: GameModule<
     if (state.phase === "match_over") return state;
     if (state.phase === "answering") {
       const submissions = { ...state.submissions };
+      const submissionOrder = [...state.submissionOrder];
       for (const pid of state.playerOrder) {
         if (!submissions[pid]) {
           submissions[pid] = { Name: "", Place: "", Animal: "", Thing: "" };
+          submissionOrder.push(pid);
         }
       }
-      return enterReviewPhase({ ...state, submissions });
+      return enterReviewPhase({ ...state, submissions, submissionOrder });
     }
     return finalizeReviewAndAdvance(state);
   },
@@ -426,6 +392,7 @@ export const categoriesModule: GameModule<
       usedLetters: state.usedLetters,
       categories: state.categories,
       submittedIds: Object.keys(state.submissions),
+      submissionOrder: state.submissionOrder,
       mySubmission: state.submissions[viewerId] ?? null,
       readyNextIds: state.readyNextIds,
       scores: state.scores,
@@ -438,14 +405,17 @@ export const categoriesModule: GameModule<
 
   getBotAction(state, botId): CategoriesAction | null {
     if (state.phase === "answering" && !state.submissions[botId]) {
-      const bank = BOT_ANSWERS[state.letter] ?? BOT_ANSWERS["A"]!;
+      const names = getBotWordBank("Name", state.letter);
+      const places = getBotWordBank("Place", state.letter);
+      const animals = getBotWordBank("Animal", state.letter);
+      const things = getBotWordBank("Thing", state.letter);
       return {
         type: "submit_answers",
         answers: {
-          Name: bank.Name[cryptoRandomInt(bank.Name.length)]!,
-          Place: bank.Place[cryptoRandomInt(bank.Place.length)]!,
-          Animal: bank.Animal[cryptoRandomInt(bank.Animal.length)]!,
-          Thing: bank.Thing[cryptoRandomInt(bank.Thing.length)]!
+          Name: names[cryptoRandomInt(names.length)]!,
+          Place: places[cryptoRandomInt(places.length)]!,
+          Animal: animals[cryptoRandomInt(animals.length)]!,
+          Thing: things[cryptoRandomInt(things.length)]!
         }
       };
     }
@@ -455,7 +425,7 @@ export const categoriesModule: GameModule<
     return null;
   },
 
-  getBotDelayMs: () => 900,
+  getBotDelayMs: () => 2400,
   getActiveTurnPlayerIds: (state) => {
     if (state.phase === "answering") {
       return state.playerOrder.filter((id) => !state.submissions[id]);

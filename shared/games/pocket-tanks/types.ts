@@ -18,6 +18,7 @@ export type PocketTanksMode =
   | "chaos_all_in";
 export type PocketWallMode = "open" | "bouncy" | "wrap";
 export type PocketWindMode = "dynamic" | "off" | "blind";
+export type PocketDraftMode = "alternating" | "snake" | "all_weapons";
 
 export type PocketWeaponId =
   | "single_shot"
@@ -29,11 +30,15 @@ export type PocketWeaponId =
   | "digger"
   | "dirt_mover"
   | "dirt_ball"
+  | "mud_splash"
+  | "mud_geyser"
   | "napalm"
   | "air_strike"
   | "hopper"
   | "laser_beam"
   | "pineapple"
+  | "cluster_bomb"
+  | "plasma_orb"
   | "roller"
   | "jackhammer"
   | "spider_mine"
@@ -51,8 +56,9 @@ export interface PocketWeaponDef {
 
 export interface PocketTanksConfig {
   mode?: PocketTanksMode;
-  rounds: 3 | 5;
+  rounds: 3 | 5 | 6 | 7 | 8 | 9 | 10;
   draftEnabled: boolean;
+  draftMode?: PocketDraftMode;
   terrainPreset?: PocketTerrainPreset;
   wallMode?: PocketWallMode;
   windMode?: PocketWindMode;
@@ -65,10 +71,17 @@ export interface PocketShotImpact {
   x: number;
   y: number;
   radius: number;
-  mode: "crater" | "dirt";
+  mode: "crater" | "dirt" | "mud";
   heightDelta?: number;
   color: string;
   damageByPlayer: Record<string, number>;
+}
+
+export interface PocketMudZone {
+  id: string;
+  ownerId: string;
+  x: number;
+  radius: number;
 }
 
 export interface PocketMine {
@@ -111,6 +124,8 @@ export interface PocketTanksMasterState {
   hitsLanded: Record<string, number>;
   movesRemaining: Record<string, number>;
   buriedPlayers: Record<string, boolean>;
+  muddiedPlayers?: Record<string, boolean>;
+  mudZones?: PocketMudZone[];
   mines: PocketMine[];
   terrain: number[]; // length POCKET_TERRAIN_WIDTH (800), values y from top
   tankX: Record<string, number>;
@@ -138,6 +153,8 @@ export interface PocketTanksPublicState {
   totalVolleys: number;
   movesRemaining: Record<string, number>;
   buriedPlayers: Record<string, boolean>;
+  muddiedPlayers?: Record<string, boolean>;
+  mudZones?: PocketMudZone[];
   mines: PocketMine[];
   terrain: number[];
   tankX: Record<string, number>;

@@ -7,6 +7,7 @@ import { coupModule, defaultCoupConfig } from "./coup/engine";
 import { callbreakModule, defaultCallbreakConfig } from "./callbreak/engine";
 import { rummyModule, defaultRummyConfig, solveMelds } from "./rummy/engine";
 import { categoriesModule, defaultCategoriesConfig } from "./categories/engine";
+import { getBotWordBank, validateCategoryWord } from "./categories/dictionary";
 import { group4Module, defaultGroup4Config } from "./group4/engine";
 import { GAME_REGISTRY } from "./registry";
 
@@ -149,21 +150,34 @@ describe("Phase 3 Engines", () => {
     expect(s.turnStep).toBe("draw");
   });
 
-  it("categories validates letter start and scores unique vs shared answers", () => {
+  it("categories validates against category dictionary and awards first-lock +10 vs late-lock +5", () => {
     const players = makePlayers(2);
     let s = categoriesModule.init(players, defaultCategoriesConfig);
     const L = s.letter;
+    const names = getBotWordBank("Name", L);
+    const places = getBotWordBank("Place", L);
+    const animals = getBotWordBank("Animal", L);
+    const things = getBotWordBank("Thing", L);
+
+    expect(validateCategoryWord("Animal", L, "Xqzplm").valid).toBe(false);
+    expect(validateCategoryWord("Name", L, names[0]!).valid).toBe(true);
+
+    // P1 locks first with shared Name (+10 first lock), unique Place (+10), unique Animal (+10), blank Thing (0) = 30
     s = categoriesModule.applyAction(s, "p1", {
       type: "submit_answers",
-      answers: { Name: `${L}lex`, Place: `${L}aris`, Animal: `${L}nt`, Thing: "" }
+      answers: { Name: names[0]!, Place: places[0]!, Animal: animals[0]!, Thing: "" }
     });
+    // P2 locks second with same Name (+5, -5 penalty!), unique Place (+10), wrong letter Animal (0), unique Thing (+10) = 25
     s = categoriesModule.applyAction(s, "p2", {
       type: "submit_answers",
-      answers: { Name: `${L}lex`, Place: `${L}ome`, Animal: "Zebra", Thing: `${L}pple` }
+      answers: { Name: names[0]!, Place: places[1]!, Animal: "Zebra", Thing: things[0]! }
     });
     expect(s.phase).toBe("review");
-    // Name shared (+5 each), Place unique (+10 each), Animal p1 (+10) p2 wrong letter (0)
-    expect(s.lastRoundResult?.roundTotals["p1"]).toBe(25);
+    expect(s.lastRoundResult?.submissionOrder).toEqual(["p1", "p2"]);
+    expect(s.lastRoundResult?.pointsAwarded["p1"]?.Name).toBe(10);
+    expect(s.lastRoundResult?.pointsAwarded["p2"]?.Name).toBe(5);
+    expect(s.lastRoundResult?.cellNotes["p2"]?.Name).toContain("-5 pts");
+    expect(s.lastRoundResult?.roundTotals["p1"]).toBe(30);
     expect(s.lastRoundResult?.roundTotals["p2"]).toBe(25);
   });
 

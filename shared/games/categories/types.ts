@@ -10,9 +10,11 @@ export type CategoriesPhase = "answering" | "review" | "match_over";
 export interface CategoriesRoundResult {
   round: number;
   letter: string;
+  submissionOrder: string[]; // First player to lock -> last
   answers: Record<string, Record<CategoriesCategory, string>>;
   validFlags: Record<string, Record<CategoriesCategory, boolean>>;
   pointsAwarded: Record<string, Record<CategoriesCategory, number>>;
+  cellNotes: Record<string, Record<CategoriesCategory, string>>; // Explains exact +10 / +5 (-5 late) / 0 reason
   roundTotals: Record<string, number>;
 }
 
@@ -26,7 +28,10 @@ export interface CategoriesMasterState {
   letter: string;
   categories: CategoriesCategory[];
   submissions: Record<string, Record<CategoriesCategory, string>>;
+  submissionOrder: string[];
+  totalLockOrderScore: Record<string, number>; // Lower = locked faster overall across match (tie-breaker)
   validFlags: Record<string, Record<CategoriesCategory, boolean>>;
+  invalidReasons: Record<string, Record<CategoriesCategory, string>>;
   readyNextIds: string[];
   scores: Record<string, number>;
   lastRoundResult: CategoriesRoundResult | null;
@@ -46,6 +51,7 @@ export interface CategoriesPublicState {
   usedLetters: string[];
   categories: CategoriesCategory[];
   submittedIds: string[];
+  submissionOrder: string[];
   mySubmission: Record<CategoriesCategory, string> | null;
   readyNextIds: string[];
   scores: Record<string, number>;

@@ -11,7 +11,9 @@ import {
 import {
   MAX_MOVES_PER_MATCH,
   POCKET_TERRAIN_WIDTH,
+  type PocketDraftMode,
   type PocketMine,
+  type PocketMudZone,
   type PocketShotReplay,
   type PocketTanksAction,
   type PocketTanksConfig,
@@ -24,6 +26,7 @@ export const defaultPocketTanksConfig: PocketTanksConfig = {
   mode: "classic",
   rounds: 5,
   draftEnabled: true,
+  draftMode: "alternating",
   terrainPreset: "hills",
   wallMode: "open",
   windMode: "dynamic",
@@ -35,6 +38,9 @@ const HEAVY_METAL_POOL: PocketWeaponId[] = [
   "napalm",
   "air_strike",
   "jackhammer",
+  "cluster_bomb",
+  "plasma_orb",
+  "mud_splash",
   "roller",
   "spider_mine",
   "bouncer",
@@ -69,6 +75,22 @@ function snakeTurnIndex(draftStep: number): 0 | 1 {
   return pair % 2 === 0 ? (pos === 0 ? 0 : 1) : (pos === 0 ? 1 : 0);
 }
 
+function draftTurnIndex(draftStep: number, draftMode: PocketDraftMode): 0 | 1 {
+  if (draftMode === "alternating") {
+    return (draftStep % 2 === 0 ? 0 : 1);
+  }
+  return snakeTurnIndex(draftStep);
+}
+
+function isInMudZone(x: number, mudZones: PocketMudZone[] = []): boolean {
+  return mudZones.some((z) => Math.abs(x - z.x) <= z.radius + 8);
+}
+
+function normalizeRounds(raw: number | undefined): 3 | 5 | 6 | 7 | 8 | 9 | 10 {
+  if (raw === 3) return 3;
+  const clamped = Math.max(5, Math.min(10, Math.round(raw ?? 5)));
+  return clamped as 5 | 6 | 7 | 8 | 9 | 10;
+}
 function addFeat(list: string[], badge: string): string[] {
   return list.includes(badge) ? list : [...list, badge];
 }
@@ -121,10 +143,19 @@ export const pocketTanksModule: GameModule<
     const p2 = seated[1]!.id;
     const playerOrder: [string, string] = [p1, p2];
     const mode = config?.mode ?? "classic";
+    const rounds = normalizeRounds(config?.rounds);
+    const requestedDraftMode: PocketDraftMode =
+      config?.draftMode ?? (config?.draftEnabled === false ? "snake" : "alternating");
+    const isAllWeapons = requestedDraftMode === "all_weapons";
+    const draftEnabled =
+      mode === "chaos_all_in" || isAllWeapons
+        ? false
+        : config?.draftEnabled !== false;
     const normalizedConfig: Required<PocketTanksConfig> = {
       mode,
-      rounds: config?.rounds === 3 ? 3 : 5,
-      draftEnabled: mode === "chaos_all_in" ? false : config?.draftEnabled !== false,
+      rounds,
+      draftEnabled,
+      draftMode: requestedDraftMode,
       terrainPreset: config?.terrainPreset ?? (mode === "moon_low_g" ? "crater_moon" : "hills"),
       wallMode: config?.wallMode ?? "open",
       windMode: config?.windMode ?? (mode === "sniper_duel" ? "off" : "dynamic"),
@@ -149,10 +180,15 @@ export const pocketTanksModule: GameModule<
     const x1 = 104 + cryptoRandomInt(44);
     const x2 = 652 + cryptoRandomInt(44);
 
-    const arsenals: Record<string, PocketWeaponId[]> = {
-      [p1]: normalizedConfig.draftEnabled ? [] : selectedPool.slice(0, totalVolleys),
-      [p2]: normalizedConfig.draftEnabled ? [] : selectedPool.slice(totalVolleys, poolSize)
-    };
+    const arsenals: Record<string, PocketWeaponId[]> = isAllWeapons
+      ? {
+          [p1]: [...ALL_POCKET_WEAPON_IDS],
+          [p2]: [...ALL_POCKET_WEAPON_IDS]
+        }
+      : {
+          [p1]: normalizedConfig.draftEnabled ? [] : selectedPool.slice(0, totalVolleys),
+          [p2]: normalizedConfig.draftEnabled ? [] : selectedPool.slice(totalVolleys, poolSize)
+        };
 
     return {
       phase: normalizedConfig.draftEnabled ? "draft" : "aim",
@@ -169,6 +205,8 @@ export const pocketTanksModule: GameModule<
         [p2]: MAX_MOVES_PER_MATCH
       },
       buriedPlayers: { [p1]: false, [p2]: false },
+      muddiedPlayers: { [p1]: false, [p2]: false },
+      mudZones: [],
       mines: [],
       terrain,
       tankX: { [p1]: x1, [p2]: x2 },
@@ -184,8 +222,14 @@ export const pocketTanksModule: GameModule<
       featsByPlayer: { [p1]: [], [p2]: [] },
       winnerIds: [],
       lastEvent: normalizedConfig.draftEnabled
-        ? `Snake Draft: Pick ${totalVolleys} signature weapons each!`
-        : `Volley 1/${totalVolleys}: Aim your cannon & fire!`
+        ? `${
+            normalizedConfig.draftMode === "alternating"
+              ? "1v1 Alternating Draft"
+              : "Snake Draft"
+          }: Pick ${totalVolleys} weapons each!`
+        : isAllWeapons
+          ? `All ${ALL_POCKET_WEAPON_IDS.length} Weapons Unlocked! Pick any weapon for ${totalVolleys} volleys!`
+          : `Volley 1/${totalVolleys}: Aim your cannon & fire!`
     };
   },
 
@@ -226,7 +270,11 @@ export const pocketTanksModule: GameModule<
         return "Invalid move direction.";
       }
       const curX = state.tankX[playerId] ?? 120;
-      const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * 18));
+      const stepPx =
+        Boolean(state.muddiedPlayers?.[playerId]) || isInMudZone(curX, state.mudZones)
+          ? 9
+          : 18;
+      const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * stepPx));
       const slopeRise = Math.abs(getTerrainY(state.terrain, nextX) - getTerrainY(state.terrain, curX));
       if (slopeRise > 72) {
         return "Terrain cliff is too steep to climb!";
@@ -263,7 +311,14 @@ export const pocketTanksModule: GameModule<
 
   applyAction(state, playerId, action): PocketTanksMasterState {
     if (action.type === "pick_weapon") {
-      const nextPool = state.draftPool.filter((w) => w !== action.weaponId);
+      const removeIdx = state.draftPool.indexOf(action.weaponId);
+      const nextPool =
+        removeIdx >= 0
+          ? [
+              ...state.draftPool.slice(0, removeIdx),
+              ...state.draftPool.slice(removeIdx + 1)
+            ]
+          : state.draftPool;
       const nextArsenal = [...(state.arsenals[playerId] ?? []), action.weaponId];
       const arsenals = { ...state.arsenals, [playerId]: nextArsenal };
       const doneDraft = nextPool.length === 0;
@@ -276,7 +331,9 @@ export const pocketTanksModule: GameModule<
         draftStep: nextStep,
         arsenals,
         phase: doneDraft ? "aim" : "draft",
-        currentTurnIndex: doneDraft ? 0 : snakeTurnIndex(nextStep),
+        currentTurnIndex: doneDraft
+          ? 0
+          : draftTurnIndex(nextStep, state.config.draftMode ?? "alternating"),
         lastEvent: doneDraft
           ? `Arsenal locked! Volley 1/${state.totalVolleys}: Fire at will!`
           : `Drafted ${weaponName}.`
@@ -295,9 +352,13 @@ export const pocketTanksModule: GameModule<
       const currentX = state.tankX[playerId] ?? 120;
       const oppId = state.playerOrder.find((id) => id !== playerId)!;
       const oppX = state.tankX[oppId] ?? 680;
+      const stuckInMud =
+        Boolean(state.muddiedPlayers?.[playerId]) ||
+        isInMudZone(currentX, state.mudZones);
+      const stepPx = stuckInMud ? 9 : 18;
       let candidate = Math.max(
         26,
-        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * 18)
+        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * stepPx)
       );
       if (Math.abs(candidate - oppX) < 34) {
         candidate = currentX;
@@ -320,6 +381,7 @@ export const pocketTanksModule: GameModule<
         }
       }
 
+      const stillMuddy = isInMudZone(candidate, state.mudZones);
       return {
         ...state,
         terrain: nextTerrain,
@@ -327,11 +389,12 @@ export const pocketTanksModule: GameModule<
         scores: nextScores,
         tankX: { ...state.tankX, [playerId]: candidate },
         buriedPlayers: { ...state.buriedPlayers, [playerId]: false },
+        muddiedPlayers: { ...(state.muddiedPlayers ?? {}), [playerId]: stillMuddy },
         movesRemaining: {
           ...state.movesRemaining,
           [playerId]: Math.max(0, (state.movesRemaining[playerId] ?? 0) - 1)
         },
-        lastEvent: `Tank moved (${candidate < currentX ? "Left" : "Right"}).${mineNote}`
+        lastEvent: `Tank moved ${stuckInMud ? "slowly through mud " : ""}(${candidate < currentX ? "Left" : "Right"}).${mineNote}`
       };
     }
 
@@ -344,11 +407,15 @@ export const pocketTanksModule: GameModule<
           : arsenal;
 
       const angle = Math.round(action.angle);
-      const isBuried = Boolean(state.buriedPlayers[playerId]);
-      // Anti-frustration buried escape: cap power down by 20% rather than soft-locking
-      const rawPower = Math.round(action.power);
-      const effectivePower = isBuried ? Math.max(15, Math.round(rawPower * 0.8)) : rawPower;
       const startX = state.tankX[playerId] ?? 120;
+      const isBuried = Boolean(state.buriedPlayers[playerId]);
+      const isMuddied =
+        Boolean(state.muddiedPlayers?.[playerId]) ||
+        isInMudZone(startX, state.mudZones);
+      // Anti-frustration buried/muddy escape: reduce power 20% rather than soft-locking
+      const rawPower = Math.round(action.power);
+      const effectivePower =
+        isBuried || isMuddied ? Math.max(15, Math.round(rawPower * 0.8)) : rawPower;
       const startY = getTerrainY(state.terrain, startX) - 12;
       const isFinalVolley2x =
         state.config.suddenDeath2x && state.volleyNumber >= state.totalVolleys;
@@ -384,11 +451,23 @@ export const pocketTanksModule: GameModule<
         [playerId]: (state.hitsLanded[playerId] ?? 0) + (shotDmg > 0 ? 1 : 0)
       };
 
-      // Update buried flags
+      // Update buried & muddied flags
       const nextBuried = { ...state.buriedPlayers, [playerId]: false };
       for (const bId of sim.buriedTargets) {
         nextBuried[bId] = true;
       }
+      const nextMuddied = { ...(state.muddiedPlayers ?? {}), [playerId]: false };
+      for (const mId of sim.muddiedTargets) {
+        nextMuddied[mId] = true;
+      }
+
+      const newMudZones: PocketMudZone[] = sim.plantedMud.map((pt, i) => ({
+        id: `mud_${state.shotSeq + 1}_${i}`,
+        ownerId: playerId,
+        x: pt.x,
+        radius: pt.radius
+      }));
+      const allMudZones = [...(state.mudZones ?? []), ...newMudZones].slice(-12);
 
       // Plant new Spider Mines
       const newMines: PocketMine[] = sim.plantedMines.map((pt, i) => ({
@@ -449,6 +528,8 @@ export const pocketTanksModule: GameModule<
         scores: nextScores,
         hitsLanded: nextHits,
         buriedPlayers: nextBuried,
+        muddiedPlayers: nextMuddied,
+        mudZones: allMudZones,
         mines: allMines,
         shotsTaken: {
           ...state.shotsTaken,
@@ -461,13 +542,15 @@ export const pocketTanksModule: GameModule<
         bestShotReplay: nextBest,
         featsByPlayer: { ...state.featsByPlayer, [playerId]: myFeats },
         lastEvent:
-          sim.buryBonus > 0
-            ? `${weaponName} buried rival (+${sim.buryBonus} Tactical Bonus)!`
-            : shotDmg > 0
-              ? `${weaponName}${multiplier === 2 ? " (2×!)" : ""} hit for +${shotDmg} pts!`
-              : shotDmg < 0
-                ? `${weaponName} self-hit (${shotDmg} pts)!`
-                : `${weaponName} missed (${angle}° / ${rawPower}%)`
+          sim.muddiedTargets.length > 0
+            ? `${weaponName} mud-trapped rival (+${sim.buryBonus} Mud Bonus)!`
+            : sim.buryBonus > 0
+              ? `${weaponName} buried rival (+${sim.buryBonus} Tactical Bonus)!`
+              : shotDmg > 0
+                ? `${weaponName}${multiplier === 2 ? " (2×!)" : ""} hit for +${shotDmg} pts!`
+                : shotDmg < 0
+                  ? `${weaponName} self-hit (${shotDmg} pts)!`
+                  : `${weaponName} missed (${angle}° / ${rawPower}%)`
       };
 
       return advanceAfterShot(nextState);
@@ -521,6 +604,8 @@ export const pocketTanksModule: GameModule<
       totalVolleys: state.totalVolleys,
       movesRemaining: state.movesRemaining,
       buriedPlayers: state.buriedPlayers,
+      muddiedPlayers: state.muddiedPlayers ?? {},
+      mudZones: state.mudZones ?? [],
       mines: state.mines,
       terrain: state.terrain,
       tankX: state.tankX,

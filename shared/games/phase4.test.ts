@@ -72,12 +72,13 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     expect(terrain[400]!).toBeLessThan(afterCraterY);
   });
 
-  it("enforces snake draft, 4 fuel move limit, turn guards, and 2x final volley", () => {
+  it("enforces snake & alternating draft, all-weapons mode, 5-10 attacks, and 2x final volley", () => {
     const players = makePlayers(2);
     let s = pocketTanksModule.init(players, {
       ...defaultPocketTanksConfig,
       rounds: 3,
-      draftEnabled: true
+      draftEnabled: true,
+      draftMode: "snake"
     });
     expect(s.phase).toBe("draft");
     expect(s.draftPool).toHaveLength(6);
@@ -94,6 +95,38 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       weaponId: s.draftPool[0]!
     });
     expect(s.currentTurnIndex).toBe(1); // Snake turn stays P2!
+
+    // Alternating draft order: P1 -> P2 -> P1 -> P2
+    let alt = pocketTanksModule.init(players, {
+      ...defaultPocketTanksConfig,
+      rounds: 7,
+      draftEnabled: true,
+      draftMode: "alternating"
+    });
+    expect(alt.totalVolleys).toBe(7);
+    expect(alt.draftPool).toHaveLength(14);
+    alt = pocketTanksModule.applyAction(alt, "p1", {
+      type: "pick_weapon",
+      weaponId: alt.draftPool[0]!
+    });
+    expect(alt.currentTurnIndex).toBe(1);
+    alt = pocketTanksModule.applyAction(alt, "p2", {
+      type: "pick_weapon",
+      weaponId: alt.draftPool[0]!
+    });
+    expect(alt.currentTurnIndex).toBe(0);
+
+    // All 22 Weapons mode skips draft & allows 8 attacks each from full arsenal
+    const allWeap = pocketTanksModule.init(players, {
+      ...defaultPocketTanksConfig,
+      rounds: 8,
+      draftEnabled: false,
+      draftMode: "all_weapons"
+    });
+    expect(allWeap.phase).toBe("aim");
+    expect(allWeap.totalVolleys).toBe(8);
+    expect(allWeap.arsenals["p1"]!.length).toBe(22);
+    expect(allWeap.arsenals["p2"]!.length).toBe(22);
 
     while (s.phase === "draft") {
       const pid = s.playerOrder[s.currentTurnIndex]!;
@@ -174,8 +207,17 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     });
     expect(skyShot.terrainAfter).toHaveLength(800);
 
-    // Exercise Roller, Jackhammer, Spider Mine, Heat Seeker
-    for (const w of ["roller", "jackhammer", "spider_mine", "heat_seeker"] as const) {
+    // Exercise Roller, Jackhammer, Spider Mine, Heat Seeker, Mud Bomb, Mud Geyser, Cluster Storm, Plasma Sphere
+    for (const w of [
+      "roller",
+      "jackhammer",
+      "spider_mine",
+      "heat_seeker",
+      "mud_splash",
+      "mud_geyser",
+      "cluster_bomb",
+      "plasma_orb"
+    ] as const) {
       const res = simulateWeaponShot({
         terrain,
         tankX,

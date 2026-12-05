@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { CategoriesCategory, CategoriesPublicState } from "@shared/games/categories/types";
+import { validateCategoryWord } from "@shared/games/categories/dictionary";
 import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
@@ -107,6 +108,7 @@ export function CategoriesBoard({
               state.phase === "answering"
                 ? state.submittedIds.includes(pid)
                 : state.readyNextIds.includes(pid);
+            const lockPos = (state.submissionOrder ?? []).indexOf(pid);
             return (
               <div
                 key={pid}
@@ -128,6 +130,17 @@ export function CategoriesBoard({
                 <span className="text-[10px] font-black text-white">
                   {pid === viewerId ? "You" : pl?.name}: {state.scores[pid] ?? 0}pt
                 </span>
+                {lockPos >= 0 && (
+                  <span
+                    className={`rounded px-1 py-0.5 text-[9px] font-black ${
+                      lockPos === 0
+                        ? "bg-emerald-500/25 text-emerald-300"
+                        : "bg-amber-500/20 text-amber-300"
+                    }`}
+                  >
+                    #{lockPos + 1} Lock
+                  </span>
+                )}
               </div>
             );
           })}
@@ -145,20 +158,21 @@ export function CategoriesBoard({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {state.categories.map((cat) => {
                     const val = draft[cat] ?? "";
-                    const matchesLetter =
-                      val.trim().length >= 2 &&
-                      val.trim()[0]!.toUpperCase() === state.letter.toUpperCase();
+                    const check =
+                      val.trim().length > 0
+                        ? validateCategoryWord(cat, state.letter, val)
+                        : null;
                     return (
                       <label key={cat} className="flex flex-col gap-1">
                         <div className="flex items-center justify-between text-[11px] font-black uppercase text-slate-300">
                           <span>{cat}</span>
-                          {val.trim().length > 0 && (
+                          {check && (
                             <span
                               className={
-                                matchesLetter ? "text-emerald-400" : "text-rose-400"
+                                check.valid ? "text-emerald-400" : "text-rose-400"
                               }
                             >
-                              {matchesLetter ? "+OK" : `Start with ${state.letter}`}
+                              {check.valid ? "✓ Dictionary OK" : check.reason ?? `Start with ${state.letter}`}
                             </span>
                           )}
                         </div>
@@ -211,15 +225,29 @@ export function CategoriesBoard({
             <div className="flex flex-col gap-2">
               {state.playerOrder.map((pid) => {
                 const pl = players.find((p) => p.id === pid);
+                const lockOrder = (state.lastRoundResult?.submissionOrder ?? []).indexOf(pid);
                 return (
                   <div
                     key={pid}
                     className="rounded-xl border border-slate-700 bg-slate-950/75 p-2.5"
                   >
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-xs font-black text-white">
-                        {pid === viewerId ? "You" : pl?.name ?? "Player"}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-white">
+                          {pid === viewerId ? "You" : pl?.name ?? "Player"}
+                        </span>
+                        {lockOrder >= 0 && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[9px] font-black ${
+                              lockOrder === 0
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-amber-500/20 text-amber-300"
+                            }`}
+                          >
+                            {lockOrder === 0 ? "⚡ #1 First Lock" : `⏳ #${lockOrder + 1} Late (-5 on ties)`}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-xs font-black text-emerald-400">
                         +{state.lastRoundResult!.roundTotals[pid] ?? 0} pts
                       </span>
@@ -229,6 +257,8 @@ export function CategoriesBoard({
                         const ans = state.lastRoundResult!.answers[pid]?.[cat] || "—";
                         const ok = state.lastRoundResult!.validFlags[pid]?.[cat];
                         const pts = state.lastRoundResult!.pointsAwarded[pid]?.[cat] ?? 0;
+                        const note = state.lastRoundResult!.cellNotes?.[pid]?.[cat] ?? "";
+                        const isPenalty = ok && pts === 5;
                         return (
                           <button
                             key={cat}
@@ -241,15 +271,30 @@ export function CategoriesBoard({
                               })
                             }
                             className={`rounded-lg border px-2 py-1 text-left ${
-                              ok
-                                ? "border-emerald-500/50 bg-emerald-950/50"
-                                : "border-rose-500/40 bg-rose-950/40 opacity-75"
+                              !ok
+                                ? "border-rose-500/40 bg-rose-950/40 opacity-85"
+                                : isPenalty
+                                  ? "border-amber-500/50 bg-amber-950/35"
+                                  : "border-emerald-500/50 bg-emerald-950/50"
                             }`}
                           >
                             <p className="text-[9px] font-bold uppercase text-slate-400">
                               {cat} · +{pts}
                             </p>
                             <p className="truncate text-xs font-black text-white">{ans}</p>
+                            {note && (
+                              <p
+                                className={`mt-0.5 line-clamp-2 text-[9px] font-bold leading-tight ${
+                                  !ok
+                                    ? "text-rose-300"
+                                    : isPenalty
+                                      ? "text-amber-300"
+                                      : "text-emerald-300"
+                                }`}
+                              >
+                                {note}
+                              </p>
+                            )}
                           </button>
                         );
                       })}
