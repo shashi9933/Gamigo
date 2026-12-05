@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg)"/>
+  <rect x="92" y="54" width="68" height="68" rx="6" fill="#19E58B" opacity="0.35"/>
+  <rect x="160" y="122" width="68" height="68" rx="6" fill="#FF9E24" opacity="0.4"/>
+  <g stroke="#38BDF8" stroke-width="7" stroke-linecap="round">
+    <line x1="92" y1="54" x2="160" y2="54"/>
+    <line x1="92" y1="122" x2="160" y2="122"/>
+    <line x1="92" y1="54" x2="92" y2="122"/>
+    <line x1="160" y1="54" x2="160" y2="122"/>
+  </g>
+  <g stroke="#FFD43B" stroke-width="7" stroke-linecap="round">
+    <line x1="160" y1="122" x2="228" y2="122"/>
+    <line x1="160" y1="190" x2="228" y2="190"/>
+    <line x1="160" y1="122" x2="160" y2="190"/>
+    <line x1="228" y1="122" x2="228" y2="190"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="92" cy="54" r="7"/><circle cx="160" cy="54" r="7"/><circle cx="228" cy="54" r="7"/>
+    <circle cx="92" cy="122" r="7"/><circle cx="160" cy="122" r="7"/><circle cx="228" cy="122" r="7"/>
+    <circle cx="92" cy="190" r="7"/><circle cx="160" cy="190" r="7"/><circle cx="228" cy="190" r="7"/>
+  </g>
+</svg>

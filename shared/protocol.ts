@@ -12,6 +12,13 @@ import type { ImposterConfig, ImposterPublicState } from "./games/imposter/types
 import type { SpyfallConfig, SpyfallPublicState } from "./games/spyfall/types";
 import type { WerewolfConfig, WerewolfPublicState } from "./games/werewolf/types";
 import type { MafiaConfig, MafiaPublicState } from "./games/mafia/types";
+import type { Connect4Config, Connect4PublicState } from "./games/connect4/types";
+import type { TicTacToeConfig, TicTacToePublicState } from "./games/tictactoe/types";
+import type { DotsConfig, DotsPublicState } from "./games/dots/types";
+import type { RpsConfig, RpsPublicState } from "./games/rps/types";
+import type { BluffConfig, BluffPublicState } from "./games/bluff/types";
+import type { TeenPattiConfig, TeenPattiPublicState } from "./games/teenpatti/types";
+import type { BlackjackConfig, BlackjackPublicState } from "./games/blackjack/types";
 
 export interface GameConfigs {
   wordle: WordleConfig;
@@ -26,6 +33,13 @@ export interface GameConfigs {
   spyfall: SpyfallConfig;
   werewolf: WerewolfConfig;
   mafia: MafiaConfig;
+  connect4: Connect4Config;
+  tictactoe: TicTacToeConfig;
+  dots: DotsConfig;
+  rps: RpsConfig;
+  bluff: BluffConfig;
+  teenpatti: TeenPattiConfig;
+  blackjack: BlackjackConfig;
 }
 
 export type PublicGameState =
@@ -40,7 +54,14 @@ export type PublicGameState =
   | { game: "imposter"; state: ImposterPublicState }
   | { game: "spyfall"; state: SpyfallPublicState }
   | { game: "werewolf"; state: WerewolfPublicState }
-  | { game: "mafia"; state: MafiaPublicState };
+  | { game: "mafia"; state: MafiaPublicState }
+  | { game: "connect4"; state: Connect4PublicState }
+  | { game: "tictactoe"; state: TicTacToePublicState }
+  | { game: "dots"; state: DotsPublicState }
+  | { game: "rps"; state: RpsPublicState }
+  | { game: "bluff"; state: BluffPublicState }
+  | { game: "teenpatti"; state: TeenPattiPublicState }
+  | { game: "blackjack"; state: BlackjackPublicState };
 
 export interface ChatMessage {
   id: string;
@@ -200,7 +221,14 @@ export const GAME_ID_SCHEMA = v.picklist([
   "imposter",
   "spyfall",
   "werewolf",
-  "mafia"
+  "mafia",
+  "connect4",
+  "tictactoe",
+  "dots",
+  "rps",
+  "bluff",
+  "teenpatti",
+  "blackjack"
 ]);
 
 export const ClientMessageSchema = v.variant("type", [
@@ -250,7 +278,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("select_game"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"])
+    game: GAME_ID_SCHEMA
   }),
   v.object({
     type: v.literal("update_room_settings"),
@@ -264,7 +292,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("update_game_config"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"]),
+    game: GAME_ID_SCHEMA,
     config: v.record(v.string(), v.unknown())
   }),
   v.object({
@@ -338,7 +366,7 @@ export const ClientMessageSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("set_room_theme"),
-    game: v.picklist(["wordle", "uno", "poker", "ludo", "snakes", "scribble", "crossword", "crossplay", "imposter", "spyfall", "werewolf", "mafia"]),
+    game: GAME_ID_SCHEMA,
     boardThemeId: v.picklist(["violet-lounge", "sky-dream", "cyber-cyan", "emerald-jade", "sunset-rose", "frosted-pearl"])
   }),
   v.object({ type: v.literal("request_sync") }),

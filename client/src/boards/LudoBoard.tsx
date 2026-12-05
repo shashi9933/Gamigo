@@ -10,11 +10,7 @@ import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
-import {
-  DICE_ROLL_DURATION_MS,
-  MiniDie3D,
-  useDiceLifecycle
-} from "../components/gameplay/shared/Dice3D";
+import { MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { resolveAvatarVoiceState } from "../components/gameplay/shared/GamePlayerAvatar";
@@ -616,18 +612,11 @@ export function LudoBoard({
 
   const handleMoveToken = useCallback(
     (tokenIndex: number) => {
-      if (
-        diceIsRolling ||
-        isAnimating ||
-        performance.now() - lastRollAtRef.current < DICE_ROLL_DURATION_MS
-      ) {
-        return;
-      }
       playSound("card");
       triggerHaptic(10);
       sendGameAction({ type: "move_token", tokenIndex });
     },
-    [diceIsRolling, isAnimating, sendGameAction]
+    [sendGameAction]
   );
 
   // Smooth cell-by-cell hop (195ms) + auto-move after dice settle (420ms)
@@ -708,17 +697,13 @@ export function LudoBoard({
       };
     }
 
-    const STEP_MS = 215;
-    const rollWaitMs = Math.max(
-      0,
-      DICE_ROLL_DURATION_MS + 250 - (performance.now() - lastRollAtRef.current)
-    );
-    const moveLabel =
-      move.fromProgress === -1 ? `${moverName} entered!` : `${moverName} +${path.length}`;
-
     setOverrides(initial);
     setIsAnimating(true);
-    setAnimBanner(rollWaitMs > 80 ? `${moverName} rolling...` : moveLabel);
+    setAnimBanner(
+      move.fromProgress === -1
+        ? `${moverName} entered!`
+        : `${moverName} +${path.length}`
+    );
 
     const { armCount, outerLength, homeFinishProgress } = metaRef.current;
     const armShiftLocal = moverLP
@@ -758,6 +743,8 @@ export function LudoBoard({
       return GEOM_5ARM.outer[(vArm * 13 + prog) % outerLength] ?? [50, 50];
     };
 
+    const STEP_MS = 215;
+    const rollWaitMs = Math.max(0, 1700 - (performance.now() - lastRollAtRef.current));
     const sched = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
@@ -821,7 +808,6 @@ export function LudoBoard({
     };
 
     sched(() => {
-      setAnimBanner(moveLabel);
       let startedAt: number | null = null;
       let lastSeg = -1;
 
@@ -1136,19 +1122,19 @@ export function LudoBoard({
         onPointerDown={
           isInteractivePod
             ? (e) => {
-                e.preventDefault();
-                triggerRoll();
-              }
+              e.preventDefault();
+              triggerRoll();
+            }
             : undefined
         }
         onKeyDown={
           isInteractivePod
             ? (e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  triggerRoll();
-                }
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                triggerRoll();
               }
+            }
             : undefined
         }
         style={
@@ -1157,15 +1143,13 @@ export function LudoBoard({
             willChange: "transform"
           } as React.CSSProperties
         }
-        className={`flex items-center gap-2 rounded-2xl px-1.5 py-1 transition-[opacity,transform,box-shadow] duration-500 ease-out ${
-          side === "right" ? "flex-row-reverse justify-self-end" : "justify-self-start"
-        } ${
-          isTurn
+        className={`flex items-center gap-2 rounded-2xl px-1.5 py-1 transition-[opacity,transform,box-shadow] duration-500 ease-out ${side === "right" ? "flex-row-reverse justify-self-end" : "justify-self-start"
+          } ${isTurn
             ? "scale-[1.04] opacity-100"
             : isOffline
               ? "opacity-30 grayscale"
               : "opacity-45"
-        } ${isInteractivePod ? "cursor-pointer touch-manipulation active:scale-95" : ""}`}
+          } ${isInteractivePod ? "cursor-pointer touch-manipulation active:scale-95" : ""}`}
       >
         {/* Profile Column: Avatar + Integrated Color Nameplate & Timer Bar */}
         <div className="flex flex-col items-center gap-1">
@@ -1174,19 +1158,17 @@ export function LudoBoard({
               src={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
               alt={displayName}
               style={{ borderColor: isSpeaking ? "#19E58B" : goti.fill }}
-              className={`rounded-[11px] border-2 object-cover shadow-md transition-shadow ${
-                compact ? "h-10 w-10" : "h-11 w-11"
-              } ${isSpeaking ? "ring-2 ring-[#19E58B]/80 shadow-[0_0_12px_rgba(25,229,139,0.85)]" : ""}`}
+              className={`rounded-[11px] border-2 object-cover shadow-md transition-shadow ${compact ? "h-10 w-10" : "h-11 w-11"
+                } ${isSpeaking ? "ring-2 ring-[#19E58B]/80 shadow-[0_0_12px_rgba(25,229,139,0.85)]" : ""}`}
             />
             {voiceState && (
               <span
-                className={`absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#170B2B] ${
-                  voiceState === "muted"
-                    ? "bg-[#FF304D] text-white"
-                    : isSpeaking
-                      ? "animate-pulse bg-[#19E58B] text-[#052918]"
-                      : "bg-[#19E58B]/85 text-[#052918]"
-                }`}
+                className={`absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#170B2B] ${voiceState === "muted"
+                  ? "bg-[#FF304D] text-white"
+                  : isSpeaking
+                    ? "animate-pulse bg-[#19E58B] text-[#052918]"
+                    : "bg-[#19E58B]/85 text-[#052918]"
+                  }`}
               >
                 {voiceState === "muted" ? (
                   <MicOff className="h-2.5 w-2.5" />
@@ -1291,9 +1273,8 @@ export function LudoBoard({
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`gm-board-contain relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 transition-[background-color,border-color] duration-300 ${
-            boardShake ? "gm-board-shake" : ""
-          }`}
+          className={`gm-board-contain relative aspect-square shrink-0 overflow-hidden rounded-[26px] border-2 p-1 transition-[background-color,border-color] duration-300 ${boardShake ? "gm-board-shake" : ""
+            }`}
         >
           {animBanner && (
             <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3 py-0.5 text-[11px] font-extrabold text-[#FFD43B] shadow-lg">
@@ -1374,22 +1355,20 @@ export function LudoBoard({
                 aria-label={`Move token ${target.tokenIndex + 1} to highlighted square`}
                 onClick={() => handleMoveToken(target.tokenIndex)}
                 style={{ transform: "translate(-50%, -50%)" }}
-                className={`pointer-events-auto absolute left-0 top-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-95 ${
-                  target.isCapture
-                    ? "animate-pulse border-2 border-[#FF304D] bg-[#FF304D]/25 shadow-[0_0_12px_rgba(255,48,77,0.85)]"
-                    : target.isFinish
-                      ? "animate-pulse border-2 border-[#19E58B] bg-[#19E58B]/25 shadow-[0_0_12px_rgba(25,229,139,0.85)]"
-                      : "animate-pulse border-2 border-dashed border-[#FFD43B] bg-[#FFD43B]/20 shadow-[0_0_10px_rgba(255,212,59,0.75)]"
-                } ${target.emphasized ? "scale-110" : "scale-95 opacity-90"}`}
+                className={`pointer-events-auto absolute left-0 top-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-95 ${target.isCapture
+                  ? "animate-pulse border-2 border-[#FF304D] bg-[#FF304D]/25 shadow-[0_0_12px_rgba(255,48,77,0.85)]"
+                  : target.isFinish
+                    ? "animate-pulse border-2 border-[#19E58B] bg-[#19E58B]/25 shadow-[0_0_12px_rgba(25,229,139,0.85)]"
+                    : "animate-pulse border-2 border-dashed border-[#FFD43B] bg-[#FFD43B]/20 shadow-[0_0_10px_rgba(255,212,59,0.75)]"
+                  } ${target.emphasized ? "scale-110" : "scale-95 opacity-90"}`}
               >
                 <span
-                  className={`rounded-full px-1 text-[8px] font-black leading-none ${
-                    target.isCapture
-                      ? "bg-[#FF304D] text-white"
-                      : target.isFinish
-                        ? "bg-[#19E58B] text-[#052918]"
-                        : "bg-[#FFD43B] text-[#170B2B]"
-                  }`}
+                  className={`rounded-full px-1 text-[8px] font-black leading-none ${target.isCapture
+                    ? "bg-[#FF304D] text-white"
+                    : target.isFinish
+                      ? "bg-[#19E58B] text-[#052918]"
+                      : "bg-[#FFD43B] text-[#170B2B]"
+                    }`}
                 >
                   {target.isCapture ? "HIT" : target.isFinish ? "WIN" : `#${target.tokenIndex + 1}`}
                 </span>
@@ -1453,9 +1432,8 @@ export function LudoBoard({
 
       {/* Bottom Mirrored Corner Pods */}
       <div
-        className={`relative z-20 mx-auto grid w-full max-w-[540px] items-center px-2 pb-1 ${
-          state.armCount === 5 ? "grid-cols-3" : "grid-cols-2"
-        }`}
+        className={`relative z-20 mx-auto grid w-full max-w-[540px] items-center px-2 pb-1 ${state.armCount === 5 ? "grid-cols-3" : "grid-cols-2"
+          }`}
       >
         {state.armCount === 4 ? (
           <>
@@ -1474,10 +1452,10 @@ export function LudoBoard({
       {/* Compact Footer Dock: Status / Choice Pills + Reactions + Chat */}
       <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#120624] via-[#120624]/92 to-transparent px-3 pb-2.5 pt-0.5">
         {!isAnimating &&
-        !diceIsRolling &&
-        isMyTurn &&
-        state.turnStep === "awaiting_move" &&
-        state.legalTokenIndices.length > 1 ? (
+          !diceIsRolling &&
+          isMyTurn &&
+          state.turnStep === "awaiting_move" &&
+          state.legalTokenIndices.length > 1 ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <span className="rounded-full bg-[#FFD43B] px-2.5 py-1 font-display text-[11px] font-black text-[#170B2B] shadow">
               Rolled {state.diceValue}

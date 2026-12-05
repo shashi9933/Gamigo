@@ -1,35 +1,12 @@
 import { ArrowRight } from "lucide-react";
+import type { GameId } from "@shared/engine";
 
 export interface GameCardConfig {
-  id:
-    | "uno"
-    | "poker"
-    | "wordle"
-    | "ludo"
-    | "snakes"
-    | "scribble"
-    | "crossword"
-    | "crossplay"
-    | "imposter"
-    | "spyfall"
-    | "werewolf"
-    | "mafia";
+  id: GameId;
   title: string;
   subtitle: string;
   image: string;
-  theme:
-    | "gm-uno-card"
-    | "gm-poker-card"
-    | "gm-wordle-card"
-    | "gm-ludo-card"
-    | "gm-snakes-card"
-    | "gm-scribble-card"
-    | "gm-crossword-card"
-    | "gm-crossplay-card"
-    | "gm-imposter-card"
-    | "gm-spyfall-card"
-    | "gm-werewolf-card"
-    | "gm-mafia-card";
+  theme: string;
   buttonStyle: string;
 }
 

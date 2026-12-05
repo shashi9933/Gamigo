@@ -156,6 +156,55 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.28);
 }
 
+.gm-connect4-card {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 55%, #0f172a 100%);
+  box-shadow:
+    0 12px 26px rgba(37, 99, 235, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.32);
+}
+
+.gm-tictactoe-card {
+  background: linear-gradient(180deg, #7c3aed 0%, #4c1d95 55%, #170b2b 100%);
+  box-shadow:
+    0 12px 26px rgba(124, 58, 237, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-dots-card {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 55%, #0c1938 100%);
+  box-shadow:
+    0 12px 26px rgba(2, 132, 199, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-rps-card {
+  background: linear-gradient(180deg, #ea580c 0%, #9a3412 55%, #2e1065 100%);
+  box-shadow:
+    0 12px 26px rgba(234, 88, 12, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-bluff-card {
+  background: linear-gradient(180deg, #e11d48 0%, #7e22ce 58%, #1e0b36 100%);
+  box-shadow:
+    0 12px 26px rgba(225, 29, 72, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-teenpatti-card {
+  background: linear-gradient(180deg, #059669 0%, #065f46 58%, #022c22 100%);
+  box-shadow:
+    0 12px 26px rgba(5, 150, 105, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-blackjack-card {
+  background: linear-gradient(180deg, #0f766e 0%, #115e59 55%, #042f2e 100%);
+  box-shadow:
+    0 12px 26px rgba(15, 118, 110, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
 .gm-requests-card {
   background: linear-gradient(160deg, rgba(111, 44, 189, 0.68) 0%, rgba(52, 20, 91, 0.9) 100%);
   border: 1px solid rgba(189, 131, 255, 0.28);

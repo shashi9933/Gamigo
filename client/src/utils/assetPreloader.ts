@@ -39,7 +39,14 @@ const GAME_SPECIFIC_ASSETS: Partial<Record<GameId, string[]>> = {
     "/assets/deduction/role-mafia.svg",
     "/assets/deduction/role-detective.svg",
     "/assets/deduction/role-crew.jpg"
-  ]
+  ],
+  connect4: ["/assets/games/connect4-card-art.svg"],
+  tictactoe: ["/assets/games/tictactoe-card-art.svg"],
+  dots: ["/assets/games/dots-card-art.svg"],
+  rps: ["/assets/games/rps-card-art.svg"],
+  bluff: ["/assets/games/bluff-card-art.svg"],
+  teenpatti: ["/assets/games/teenpatti-card-art.svg"],
+  blackjack: ["/assets/games/blackjack-card-art.svg"]
 };
 
 const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
@@ -54,7 +61,14 @@ const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
   imposter: () => import("../boards/ImposterBoard"),
   spyfall: () => import("../boards/SpyfallBoard"),
   werewolf: () => import("../boards/WerewolfBoard"),
-  mafia: () => import("../boards/MafiaBoard")
+  mafia: () => import("../boards/MafiaBoard"),
+  connect4: () => import("../boards/Connect4Board"),
+  tictactoe: () => import("../boards/TicTacToeBoard"),
+  dots: () => import("../boards/DotsBoard"),
+  rps: () => import("../boards/RpsBoard"),
+  bluff: () => import("../boards/BluffBoard"),
+  teenpatti: () => import("../boards/TeenPattiBoard"),
+  blackjack: () => import("../boards/BlackjackBoard")
 };
 
 function preloadImageUrl(url: string): Promise<void> {

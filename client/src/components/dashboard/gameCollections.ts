@@ -1,6 +1,6 @@
 import type { GameCardConfig } from "./GameCard";
 
-export type GameCollectionId = "deduction" | "cards" | "party" | "word";
+export type GameCollectionId = "deduction" | "cards" | "duels" | "party" | "word";
 
 export interface GameCollectionDef {
   id: GameCollectionId;
@@ -109,6 +109,62 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/crossplay-card-art.svg",
     theme: "gm-crossplay-card",
     buttonStyle: "bg-[#FFE066] text-[#1E1B4B]"
+  },
+  {
+    id: "connect4",
+    title: "Connect 4",
+    subtitle: "4-in-a-Row Duel",
+    image: "/assets/games/connect4-card-art.svg",
+    theme: "gm-connect4-card",
+    buttonStyle: "bg-[#FFD43B] text-[#0F172A]"
+  },
+  {
+    id: "tictactoe",
+    title: "Tic-Tac-Toe",
+    subtitle: "Classic & Ultimate",
+    image: "/assets/games/tictactoe-card-art.svg",
+    theme: "gm-tictactoe-card",
+    buttonStyle: "bg-[#22D3EE] text-[#042130]"
+  },
+  {
+    id: "dots",
+    title: "Dots & Boxes",
+    subtitle: "Claim Every Box",
+    image: "/assets/games/dots-card-art.svg",
+    theme: "gm-dots-card",
+    buttonStyle: "bg-[#38BDF8] text-[#042130]"
+  },
+  {
+    id: "rps",
+    title: "RPS Showdown",
+    subtitle: "Fast Secret Throw",
+    image: "/assets/games/rps-card-art.svg",
+    theme: "gm-rps-card",
+    buttonStyle: "bg-[#FDBA74] text-[#280D05]"
+  },
+  {
+    id: "bluff",
+    title: "Bluff (Cheat)",
+    subtitle: "Lie or Call BS",
+    image: "/assets/games/bluff-card-art.svg",
+    theme: "gm-bluff-card",
+    buttonStyle: "bg-[#FFD43B] text-[#170B2B]"
+  },
+  {
+    id: "teenpatti",
+    title: "Teen Patti",
+    subtitle: "Blind, Chaal & Trail",
+    image: "/assets/games/teenpatti-card-art.svg",
+    theme: "gm-teenpatti-card",
+    buttonStyle: "bg-[#19E58B] text-[#05291C]"
+  },
+  {
+    id: "blackjack",
+    title: "Blackjack 21",
+    subtitle: "Beat the Dealer",
+    image: "/assets/games/blackjack-card-art.svg",
+    theme: "gm-blackjack-card",
+    buttonStyle: "bg-[#FDE047] text-[#170B2B]"
   }
 ];
 
@@ -141,7 +197,17 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#19E58B",
     folderGradient: "from-[#0A4738]/90 via-[#15294A]/90 to-[#120B2B]/95",
     borderClass: "border-[#19E58B]/40",
-    gameIds: ["uno", "poker"]
+    gameIds: ["uno", "poker", "bluff", "teenpatti", "blackjack"]
+  },
+  {
+    id: "duels",
+    title: "1v1 Strategy",
+    subtitle: "Quick head-to-head duels",
+    emoji: "⚔️",
+    accentHex: "#38BDF8",
+    folderGradient: "from-[#1E3A8A]/90 via-[#31105E]/90 to-[#120B2B]/95",
+    borderClass: "border-[#38BDF8]/40",
+    gameIds: ["connect4", "tictactoe", "dots", "rps"]
   },
   {
     id: "party",

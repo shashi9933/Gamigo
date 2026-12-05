@@ -19,7 +19,14 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   imposter: { img: "/assets/games/imposter-card-art.jpg", label: "Imposter" },
   spyfall: { img: "/assets/games/spyfall-card-art.svg", label: "Spyfall" },
   werewolf: { img: "/assets/games/werewolf-card-art.svg", label: "Werewolf" },
-  mafia: { img: "/assets/games/mafia-card-art.svg", label: "Mafia" }
+  mafia: { img: "/assets/games/mafia-card-art.svg", label: "Mafia" },
+  connect4: { img: "/assets/games/connect4-card-art.svg", label: "Connect 4" },
+  tictactoe: { img: "/assets/games/tictactoe-card-art.svg", label: "Tic-Tac-Toe" },
+  dots: { img: "/assets/games/dots-card-art.svg", label: "Dots & Boxes" },
+  rps: { img: "/assets/games/rps-card-art.svg", label: "RPS Showdown" },
+  bluff: { img: "/assets/games/bluff-card-art.svg", label: "Bluff" },
+  teenpatti: { img: "/assets/games/teenpatti-card-art.svg", label: "Teen Patti" },
+  blackjack: { img: "/assets/games/blackjack-card-art.svg", label: "Blackjack 21" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

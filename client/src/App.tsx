@@ -87,6 +87,27 @@ const WerewolfBoard = lazy(() =>
 const MafiaBoard = lazy(() =>
   import("./boards/MafiaBoard").then((m) => ({ default: m.MafiaBoard }))
 );
+const Connect4Board = lazy(() =>
+  import("./boards/Connect4Board").then((m) => ({ default: m.Connect4Board }))
+);
+const TicTacToeBoard = lazy(() =>
+  import("./boards/TicTacToeBoard").then((m) => ({ default: m.TicTacToeBoard }))
+);
+const DotsBoard = lazy(() =>
+  import("./boards/DotsBoard").then((m) => ({ default: m.DotsBoard }))
+);
+const RpsBoard = lazy(() =>
+  import("./boards/RpsBoard").then((m) => ({ default: m.RpsBoard }))
+);
+const BluffBoard = lazy(() =>
+  import("./boards/BluffBoard").then((m) => ({ default: m.BluffBoard }))
+);
+const TeenPattiBoard = lazy(() =>
+  import("./boards/TeenPattiBoard").then((m) => ({ default: m.TeenPattiBoard }))
+);
+const BlackjackBoard = lazy(() =>
+  import("./boards/BlackjackBoard").then((m) => ({ default: m.BlackjackBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -962,6 +983,111 @@ export function App() {
             unreadChat={unreadChat}
             onOpenChat={openChatDrawer}
             voice={voice}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "connect4" ? (
+          <Connect4Board
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "tictactoe" ? (
+          <TicTacToeBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "dots" ? (
+          <DotsBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "rps" ? (
+          <RpsBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "bluff" ? (
+          <BluffBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "teenpatti" ? (
+          <TeenPattiBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "blackjack" ? (
+          <BlackjackBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
             sendGameAction={sendGameAction}
             send={send}
           />

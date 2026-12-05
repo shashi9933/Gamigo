@@ -12,7 +12,14 @@ export const ALL_GAME_IDS: GameId[] = [
   "imposter",
   "spyfall",
   "werewolf",
-  "mafia"
+  "mafia",
+  "connect4",
+  "tictactoe",
+  "dots",
+  "rps",
+  "bluff",
+  "teenpatti",
+  "blackjack"
 ];
 
 export interface GameCareerStat {

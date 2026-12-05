@@ -48,7 +48,14 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   imposter: { title: "Imposter", emoji: "🎭", accent: "#F472B6" },
   spyfall: { title: "Spyfall", emoji: "🕵️", accent: "#22D3EE" },
   werewolf: { title: "Werewolf", emoji: "🐺", accent: "#818CF8" },
-  mafia: { title: "Mafia", emoji: "🕶️", accent: "#FF304D" }
+  mafia: { title: "Mafia", emoji: "🕶️", accent: "#FF304D" },
+  connect4: { title: "Connect 4", emoji: "🔵", accent: "#3B82F6" },
+  tictactoe: { title: "Tic-Tac-Toe", emoji: "❌", accent: "#22D3EE" },
+  dots: { title: "Dots & Boxes", emoji: "🟦", accent: "#38BDF8" },
+  rps: { title: "RPS Showdown", emoji: "✊", accent: "#FB923C" },
+  bluff: { title: "Bluff (Cheat)", emoji: "🎭", accent: "#FB7185" },
+  teenpatti: { title: "Teen Patti", emoji: "🪙", accent: "#10B981" },
+  blackjack: { title: "Blackjack 21", emoji: "🃏", accent: "#FDE047" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

@@ -10,12 +10,7 @@ import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
-import {
-  DICE_ROLL_DURATION_MS,
-  Dice3D,
-  MiniDie3D,
-  useDiceLifecycle
-} from "../components/gameplay/shared/Dice3D";
+import { Dice3D, MiniDie3D, useDiceLifecycle } from "../components/gameplay/shared/Dice3D";
 import { GotiToken } from "../components/gameplay/shared/GotiToken";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { resolveAvatarVoiceState } from "../components/gameplay/shared/GamePlayerAvatar";
@@ -512,45 +507,7 @@ export function SnakesBoard({
   const flashElRef = useRef<HTMLDivElement | null>(null);
   const lastRollAtRef = useRef<number>(0);
   const optimisticSpotlightSeqRef = useRef<number>(state.rollSeq);
-  const oppRollSeqRef = useRef<number>(state.rollSeq);
   const spotlightTimerRef = useRef<number | null>(null);
-
-  const openSpotlight = useCallback((rollerId: string) => {
-    lastRollAtRef.current = performance.now();
-    setRollSpotlightId(rollerId);
-    if (spotlightTimerRef.current !== null) {
-      window.clearTimeout(spotlightTimerRef.current);
-    }
-    spotlightTimerRef.current = window.setTimeout(() => {
-      spotlightTimerRef.current = null;
-      setRollSpotlightId(null);
-    }, DICE_ROLL_DURATION_MS + 300);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (spotlightTimerRef.current !== null) {
-        window.clearTimeout(spotlightTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Must run BEFORE the pawn-hop layout effect so lastRollAtRef is stamped for opponent/bot rolls
-  useLayoutEffect(() => {
-    if (state.rollSeq <= oppRollSeqRef.current) {
-      oppRollSeqRef.current = state.rollSeq;
-      return;
-    }
-    oppRollSeqRef.current = state.rollSeq;
-    if (optimisticSpotlightSeqRef.current === state.rollSeq) {
-      return;
-    }
-    const roller = state.lastMove?.playerId ?? visualTurnId;
-    if (roller) {
-      playSound("dice_roll");
-      openSpotlight(roller);
-    }
-  }, [state.rollSeq, state.lastMove?.playerId, visualTurnId, openSpotlight]);
   const metaRef = useRef({
     players,
     viewerId,
@@ -850,10 +807,7 @@ export function SnakesBoard({
       }
     };
 
-    const rollWaitMs = Math.max(
-      0,
-      DICE_ROLL_DURATION_MS + 250 - (performance.now() - lastRollAtRef.current)
-    );
+    const rollWaitMs = Math.max(0, 1700 - (performance.now() - lastRollAtRef.current));
 
     sched(() => {
       setAnimBanner(`${moverName} rolled ${move.dice}`);
@@ -1009,6 +963,26 @@ export function SnakesBoard({
   const activeDisplayTurnId =
     isAnimating && state.lastMove ? state.lastMove.playerId : visualTurnId;
 
+  const openSpotlight = useCallback((rollerId: string) => {
+    lastRollAtRef.current = performance.now();
+    setRollSpotlightId(rollerId);
+    if (spotlightTimerRef.current !== null) {
+      window.clearTimeout(spotlightTimerRef.current);
+    }
+    spotlightTimerRef.current = window.setTimeout(() => {
+      spotlightTimerRef.current = null;
+      setRollSpotlightId(null);
+    }, 1950);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (spotlightTimerRef.current !== null) {
+        window.clearTimeout(spotlightTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleRoll = useCallback(() => {
     optimisticSpotlightSeqRef.current = state.rollSeq + 1;
     playSound("dice_roll");
@@ -1016,6 +990,23 @@ export function SnakesBoard({
     openSpotlight(viewerId);
     sendGameAction({ type: "roll_dice" });
   }, [sendGameAction, state.rollSeq, openSpotlight, viewerId]);
+
+  const oppRollSeqRef = useRef<number>(state.rollSeq);
+  useLayoutEffect(() => {
+    if (state.rollSeq <= oppRollSeqRef.current) {
+      oppRollSeqRef.current = state.rollSeq;
+      return;
+    }
+    oppRollSeqRef.current = state.rollSeq;
+    if (optimisticSpotlightSeqRef.current === state.rollSeq) {
+      return;
+    }
+    const roller = state.lastMove?.playerId ?? visualTurnId;
+    if (roller) {
+      playSound("dice_roll");
+      openSpotlight(roller);
+    }
+  }, [state.rollSeq, state.lastMove?.playerId, visualTurnId, openSpotlight]);
 
   const activePlayerObj = activeDisplayTurnId
     ? state.players[activeDisplayTurnId]

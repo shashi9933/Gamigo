@@ -11,6 +11,7 @@ import {
   Globe,
   Home as HomeIcon,
   QrCode,
+  Search,
   Settings as SettingsIcon,
   Shuffle,
   Sparkles,
@@ -80,6 +81,8 @@ export function Home({
 
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [createGameChoice, setCreateGameChoice] = useState<GameId>("uno");
+  const [createSearch, setCreateSearch] = useState("");
+  const [createFolder, setCreateFolder] = useState<GameCollectionId | "all">("all");
   const [inviteFriendTarget, setInviteFriendTarget] = useState<Friend | null>(null);
   const [showJoinSheet, setShowJoinSheet] = useState(false);
   const [joinInput, setJoinInput] = useState("");
@@ -946,34 +949,83 @@ export function Home({
             : "Create Multiplayer Room"
         }
       >
-        <p className="-mt-1 mb-3 text-xs text-[#D8C9EA]">
+        <p className="-mt-1 mb-2.5 text-xs text-[#D8C9EA]">
           {inviteFriendTarget
             ? `Pick a game to start a room for ${inviteFriendTarget.username} — room link copies automatically!`
-            : "Pick your starting game—you can switch games anytime inside the lobby."}
+            : `Pick from all ${DASHBOARD_GAMES.length} games — you can switch anytime in Lobby.`}
         </p>
 
-        <div className="grid grid-cols-3 gap-2">
-          {DASHBOARD_GAMES.map((g) => (
+        <div className="relative mb-2">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#BD83FF]" />
+          <input
+            type="text"
+            value={createSearch}
+            onChange={(e) => setCreateSearch(e.target.value)}
+            placeholder="Filter games..."
+            className="w-full rounded-xl border border-[#BD83FF]/30 bg-[#170B2B] py-1.5 pl-8 pr-3 text-xs font-semibold text-white outline-none focus:border-[#FFD43B]"
+          />
+        </div>
+
+        <div className="no-scrollbar mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => setCreateFolder("all")}
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+              createFolder === "all"
+                ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                : "border-white/15 bg-[#170B2B] text-[#D8C9EA]"
+            }`}
+          >
+            All ({DASHBOARD_GAMES.length})
+          </button>
+          {GAME_COLLECTIONS.map((col) => (
             <button
-              key={g.id}
+              key={col.id}
               type="button"
-              onClick={() => setCreateGameChoice(g.id)}
-              className={`flex flex-col items-center rounded-2xl border p-2 text-center transition ${
-                createGameChoice === g.id
-                  ? "border-[#FFD43B] bg-[#942EFF]/35"
-                  : "border-white/10 bg-[#170B2B] opacity-75"
+              onClick={() => setCreateFolder(col.id)}
+              className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+                createFolder === col.id
+                  ? "border-[#FFD43B] bg-[#942EFF] text-white"
+                  : "border-white/15 bg-[#170B2B] text-[#D8C9EA]"
               }`}
             >
-              <img
-                src={g.image}
-                alt={g.title}
-                className="h-12 w-12 rounded-xl object-cover"
-              />
-              <span className="mt-1.5 text-xs font-extrabold text-white">
-                {g.title}
-              </span>
+              {col.emoji} {col.title}
             </button>
           ))}
+        </div>
+
+        <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
+          {(createFolder === "all"
+            ? DASHBOARD_GAMES
+            : getGamesByIds(
+                GAME_COLLECTIONS.find((c) => c.id === createFolder)?.gameIds ?? []
+              )
+          )
+            .filter((g) => {
+              const q = createSearch.trim().toLowerCase();
+              return !q || g.title.toLowerCase().includes(q) || g.id.includes(q);
+            })
+            .map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setCreateGameChoice(g.id)}
+                className={`flex flex-col items-center rounded-2xl border p-2 text-center transition ${
+                  createGameChoice === g.id
+                    ? "border-[#FFD43B] bg-[#942EFF]/35"
+                    : "border-white/10 bg-[#170B2B] opacity-75"
+                }`}
+              >
+                <img
+                  src={g.image}
+                  alt={g.title}
+                  className="h-12 w-12 rounded-xl object-cover"
+                />
+                <span className="mt-1.5 line-clamp-1 text-xs font-extrabold text-white">
+                  {g.title}
+                </span>
+              </button>
+            ))}
         </div>
 
         <div className="mt-4 flex flex-col gap-2">
@@ -1001,7 +1053,12 @@ export function Home({
                 const soloCount =
                   createGameChoice === "wordle" ||
                   createGameChoice === "crossword" ||
-                  createGameChoice === "crossplay"
+                  createGameChoice === "crossplay" ||
+                  createGameChoice === "connect4" ||
+                  createGameChoice === "tictactoe" ||
+                  createGameChoice === "dots" ||
+                  createGameChoice === "rps" ||
+                  createGameChoice === "blackjack"
                     ? 1
                     : createGameChoice === "werewolf" ||
                         createGameChoice === "mafia"

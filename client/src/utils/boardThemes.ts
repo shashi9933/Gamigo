@@ -225,7 +225,14 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   imposter: "violet-lounge",
   spyfall: "cyber-cyan",
   werewolf: "violet-lounge",
-  mafia: "sunset-rose"
+  mafia: "sunset-rose",
+  connect4: "cyber-cyan",
+  tictactoe: "violet-lounge",
+  dots: "cyber-cyan",
+  rps: "sunset-rose",
+  bluff: "violet-lounge",
+  teenpatti: "emerald-jade",
+  blackjack: "emerald-jade"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

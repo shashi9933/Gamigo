@@ -11,6 +11,13 @@ import { imposterModule, defaultImposterConfig } from "./imposter/engine";
 import { spyfallModule, defaultSpyfallConfig } from "./spyfall/engine";
 import { werewolfModule, defaultWerewolfConfig } from "./werewolf/engine";
 import { mafiaModule, defaultMafiaConfig } from "./mafia/engine";
+import { connect4Module, defaultConnect4Config } from "./connect4/engine";
+import { tictactoeModule, defaultTicTacToeConfig } from "./tictactoe/engine";
+import { dotsModule, defaultDotsConfig } from "./dots/engine";
+import { rpsModule, defaultRpsConfig } from "./rps/engine";
+import { bluffModule, defaultBluffConfig } from "./bluff/engine";
+import { teenpattiModule, defaultTeenPattiConfig } from "./teenpatti/engine";
+import { blackjackModule, defaultBlackjackConfig } from "./blackjack/engine";
 import type { GameConfigs } from "../protocol";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,7 +33,14 @@ export const GAME_REGISTRY: Record<GameId, GameModule<any, any, any, any>> = {
   imposter: imposterModule,
   spyfall: spyfallModule,
   werewolf: werewolfModule,
-  mafia: mafiaModule
+  mafia: mafiaModule,
+  connect4: connect4Module,
+  tictactoe: tictactoeModule,
+  dots: dotsModule,
+  rps: rpsModule,
+  bluff: bluffModule,
+  teenpatti: teenpattiModule,
+  blackjack: blackjackModule
 };
 
 export function createDefaultGameConfigs(): GameConfigs {
@@ -42,6 +56,13 @@ export function createDefaultGameConfigs(): GameConfigs {
     imposter: { ...defaultImposterConfig },
     spyfall: { ...defaultSpyfallConfig },
     werewolf: { ...defaultWerewolfConfig },
-    mafia: { ...defaultMafiaConfig }
+    mafia: { ...defaultMafiaConfig },
+    connect4: { ...defaultConnect4Config },
+    tictactoe: { ...defaultTicTacToeConfig },
+    dots: { ...defaultDotsConfig },
+    rps: { ...defaultRpsConfig },
+    bluff: { ...defaultBluffConfig },
+    teenpatti: { ...defaultTeenPattiConfig },
+    blackjack: { ...defaultBlackjackConfig }
   };
 }

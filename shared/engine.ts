@@ -10,7 +10,14 @@ export type GameId =
   | "imposter"
   | "spyfall"
   | "werewolf"
-  | "mafia";
+  | "mafia"
+  | "connect4"
+  | "tictactoe"
+  | "dots"
+  | "rps"
+  | "bluff"
+  | "teenpatti"
+  | "blackjack";
 
 export interface Player {
   id: string;

@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   Lock,
   Play,
+  Search,
   Send,
   SlidersHorizontal,
   Trophy,
@@ -74,7 +75,14 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "imposter", title: "Imposter", icon: "🎭", subtitle: "3–12 Players · Secret word, clues & voting" },
   { id: "spyfall", title: "Spyfall", icon: "🕵️", subtitle: "3–8 Players · Q&A interrogation & locations" },
   { id: "werewolf", title: "Werewolf", icon: "🐺", subtitle: "One Night (3–10) & Classic Village (4–20)" },
-  { id: "mafia", title: "Mafia", icon: "🕶️", subtitle: "Syndicate night chat, Detective & voting (4–20)" }
+  { id: "mafia", title: "Mafia", icon: "🕶️", subtitle: "Syndicate night chat, Detective & voting (4–20)" },
+  { id: "connect4", title: "Connect 4", icon: "🔵", subtitle: "1v1 7×6 drop rack & Best-of-3 duels" },
+  { id: "tictactoe", title: "Tic-Tac-Toe", icon: "❌", subtitle: "Classic 3×3 or Ultimate 9-Board tactical" },
+  { id: "dots", title: "Dots & Boxes", icon: "🟦", subtitle: "2–4 Players · Complete boxes for bonus turns" },
+  { id: "rps", title: "RPS Showdown", icon: "✊", subtitle: "2–8 Players · Classic or Lizard-Spock" },
+  { id: "bluff", title: "Bluff (Cheat)", icon: "🎭", subtitle: "2–8 Players · Face-down claims & Call Bluff" },
+  { id: "teenpatti", title: "Teen Patti", icon: "🪙", subtitle: "2–8 Players · Blind/Chaal 3-card flush" },
+  { id: "blackjack", title: "Blackjack 21", icon: "🃏", subtitle: "1–6 Players · Hit, Stand, Double vs Dealer" }
 ];
 
 const GAME_PRESETS: Record<
@@ -284,6 +292,34 @@ const GAME_PRESETS: Record<
       timer: 30,
       patch: { mafiaRatio: "heavy", enableDon: true, enableBodyguard: true, enableJester: true, nightSeconds: 35, discussionSeconds: 90 }
     }
+  ],
+  connect4: [
+    { id: "bo3", label: "Best of 3", timer: 30, patch: { bestOf: 3 } },
+    { id: "blitz", label: "1-Game Blitz", timer: 15, patch: { bestOf: 1 } }
+  ],
+  tictactoe: [
+    { id: "classic", label: "Classic 3×3", timer: 15, patch: { mode: "classic", bestOf: 3 } },
+    { id: "ultimate", label: "Ultimate 9×9", timer: 30, patch: { mode: "ultimate", bestOf: 1 } }
+  ],
+  dots: [
+    { id: "classic4", label: "Classic 4×4", timer: 30, patch: { gridSize: 4 } },
+    { id: "quick3", label: "Quick 3×3", timer: 15, patch: { gridSize: 3 } },
+    { id: "big5", label: "Mega 5×5", timer: 30, patch: { gridSize: 5 } }
+  ],
+  rps: [
+    { id: "classic", label: "Classic BO5 (First to 3)", timer: 15, patch: { variant: "classic", targetWins: 3 } },
+    { id: "spock", label: "Lizard-Spock", timer: 15, patch: { variant: "spock", targetWins: 5 } }
+  ],
+  bluff: [
+    { id: "classic", label: "Classic Bluff", timer: 30, patch: { allowPassToClear: true } }
+  ],
+  teenpatti: [
+    { id: "casual", label: "Casual ($20 Boot)", timer: 30, patch: { bootAmount: 20, startingStack: 1000, maxHands: 8 } },
+    { id: "high", label: "High Stakes ($50 Boot)", timer: 15, patch: { bootAmount: 50, startingStack: 2500, maxHands: 10 } }
+  ],
+  blackjack: [
+    { id: "fast5", label: "5 Rounds ($1000)", timer: 30, patch: { rounds: 5, startingBankroll: 1000 } },
+    { id: "vip10", label: "VIP 10 Rounds ($2500)", timer: 30, patch: { rounds: 10, startingBankroll: 2500 } }
   ]
 };
 
@@ -293,6 +329,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [showGamePicker, setShowGamePicker] = useState(false);
   const [pickerFolder, setPickerFolder] = useState<GameCollectionId | "all">("all");
+  const [pickerQuery, setPickerQuery] = useState("");
   const [assetsReady, setAssetsReady] = useState(false);
   const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(() => new Set());
   const [inspectedPlayer, setInspectedPlayer] = useState<ProfilePreviewTarget | null>(null);
@@ -1027,6 +1064,17 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               </button>
             </div>
 
+            <div className="relative mb-2.5">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#BD83FF]" />
+              <input
+                type="text"
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="Search games..."
+                className="w-full rounded-xl border border-[#BD83FF]/30 bg-[#170B2B] py-1.5 pl-8 pr-3 text-xs font-semibold text-white outline-none focus:border-[#FFD43B]"
+              />
+            </div>
+
             <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
               <button
                 type="button"
@@ -1061,7 +1109,17 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                 : getGamesByIds(
                     GAME_COLLECTIONS.find((c) => c.id === pickerFolder)?.gameIds ?? []
                   )
-              ).map((g) => {
+              )
+                .filter((g) => {
+                  const q = pickerQuery.trim().toLowerCase();
+                  return (
+                    !q ||
+                    g.title.toLowerCase().includes(q) ||
+                    g.subtitle.toLowerCase().includes(q) ||
+                    g.id.includes(q)
+                  );
+                })
+                .map((g) => {
                 const active = snapshot.selectedGame === g.id;
                 const info = GAME_CARDS.find((c) => c.id === g.id);
                 return (
@@ -2799,6 +2857,186 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       }
                     />
                   </label>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "connect4" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Connect 4 Series
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([1, 3, 5] as const).map((b) => (
+                      <button
+                        key={b}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "connect4",
+                            config: { bestOf: b }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.connect4.bestOf === b
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Best of {b}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "tictactoe" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Tic-Tac-Toe Mode
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(["classic", "ultimate"] as const).map((m) => (
+                      <button
+                        key={m}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "tictactoe",
+                            config: { mode: m }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold capitalize ${
+                          snapshot.gameConfigs.tictactoe.mode === m
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {m === "ultimate" ? "Ultimate 9×9" : "Classic 3×3"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "dots" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Dots &amp; Boxes Grid
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([3, 4, 5] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "dots",
+                            config: { gridSize: sz }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.dots.gridSize === sz
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {sz}×{sz} Boxes
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "rps" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    RPS Rules
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(["classic", "spock"] as const).map((v) => (
+                      <button
+                        key={v}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "rps",
+                            config: { variant: v }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.rps.variant === v
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {v === "spock" ? "Lizard-Spock (5)" : "Classic (3)"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "teenpatti" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Teen Patti Table Stakes
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([10, 20, 50] as const).map((boot) => (
+                      <button
+                        key={boot}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "teenpatti",
+                            config: { bootAmount: boot }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.teenpatti.bootAmount === boot
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        Boot ${boot}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "blackjack" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Blackjack Rounds
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([5, 8, 10] as const).map((r) => (
+                      <button
+                        key={r}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "blackjack",
+                            config: { rounds: r }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.blackjack.rounds === r
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {r} Rounds
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -166,6 +166,67 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       highlight = `${mvpBadge ? `${mvpBadge.emoji} ${mvpBadge.title} · ` : ""}Round ${s.roundNumber} · ${s.history.length} events`;
       break;
     }
+    case "connect4": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerId ? [s.matchWinnerId] : s.roundWinnerId ? [s.roundWinnerId] : [];
+      won = winnerIds.includes(me.id);
+      gameScore = (s.scores[me.id] ?? 0) * 50;
+      highlight = `${s.scores[me.id] ?? 0} round wins (BO${s.config.bestOf})`;
+      break;
+    }
+    case "tictactoe": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerId ? [s.matchWinnerId] : s.roundWinnerId ? [s.roundWinnerId] : [];
+      won = winnerIds.includes(me.id);
+      gameScore = (s.scores[me.id] ?? 0) * 45;
+      highlight = `${s.config.mode === "ultimate" ? "Ultimate" : "Classic"} · ${s.scores[me.id] ?? 0} wins`;
+      break;
+    }
+    case "dots": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const boxes = s.scores[me.id] ?? 0;
+      gameScore = boxes * 15;
+      highlight = `${boxes} boxes captured (${s.config.gridSize}×${s.config.gridSize})`;
+      break;
+    }
+    case "rps": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = (s.scores[me.id] ?? 0) * 40;
+      highlight = `${s.scores[me.id] ?? 0}/${s.config.targetWins} throws won`;
+      break;
+    }
+    case "bluff": {
+      const s = gs.state;
+      winnerIds = s.winnerId ? [s.winnerId] : [];
+      won = winnerIds.includes(me.id);
+      gameScore = won ? 120 : Math.max(10, 60 - (s.handCounts[me.id] ?? 0) * 4);
+      highlight = won ? "Emptied hand cleanly!" : `${s.handCounts[me.id] ?? 0} cards left`;
+      break;
+    }
+    case "teenpatti": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerIds.length > 0 ? s.matchWinnerIds : s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const stack = s.players[me.id]?.stack ?? 0;
+      gameScore = stack;
+      biggestPot = Math.max(stack, s.pot ?? 0);
+      highlight = `$${stack.toLocaleString()} stack · Hand #${s.handNumber}`;
+      break;
+    }
+    case "blackjack": {
+      const s = gs.state;
+      winnerIds = s.matchWinnerIds;
+      won = winnerIds.includes(me.id);
+      const bank = s.players[me.id]?.bankroll ?? 0;
+      gameScore = bank;
+      biggestPot = bank;
+      highlight = `$${bank.toLocaleString()} final bankroll`;
+      break;
+    }
   }
 
   const winnerNames = winnerIds
