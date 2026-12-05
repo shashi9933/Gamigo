@@ -3429,6 +3429,84 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   </label>
                 </div>
               )}
+
+              {snapshot.selectedGame === "pocket-tanks" && (
+                <div className="space-y-2.5 rounded-2xl bg-black/20 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Terrain Preset</span>
+                    <select
+                      disabled={!isHost}
+                      value={snapshot.gameConfigs["pocket-tanks"].terrainPreset ?? "hills"}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "pocket-tanks",
+                          config: { terrainPreset: e.target.value as "hills" | "twin_peaks" | "canyon" | "flatlands" }
+                        })
+                      }
+                      className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
+                    >
+                      <option value="hills">Rolling Hills</option>
+                      <option value="twin_peaks">Twin Peaks</option>
+                      <option value="canyon">Canyon Pit</option>
+                      <option value="flatlands">Flatlands</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Side Walls</span>
+                    <select
+                      disabled={!isHost}
+                      value={snapshot.gameConfigs["pocket-tanks"].wallMode ?? "open"}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "pocket-tanks",
+                          config: { wallMode: e.target.value as "open" | "bouncy" | "wrap" }
+                        })
+                      }
+                      className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
+                    >
+                      <option value="open">Open Sky</option>
+                      <option value="bouncy">Bouncy Walls</option>
+                      <option value="wrap">Wrap-Around</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Wind Mode</span>
+                    <select
+                      disabled={!isHost}
+                      value={snapshot.gameConfigs["pocket-tanks"].windMode ?? "dynamic"}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "pocket-tanks",
+                          config: { windMode: e.target.value as "dynamic" | "off" | "blind" }
+                        })
+                      }
+                      className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
+                    >
+                      <option value="dynamic">Dynamic Wind</option>
+                      <option value="blind">Blind Wind (Flag Only)</option>
+                      <option value="off">No Wind</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span className="font-bold">Final Volley 2× Damage</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snapshot.gameConfigs["pocket-tanks"].suddenDeath2x ?? true}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "pocket-tanks",
+                          config: { suddenDeath2x: e.target.checked }
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
             </div>
           </div>
         </div>

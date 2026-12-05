@@ -1,6 +1,10 @@
 export const POCKET_TERRAIN_WIDTH = 800;
-export const POCKET_TERRAIN_HEIGHT = 420;
+export const POCKET_TERRAIN_HEIGHT = 450;
 export const MAX_MOVES_PER_MATCH = 4;
+
+export type PocketTerrainPreset = "hills" | "twin_peaks" | "canyon" | "flatlands";
+export type PocketWallMode = "open" | "bouncy" | "wrap";
+export type PocketWindMode = "dynamic" | "off" | "blind";
 
 export type PocketWeaponId =
   | "single_shot"
@@ -16,7 +20,11 @@ export type PocketWeaponId =
   | "air_strike"
   | "hopper"
   | "laser_beam"
-  | "pineapple";
+  | "pineapple"
+  | "roller"
+  | "jackhammer"
+  | "spider_mine"
+  | "heat_seeker";
 
 export interface PocketWeaponDef {
   id: PocketWeaponId;
@@ -31,6 +39,10 @@ export interface PocketWeaponDef {
 export interface PocketTanksConfig {
   rounds: 3 | 5;
   draftEnabled: boolean;
+  terrainPreset?: PocketTerrainPreset;
+  wallMode?: PocketWallMode;
+  windMode?: PocketWindMode;
+  suddenDeath2x?: boolean;
 }
 
 export type PocketTanksPhase = "draft" | "aim" | "match_over";
@@ -45,29 +57,46 @@ export interface PocketShotImpact {
   damageByPlayer: Record<string, number>;
 }
 
+export interface PocketMine {
+  id: string;
+  ownerId: string;
+  x: number;
+  y: number;
+}
+
 export interface PocketShotReplay {
   seq: number;
   shooterId: string;
   weaponId: PocketWeaponId;
   angle: number; // 0..180 deg
   power: number; // 10..100
-  wind: number; // -35..35
+  wind: number; // -20..20
+  wallMode: PocketWallMode;
+  multiplier: number; // 1 or 2 (Final Volley 2x)
   startX: number;
   startY: number;
   tankXsBefore: Record<string, number>;
+  terrainBefore?: number[]; // Optional snapshot for "Replay Best Shot"
   lastHitTotalDamage: number;
+  buryBonus: number;
+  selfDamage: number;
+  bouncedOffWall: boolean;
   impacts: PocketShotImpact[];
 }
 
 export interface PocketTanksMasterState {
   phase: PocketTanksPhase;
-  config: PocketTanksConfig;
+  config: Required<PocketTanksConfig>;
   playerOrder: [string, string];
   currentTurnIndex: 0 | 1;
+  draftStep: number;
   volleyNumber: number; // 1..totalVolleys
-  totalVolleys: number; // e.g., 5 volleys * 2 = 10 shots
+  totalVolleys: number;
   shotsTaken: Record<string, number>;
+  hitsLanded: Record<string, number>;
   movesRemaining: Record<string, number>;
+  buriedPlayers: Record<string, boolean>;
+  mines: PocketMine[];
   terrain: number[]; // length POCKET_TERRAIN_WIDTH (800), values y from top
   tankX: Record<string, number>;
   wind: number;
@@ -78,6 +107,8 @@ export interface PocketTanksMasterState {
   lastPower: Record<string, number>;
   shotSeq: number;
   lastShotReplay: PocketShotReplay | null;
+  bestShotReplay: PocketShotReplay | null;
+  featsByPlayer: Record<string, string[]>;
   winnerIds: string[];
   lastEvent: string;
 }
@@ -85,23 +116,32 @@ export interface PocketTanksMasterState {
 export interface PocketTanksPublicState {
   game: "pocket-tanks";
   phase: PocketTanksPhase;
-  config: PocketTanksConfig;
+  config: Required<PocketTanksConfig>;
   playerOrder: [string, string];
   currentTurnId: string | null;
   volleyNumber: number;
   totalVolleys: number;
   movesRemaining: Record<string, number>;
+  buriedPlayers: Record<string, boolean>;
+  mines: PocketMine[];
   terrain: number[];
   tankX: Record<string, number>;
   tankY: Record<string, number>;
-  wind: number;
+  wind: number | null; // null in blind wind mode (UI draws swaying flag from windDirection)
+  windDirection: -1 | 0 | 1;
   draftPool: PocketWeaponId[];
   myArsenal: PocketWeaponId[];
   arsenalCounts: Record<string, number>;
   scores: Record<string, number>;
+  hitsLanded: Record<string, number>;
+  shotsTaken: Record<string, number>;
+  liveAngles: Record<string, number>;
+  livePowers: Record<string, number>;
   myLastAngle: number;
   myLastPower: number;
   lastShotReplay: PocketShotReplay | null;
+  bestShotReplay: PocketShotReplay | null;
+  featsByPlayer: Record<string, string[]>;
   winnerIds: string[];
   lastEvent: string;
 }
@@ -109,6 +149,7 @@ export interface PocketTanksPublicState {
 export type PocketTanksAction =
   | { type: "pick_weapon"; weaponId: PocketWeaponId }
   | { type: "MOVE"; direction: -1 | 1 }
+  | { type: "AIM"; angle: number; power: number }
   | {
       type: "FIRE";
       weaponId: PocketWeaponId;

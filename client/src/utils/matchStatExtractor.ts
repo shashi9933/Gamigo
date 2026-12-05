@@ -365,8 +365,13 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);
       const pts = s.scores[me.id] ?? 0;
+      const hits = s.hitsLanded[me.id] ?? 0;
+      const shots = s.shotsTaken[me.id] ?? 0;
+      const acc = shots > 0 ? Math.round((hits / shots) * 100) : 0;
+      const feats = s.featsByPlayer[me.id] ?? [];
       gameScore = pts;
-      highlight = `${pts} artillery dmg · ${s.totalVolleys} volleys`;
+      xpEarned = (won ? 90 : 35) + feats.length * 20;
+      highlight = `${pts} dmg (${acc}% acc)${feats.length > 0 ? ` · ${feats[0]}` : ""}`;
       break;
     }
   }

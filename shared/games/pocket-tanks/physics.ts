@@ -3,6 +3,8 @@ import {
   POCKET_TERRAIN_HEIGHT,
   POCKET_TERRAIN_WIDTH,
   type PocketShotImpact,
+  type PocketTerrainPreset,
+  type PocketWallMode,
   type PocketWeaponDef,
   type PocketWeaponId
 } from "./types";
@@ -14,27 +16,27 @@ export const TANK_HIT_RADIUS = 20;
 export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
   single_shot: {
     id: "single_shot",
-    name: "Single Shot",
-    shortDesc: "Reliable standard artillery shell",
-    damage: 30,
+    name: "Standard Shell",
+    shortDesc: "Reliable blast & medium crater",
+    damage: 40,
     radius: 28,
     color: "#FDE047",
     badge: "CLASSIC"
   },
   three_shot: {
     id: "three_shot",
-    name: "Tri-Spread",
-    shortDesc: "Fires 3 fan-spread shells at once",
-    damage: 15,
+    name: "Three-Shot",
+    shortDesc: "3-shell spread arc",
+    damage: 25,
     radius: 21,
     color: "#38BDF8",
     badge: "3X"
   },
   five_shot: {
     id: "five_shot",
-    name: "Volley 5",
+    name: "Five-Shot",
     shortDesc: "5-shell wide saturation cluster",
-    damage: 10,
+    damage: 18,
     radius: 17,
     color: "#22D3EE",
     badge: "5X"
@@ -42,17 +44,17 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
   big_bertha: {
     id: "big_bertha",
     name: "Big Bertha",
-    shortDesc: "Massive blast & huge terrain crater",
-    damage: 46,
+    shortDesc: "Massive blast & deep crater",
+    damage: 85,
     radius: 48,
     color: "#F97316",
     badge: "HEAVY"
   },
   sniper: {
     id: "sniper",
-    name: "Rail Sniper",
+    name: "Sniper Rifle",
     shortDesc: "High-speed pinpoint shot, zero wind",
-    damage: 42,
+    damage: 75,
     radius: 14,
     color: "#A78BFA",
     badge: "SNIPER"
@@ -60,34 +62,34 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
   bouncer: {
     id: "bouncer",
     name: "Bouncer",
-    shortDesc: "Ricochets twice before detonating",
-    damage: 34,
+    shortDesc: "Ricochets 3 times off hills/walls",
+    damage: 50,
     radius: 28,
     color: "#34D399",
     badge: "BOUNCE"
   },
   digger: {
     id: "digger",
-    name: "Mole Digger",
-    shortDesc: "Tunnels under armor then explodes",
-    damage: 34,
+    name: "Digger",
+    shortDesc: "Tunnels through hills then explodes",
+    damage: 38,
     radius: 27,
     color: "#FBBF24",
     badge: "DIG"
   },
   dirt_mover: {
     id: "dirt_mover",
-    name: "Dirt Mound",
-    shortDesc: "Piles terrain wall to bury/block",
-    damage: 8,
-    radius: 36,
+    name: "Dirt Mover",
+    shortDesc: "Buries enemy under earth (+15 bury bonus)",
+    damage: 0,
+    radius: 38,
     color: "#D97706",
-    badge: "DIRT"
+    badge: "BURY"
   },
   dirt_ball: {
     id: "dirt_ball",
-    name: "Super Heap",
-    shortDesc: "Massive mountain of defensive earth",
+    name: "Mega Dirt",
+    shortDesc: "Massive earth wall (+15 bury bonus)",
     damage: 10,
     radius: 54,
     color: "#B45309",
@@ -95,9 +97,9 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
   },
   napalm: {
     id: "napalm",
-    name: "Napalm Burn",
-    shortDesc: "5 fiery globs roll downhill on impact",
-    damage: 10,
+    name: "Napalm",
+    shortDesc: "6 fiery globs cascade down slopes",
+    damage: 15,
     radius: 16,
     color: "#EF4444",
     badge: "FIRE"
@@ -106,8 +108,8 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
     id: "air_strike",
     name: "Air Strike",
     shortDesc: "Beacon calls 3 sky bombs on target X",
-    damage: 18,
-    radius: 23,
+    damage: 24,
+    radius: 24,
     color: "#FB7185",
     badge: "SKY"
   },
@@ -115,16 +117,16 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
     id: "hopper",
     name: "Frog Hopper",
     shortDesc: "3 consecutive explosive hops forward",
-    damage: 15,
-    radius: 20,
+    damage: 20,
+    radius: 21,
     color: "#4ADE80",
     badge: "HOP"
   },
   laser_beam: {
     id: "laser_beam",
     name: "Sky Laser",
-    shortDesc: "Straight-line beam immune to wind & gravity",
-    damage: 36,
+    shortDesc: "Straight-line beam immune to wind",
+    damage: 52,
     radius: 24,
     color: "#EC4899",
     badge: "LASER"
@@ -133,10 +135,46 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
     id: "pineapple",
     name: "Pineapple Split",
     shortDesc: "Splits into 4 bomblets on impact",
-    damage: 13,
-    radius: 19,
+    damage: 18,
+    radius: 20,
     color: "#FACC15",
     badge: "SPLIT"
+  },
+  roller: {
+    id: "roller",
+    name: "Roller",
+    shortDesc: "Rolls downhill along terrain before booming",
+    damage: 55,
+    radius: 30,
+    color: "#2DD4BF",
+    badge: "ROLL"
+  },
+  jackhammer: {
+    id: "jackhammer",
+    name: "Jackhammer",
+    shortDesc: "Drills 5 vertical blasts in one spot",
+    damage: 14,
+    radius: 22,
+    color: "#FB923C",
+    badge: "DRILL"
+  },
+  spider_mine: {
+    id: "spider_mine",
+    name: "Spider Mine",
+    shortDesc: "Plants 3 proximity mines on terrain",
+    damage: 20,
+    radius: 24,
+    color: "#E879F9",
+    badge: "TRAP"
+  },
+  heat_seeker: {
+    id: "heat_seeker",
+    name: "Heat Seeker",
+    shortDesc: "Curves toward enemy tank past arc peak",
+    damage: 45,
+    radius: 26,
+    color: "#F43F5E",
+    badge: "HOMING"
   }
 };
 
@@ -147,29 +185,37 @@ export function clampX(x: number): number {
 }
 
 export function getTerrainY(terrain: number[], x: number): number {
-  return terrain[clampX(x)] ?? 300;
+  return terrain[clampX(x)] ?? 320;
 }
 
-export function generateProceduralTerrain(): number[] {
+export function generateProceduralTerrain(preset: PocketTerrainPreset = "hills"): number[] {
   const terrain = new Array<number>(POCKET_TERRAIN_WIDTH);
-  const p1 = (cryptoRandomInt(628) / 100);
-  const p2 = (cryptoRandomInt(628) / 100);
-  const p3 = (cryptoRandomInt(628) / 100);
-  const a1 = 42 + cryptoRandomInt(38);
-  const a2 = 22 + cryptoRandomInt(24);
-  const a3 = 10 + cryptoRandomInt(14);
-  const baseHeight = 258 + cryptoRandomInt(36);
+  const p1 = cryptoRandomInt(628) / 100;
+  const p2 = cryptoRandomInt(628) / 100;
+  const p3 = cryptoRandomInt(628) / 100;
 
   for (let x = 0; x < POCKET_TERRAIN_WIDTH; x++) {
     const t = x / POCKET_TERRAIN_WIDTH;
-    const ridgeBoost = Math.sin(t * Math.PI) * -36; // dramatic center mountain
-    const y =
-      baseHeight +
-      ridgeBoost +
-      Math.sin(t * Math.PI * 2.2 + p1) * a1 +
-      Math.cos(t * Math.PI * 5.1 + p2) * a2 +
-      Math.sin(t * Math.PI * 11.4 + p3) * a3;
-    terrain[x] = Math.round(Math.max(120, Math.min(POCKET_TERRAIN_HEIGHT - 24, y)));
+    let y = 300;
+    if (preset === "flatlands") {
+      y = 335 + Math.sin(t * Math.PI * 3 + p1) * 14 + Math.cos(t * Math.PI * 7 + p2) * 6;
+    } else if (preset === "twin_peaks") {
+      const mountain = Math.exp(-Math.pow((t - 0.5) * 4.2, 2)) * 155;
+      const subPeak = Math.exp(-Math.pow((t - 0.34) * 7, 2)) * 65;
+      y = 335 - mountain - subPeak + Math.sin(t * Math.PI * 8 + p1) * 12;
+    } else if (preset === "canyon") {
+      const pit = Math.exp(-Math.pow((t - 0.5) * 4.5, 2)) * 135;
+      y = 220 + pit + Math.sin(t * Math.PI * 5 + p1) * 18;
+    } else {
+      const ridgeBoost = Math.sin(t * Math.PI) * -42;
+      y =
+        286 +
+        ridgeBoost +
+        Math.sin(t * Math.PI * 2.2 + p1) * 48 +
+        Math.cos(t * Math.PI * 5.1 + p2) * 24 +
+        Math.sin(t * Math.PI * 11.4 + p3) * 11;
+    }
+    terrain[x] = Math.round(Math.max(115, Math.min(POCKET_TERRAIN_HEIGHT - 26, y)));
   }
   return terrain;
 }
@@ -179,7 +225,7 @@ export function applyTerrainMod(
   cx: number,
   radius: number,
   mode: "crater" | "dirt",
-  heightDelta = 46
+  heightDelta = 48
 ): void {
   const minX = Math.max(0, Math.floor(cx - radius));
   const maxX = Math.min(POCKET_TERRAIN_WIDTH - 1, Math.ceil(cx + radius));
@@ -191,11 +237,11 @@ export function applyTerrainMod(
       const depth = Math.sqrt(ratio) * radius * 0.92;
       terrain[x] = Math.min(
         POCKET_TERRAIN_HEIGHT - 12,
-        Math.round((terrain[x] ?? 300) + depth)
+        Math.round((terrain[x] ?? 320) + depth)
       );
     } else {
       const lift = ratio * heightDelta;
-      terrain[x] = Math.max(72, Math.round((terrain[x] ?? 300) - lift));
+      terrain[x] = Math.max(76, Math.round((terrain[x] ?? 320) - lift));
     }
   }
 }
@@ -216,6 +262,11 @@ export interface ShotSimulationResult {
   terrainAfter: number[];
   impacts: PocketShotImpact[];
   damageTotals: Record<string, number>;
+  selfDamageTotal: number;
+  buryBonus: number;
+  buriedTargets: string[];
+  bouncedOffWall: boolean;
+  plantedMines: { x: number; y: number }[];
   points: ProjectileTracePoint[];
   timedImpacts: TimedImpactEvent[];
 }
@@ -227,29 +278,31 @@ function computeSplashDamage(
   maxDmg: number,
   terrain: number[],
   tankX: Record<string, number>,
-  shooterId: string
-): { byPlayer: Record<string, number>; shooterTotal: number } {
+  shooterId: string,
+  multiplier: number
+): { byPlayer: Record<string, number>; shooterTotal: number; selfDmg: number } {
   const byPlayer: Record<string, number> = {};
   let shooterTotal = 0;
+  let selfDmg = 0;
 
   for (const [pid, tx] of Object.entries(tankX)) {
     const ty = getTerrainY(terrain, tx) - 10;
     const dist = Math.hypot(tx - cx, ty - cy);
     const effectiveR = radius + TANK_HIT_RADIUS * 0.65;
-    if (dist <= effectiveR) {
-      const falloff = Math.max(0.32, 1 - dist / effectiveR);
-      const directBonus = dist <= 13 ? 5 : 0;
-      const dmg = Math.max(1, Math.round(maxDmg * falloff + directBonus));
+    if (dist <= effectiveR && maxDmg > 0) {
+      const falloff = Math.max(0.22, 1 - dist / effectiveR);
+      const dmg = Math.max(1, Math.round(maxDmg * falloff * multiplier));
       byPlayer[pid] = dmg;
       if (pid === shooterId) {
-        shooterTotal -= Math.round(dmg * 0.5);
+        selfDmg += dmg;
+        shooterTotal -= dmg;
       } else {
         shooterTotal += dmg;
       }
     }
   }
 
-  return { byPlayer, shooterTotal };
+  return { byPlayer, shooterTotal, selfDmg };
 }
 
 interface ActiveShell {
@@ -262,12 +315,23 @@ interface ActiveShell {
   color: string;
   bouncesLeft: number;
   digStepsLeft: number;
+  rollStepsLeft: number;
   maxDmg: number;
   radius: number;
   mode: "crater" | "dirt";
   heightDelta?: number;
-  onImpactKind?: "normal" | "napalm_parent" | "air_strike_beacon" | "hopper" | "pineapple_parent";
+  onImpactKind?:
+    | "normal"
+    | "napalm_parent"
+    | "air_strike_beacon"
+    | "hopper"
+    | "pineapple_parent"
+    | "roller"
+    | "jackhammer"
+    | "spider_mine";
   hopsLeft?: number;
+  drillsLeft?: number;
+  homing?: boolean;
 }
 
 export function simulateWeaponShot(params: {
@@ -280,11 +344,18 @@ export function simulateWeaponShot(params: {
   wind: number;
   startX: number;
   startY: number;
+  wallMode?: PocketWallMode;
+  multiplier?: number;
   recordTrace?: boolean;
 }): ShotSimulationResult {
   const terrain = [...params.terrain];
   const weapon = POCKET_WEAPONS[params.weaponId];
+  const wallMode = params.wallMode ?? "open";
+  const multiplier = params.multiplier ?? 1;
   const rad = (params.angle * Math.PI) / 180;
+  const oppId = Object.keys(params.tankX).find((id) => id !== params.shooterId);
+  const oppX = oppId ? params.tankX[oppId] : undefined;
+
   const baseSpeed =
     params.weaponId === "sniper"
       ? params.power * 6.0
@@ -298,7 +369,9 @@ export function simulateWeaponShot(params: {
       ? 0.62
       : params.weaponId === "laser_beam"
         ? 0
-        : 1;
+        : params.weaponId === "big_bertha"
+          ? 1.15
+          : 1;
 
   const shells: ActiveShell[] = [];
 
@@ -312,15 +385,16 @@ export function simulateWeaponShot(params: {
       gravityScale: gravityFactor,
       windScale: windFactor,
       color: weapon.color,
-      bouncesLeft: params.weaponId === "bouncer" ? 2 : 0,
+      bouncesLeft: params.weaponId === "bouncer" ? 3 : 0,
       digStepsLeft: 0,
+      rollStepsLeft: 0,
       maxDmg: weapon.damage,
       radius: weapon.radius,
       mode:
         params.weaponId === "dirt_mover" || params.weaponId === "dirt_ball"
           ? "dirt"
           : "crater",
-      heightDelta: params.weaponId === "dirt_ball" ? 66 : 46,
+      heightDelta: params.weaponId === "dirt_ball" ? 68 : 48,
       onImpactKind: "normal",
       ...overrides
     });
@@ -340,6 +414,14 @@ export function simulateWeaponShot(params: {
     spawnAtAngle(0, { onImpactKind: "hopper", hopsLeft: 3 });
   } else if (params.weaponId === "pineapple") {
     spawnAtAngle(0, { onImpactKind: "pineapple_parent" });
+  } else if (params.weaponId === "roller") {
+    spawnAtAngle(0, { onImpactKind: "roller" });
+  } else if (params.weaponId === "jackhammer") {
+    spawnAtAngle(0, { onImpactKind: "jackhammer", drillsLeft: 4 });
+  } else if (params.weaponId === "spider_mine") {
+    spawnAtAngle(0, { onImpactKind: "spider_mine" });
+  } else if (params.weaponId === "heat_seeker") {
+    spawnAtAngle(0, { homing: true });
   } else {
     spawnAtAngle(0);
   }
@@ -348,6 +430,11 @@ export function simulateWeaponShot(params: {
   const timedImpacts: TimedImpactEvent[] = [];
   const points: ProjectileTracePoint[] = [];
   const damageTotals: Record<string, number> = { [params.shooterId]: 0 };
+  const plantedMines: { x: number; y: number }[] = [];
+  let selfDamageTotal = 0;
+  let buryBonus = 0;
+  const buriedTargets: string[] = [];
+  let bouncedOffWall = false;
 
   const triggerBlast = (
     step: number,
@@ -359,18 +446,40 @@ export function simulateWeaponShot(params: {
     color: string,
     heightDelta?: number
   ) => {
-    const { byPlayer, shooterTotal } = computeSplashDamage(
+    const beforeYs: Record<string, number> = {};
+    for (const [pid, tx] of Object.entries(params.tankX)) {
+      beforeYs[pid] = getTerrainY(terrain, tx);
+    }
+
+    const { byPlayer, shooterTotal, selfDmg } = computeSplashDamage(
       bx,
       by,
       radius,
       dmg,
       terrain,
       params.tankX,
-      params.shooterId
+      params.shooterId,
+      multiplier
     );
     damageTotals[params.shooterId] =
       (damageTotals[params.shooterId] ?? 0) + shooterTotal;
+    selfDamageTotal += selfDmg;
+
     applyTerrainMod(terrain, bx, radius, mode, heightDelta);
+
+    if (mode === "dirt") {
+      for (const [pid, tx] of Object.entries(params.tankX)) {
+        if (pid === params.shooterId) continue;
+        const lifted = (beforeYs[pid] ?? 300) - getTerrainY(terrain, tx);
+        if (lifted >= 20 && !buriedTargets.includes(pid)) {
+          buriedTargets.push(pid);
+          buryBonus += 15;
+          damageTotals[params.shooterId] =
+            (damageTotals[params.shooterId] ?? 0) + 15;
+        }
+      }
+    }
+
     const impact: PocketShotImpact = {
       x: Math.round(bx),
       y: Math.round(by),
@@ -387,7 +496,7 @@ export function simulateWeaponShot(params: {
   };
 
   let step = 0;
-  const MAX_STEPS = 420;
+  const MAX_STEPS = 540; // Infinite loop guard (9 seconds simulated time)
 
   while (shells.length > 0 && step < MAX_STEPS) {
     step += 1;
@@ -409,6 +518,36 @@ export function simulateWeaponShot(params: {
         continue;
       }
 
+      if (s.rollStepsLeft > 0) {
+        s.rollStepsLeft -= 1;
+        const curX = clampX(s.x);
+        const yL = getTerrainY(terrain, curX - 3);
+        const yR = getTerrainY(terrain, curX + 3);
+        const slopeDir = yR > yL ? 1 : yL > yR ? -1 : Math.sign(s.vx) || 1;
+        s.x += slopeDir * 3.5;
+        s.y = getTerrainY(terrain, s.x) - 3;
+        if (params.recordTrace && step % 2 === 0) {
+          points.push({ step, x: s.x, y: s.y, color: s.color });
+        }
+        const hitTankRoll = oppX !== undefined && Math.abs(s.x - oppX) <= 14;
+        if (hitTankRoll || s.rollStepsLeft === 0 || s.x <= 8 || s.x >= POCKET_TERRAIN_WIDTH - 8) {
+          triggerBlast(step, s.x, s.y, s.radius, s.maxDmg, "crater", s.color);
+        } else {
+          nextWave.push(s);
+        }
+        continue;
+      }
+
+      // Homing guidance past arc apex (vy > 0)
+      if (s.homing && s.vy > 0 && oppX !== undefined) {
+        const oppY = getTerrainY(terrain, oppX) - 10;
+        const dx = oppX - s.x;
+        const dy = oppY - s.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        s.vx += (dx / len) * 260 * DT;
+        s.vy += (dy / len) * 140 * DT;
+      }
+
       s.vx += params.wind * s.windScale * DT;
       s.vy += GRAVITY * s.gravityScale * DT;
       s.x += s.vx * DT;
@@ -418,20 +557,27 @@ export function simulateWeaponShot(params: {
         points.push({ step, x: s.x, y: s.y, color: s.color });
       }
 
-      // Left / right bounds
+      // Side Wall rules
       if (s.x < 0 || s.x >= POCKET_TERRAIN_WIDTH) {
-        if (s.bouncesLeft > 0) {
-          s.bouncesLeft -= 1;
-          s.vx = -s.vx * 0.8;
+        if (wallMode === "wrap") {
+          s.x = s.x < 0 ? POCKET_TERRAIN_WIDTH - 2 : 1;
+          nextWave.push(s);
+          continue;
+        }
+        if (wallMode === "bouncy" || s.bouncesLeft > 0) {
+          bouncedOffWall = true;
+          if (s.bouncesLeft > 0) s.bouncesLeft -= 1;
+          s.vx = -s.vx * 0.85;
           s.x = Math.max(2, Math.min(POCKET_TERRAIN_WIDTH - 3, s.x));
           nextWave.push(s);
+          continue;
         }
         continue;
       }
+
       if (s.y > POCKET_TERRAIN_HEIGHT + 20) continue;
 
       const groundY = getTerrainY(terrain, s.x);
-      // Direct tank collision check
       const directHitTank = Object.values(params.tankX).some((tx) => {
         const ty = getTerrainY(terrain, tx) - 10;
         return Math.hypot(tx - s.x, ty - s.y) <= 13;
@@ -440,13 +586,47 @@ export function simulateWeaponShot(params: {
       if (s.y >= groundY || directHitTank) {
         const hitY = Math.min(s.y, groundY);
 
-        if (params.weaponId === "digger" && s.onImpactKind === "normal" && !directHitTank && s.digStepsLeft === 0 && hitY < POCKET_TERRAIN_HEIGHT - 55) {
+        if (
+          params.weaponId === "digger" &&
+          s.onImpactKind === "normal" &&
+          !directHitTank &&
+          s.digStepsLeft === 0 &&
+          hitY < POCKET_TERRAIN_HEIGHT - 55
+        ) {
           s.digStepsLeft = 14;
           nextWave.push(s);
           continue;
         }
 
+        if (s.onImpactKind === "roller" && !directHitTank) {
+          s.onImpactKind = "normal";
+          s.rollStepsLeft = 42;
+          s.y = hitY - 3;
+          nextWave.push(s);
+          continue;
+        }
+
+        if (s.onImpactKind === "spider_mine") {
+          for (const offset of [-34, 0, 34]) {
+            const mx = Math.max(20, Math.min(POCKET_TERRAIN_WIDTH - 20, Math.round(s.x + offset)));
+            plantedMines.push({ x: mx, y: getTerrainY(terrain, mx) });
+          }
+          triggerBlast(step, s.x, hitY, 12, 8, "crater", s.color);
+          continue;
+        }
+
+        if (s.onImpactKind === "jackhammer" && (s.drillsLeft ?? 0) > 0) {
+          triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", s.color);
+          s.drillsLeft = (s.drillsLeft ?? 1) - 1;
+          s.y = hitY - 4;
+          s.vx = 0;
+          s.vy = -140;
+          nextWave.push(s);
+          continue;
+        }
+
         if (s.bouncesLeft > 0) {
+          bouncedOffWall = true;
           s.bouncesLeft -= 1;
           s.y = groundY - 3;
           s.vy = -Math.max(120, Math.abs(s.vy) * 0.72);
@@ -468,6 +648,7 @@ export function simulateWeaponShot(params: {
               color: weapon.color,
               bouncesLeft: 0,
               digStepsLeft: 0,
+              rollStepsLeft: 0,
               maxDmg: weapon.damage,
               radius: weapon.radius,
               mode: "crater",
@@ -490,6 +671,7 @@ export function simulateWeaponShot(params: {
               color: weapon.color,
               bouncesLeft: 0,
               digStepsLeft: 0,
+              rollStepsLeft: 0,
               maxDmg: weapon.damage,
               radius: weapon.radius,
               mode: "crater",
@@ -501,17 +683,18 @@ export function simulateWeaponShot(params: {
 
         if (s.onImpactKind === "napalm_parent") {
           triggerBlast(step, s.x, hitY, 18, 12, "crater", "#F97316");
-          for (const nvx of [-90, -45, 0, 45, 90]) {
+          for (const nvx of [-90, -50, -15, 15, 50, 90]) {
             nextWave.push({
               x: s.x,
               y: hitY - 4,
               vx: nvx,
-              vy: -95 - Math.abs(nvx) * 0.3,
+              vy: -95 - Math.abs(nvx) * 0.25,
               gravityScale: 1.15,
               windScale: 0.2,
               color: "#EF4444",
               bouncesLeft: 0,
               digStepsLeft: 0,
+              rollStepsLeft: 0,
               maxDmg: weapon.damage,
               radius: weapon.radius,
               mode: "crater",
@@ -554,6 +737,11 @@ export function simulateWeaponShot(params: {
     terrainAfter: terrain,
     impacts,
     damageTotals,
+    selfDamageTotal,
+    buryBonus,
+    buriedTargets,
+    bouncedOffWall,
+    plantedMines,
     points,
     timedImpacts
   };

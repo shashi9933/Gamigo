@@ -2,6 +2,7 @@ import type { GameModule, Player } from "../../engine";
 import { cryptoRandomInt, cryptoShuffle } from "../../random";
 import {
   ALL_POCKET_WEAPON_IDS,
+  applyTerrainMod,
   generateProceduralTerrain,
   getTerrainY,
   POCKET_WEAPONS,
@@ -10,6 +11,8 @@ import {
 import {
   MAX_MOVES_PER_MATCH,
   POCKET_TERRAIN_WIDTH,
+  type PocketMine,
+  type PocketShotReplay,
   type PocketTanksAction,
   type PocketTanksConfig,
   type PocketTanksMasterState,
@@ -19,11 +22,26 @@ import {
 
 export const defaultPocketTanksConfig: PocketTanksConfig = {
   rounds: 5,
-  draftEnabled: true
+  draftEnabled: true,
+  terrainPreset: "hills",
+  wallMode: "open",
+  windMode: "dynamic",
+  suddenDeath2x: true
 };
 
-function nextWind(): number {
-  return cryptoRandomInt(61) - 30; // -30..+30
+function nextWind(mode: "dynamic" | "off" | "blind"): number {
+  if (mode === "off") return 0;
+  return cryptoRandomInt(41) - 20; // -20..+20
+}
+
+function snakeTurnIndex(draftStep: number): 0 | 1 {
+  const pair = Math.floor(draftStep / 2);
+  const pos = draftStep % 2;
+  return pair % 2 === 0 ? (pos === 0 ? 0 : 1) : (pos === 0 ? 1 : 0);
+}
+
+function addFeat(list: string[], badge: string): string[] {
+  return list.includes(badge) ? list : [...list, badge];
 }
 
 function advanceAfterShot(state: PocketTanksMasterState): PocketTanksMasterState {
@@ -42,8 +60,8 @@ function advanceAfterShot(state: PocketTanksMasterState): PocketTanksMasterState
       winnerIds,
       lastEvent:
         winnerIds.length === 2
-          ? `Match tied at ${score1} – ${score2}!`
-          : `Tank Blitz finished! Score ${score1} – ${score2}.`
+          ? `Tank Blitz tied at ${score1} – ${score2}!`
+          : `Tank Blitz finished! Final Score ${score1} – ${score2}.`
     };
   }
 
@@ -53,7 +71,7 @@ function advanceAfterShot(state: PocketTanksMasterState): PocketTanksMasterState
     ...state,
     currentTurnIndex: nextIdx,
     volleyNumber: nextVolley,
-    wind: nextWind()
+    wind: nextWind(state.config.windMode)
   };
 }
 
@@ -73,47 +91,60 @@ export const pocketTanksModule: GameModule<
     const p1 = seated[0]!.id;
     const p2 = seated[1]!.id;
     const playerOrder: [string, string] = [p1, p2];
-    const totalVolleys = config?.rounds === 3 ? 3 : 5;
-    const draftEnabled = config?.draftEnabled !== false;
+    const normalizedConfig: Required<PocketTanksConfig> = {
+      rounds: config?.rounds === 3 ? 3 : 5,
+      draftEnabled: config?.draftEnabled !== false,
+      terrainPreset: config?.terrainPreset ?? "hills",
+      wallMode: config?.wallMode ?? "open",
+      windMode: config?.windMode ?? "dynamic",
+      suddenDeath2x: config?.suddenDeath2x !== false
+    };
 
+    const totalVolleys = normalizedConfig.rounds;
     const shuffledWeapons = cryptoShuffle([...ALL_POCKET_WEAPON_IDS]);
     const poolSize = totalVolleys * 2;
     const selectedPool = shuffledWeapons.slice(0, poolSize);
 
-    const terrain = generateProceduralTerrain();
-    const x1 = 96 + cryptoRandomInt(64);
-    const x2 = 640 + cryptoRandomInt(64);
+    const terrain = generateProceduralTerrain(normalizedConfig.terrainPreset);
+    const x1 = 104 + cryptoRandomInt(44);
+    const x2 = 652 + cryptoRandomInt(44);
 
     const arsenals: Record<string, PocketWeaponId[]> = {
-      [p1]: draftEnabled ? [] : selectedPool.slice(0, totalVolleys),
-      [p2]: draftEnabled ? [] : selectedPool.slice(totalVolleys, poolSize)
+      [p1]: normalizedConfig.draftEnabled ? [] : selectedPool.slice(0, totalVolleys),
+      [p2]: normalizedConfig.draftEnabled ? [] : selectedPool.slice(totalVolleys, poolSize)
     };
 
     return {
-      phase: draftEnabled ? "draft" : "aim",
-      config: { rounds: totalVolleys, draftEnabled },
+      phase: normalizedConfig.draftEnabled ? "draft" : "aim",
+      config: normalizedConfig,
       playerOrder,
       currentTurnIndex: 0,
+      draftStep: 0,
       volleyNumber: 1,
       totalVolleys,
       shotsTaken: { [p1]: 0, [p2]: 0 },
+      hitsLanded: { [p1]: 0, [p2]: 0 },
       movesRemaining: {
         [p1]: MAX_MOVES_PER_MATCH,
         [p2]: MAX_MOVES_PER_MATCH
       },
+      buriedPlayers: { [p1]: false, [p2]: false },
+      mines: [],
       terrain,
       tankX: { [p1]: x1, [p2]: x2 },
-      wind: nextWind(),
-      draftPool: draftEnabled ? selectedPool : [],
+      wind: nextWind(normalizedConfig.windMode),
+      draftPool: normalizedConfig.draftEnabled ? selectedPool : [],
       arsenals,
       scores: { [p1]: 0, [p2]: 0 },
       lastAngle: { [p1]: 45, [p2]: 135 },
       lastPower: { [p1]: 64, [p2]: 64 },
       shotSeq: 0,
       lastShotReplay: null,
+      bestShotReplay: null,
+      featsByPlayer: { [p1]: [], [p2]: [] },
       winnerIds: [],
-      lastEvent: draftEnabled
-        ? `Draft ${totalVolleys} signature weapons each!`
+      lastEvent: normalizedConfig.draftEnabled
+        ? `Snake Draft: Pick ${totalVolleys} signature weapons each!`
         : `Volley 1/${totalVolleys}: Aim your cannon & fire!`
     };
   },
@@ -133,12 +164,32 @@ export const pocketTanksModule: GameModule<
 
     if (state.phase !== "aim") return "Finish drafting weapons first.";
 
+    if (action.type === "AIM") {
+      if (
+        typeof action.angle !== "number" ||
+        action.angle < 0 ||
+        action.angle > 180 ||
+        typeof action.power !== "number" ||
+        action.power < 10 ||
+        action.power > 100
+      ) {
+        return "Invalid aim parameters.";
+      }
+      return null;
+    }
+
     if (action.type === "MOVE") {
       if ((state.movesRemaining[playerId] ?? 0) <= 0) {
-        return "No tank moves left this match.";
+        return "No fuel charges left this match.";
       }
       if (action.direction !== -1 && action.direction !== 1) {
         return "Invalid move direction.";
+      }
+      const curX = state.tankX[playerId] ?? 120;
+      const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * 26));
+      const slopeRise = Math.abs(getTerrainY(state.terrain, nextX) - getTerrainY(state.terrain, curX));
+      if (slopeRise > 45) {
+        return "Terrain cliff is too steep (> 60°) to climb!";
       }
       return null;
     }
@@ -176,17 +227,27 @@ export const pocketTanksModule: GameModule<
       const nextArsenal = [...(state.arsenals[playerId] ?? []), action.weaponId];
       const arsenals = { ...state.arsenals, [playerId]: nextArsenal };
       const doneDraft = nextPool.length === 0;
+      const nextStep = state.draftStep + 1;
       const weaponName = POCKET_WEAPONS[action.weaponId].name;
 
       return {
         ...state,
         draftPool: nextPool,
+        draftStep: nextStep,
         arsenals,
         phase: doneDraft ? "aim" : "draft",
-        currentTurnIndex: doneDraft ? 0 : (state.currentTurnIndex === 0 ? 1 : 0),
+        currentTurnIndex: doneDraft ? 0 : snakeTurnIndex(nextStep),
         lastEvent: doneDraft
           ? `Arsenal locked! Volley 1/${state.totalVolleys}: Fire at will!`
           : `Drafted ${weaponName}.`
+      };
+    }
+
+    if (action.type === "AIM") {
+      return {
+        ...state,
+        lastAngle: { ...state.lastAngle, [playerId]: Math.round(action.angle) },
+        lastPower: { ...state.lastPower, [playerId]: Math.round(action.power) }
       };
     }
 
@@ -196,19 +257,41 @@ export const pocketTanksModule: GameModule<
       const oppX = state.tankX[oppId] ?? 680;
       let candidate = Math.max(
         26,
-        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * 30)
+        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * 26)
       );
       if (Math.abs(candidate - oppX) < 34) {
         candidate = currentX;
       }
+
+      // Check proximity Spider Mines triggered by moving
+      let nextTerrain = state.terrain;
+      let nextScores = { ...state.scores };
+      const remainingMines: PocketMine[] = [];
+      let mineNote = "";
+
+      for (const m of state.mines) {
+        if (Math.abs(m.x - candidate) <= 24 && m.ownerId !== playerId) {
+          nextTerrain = [...nextTerrain];
+          applyTerrainMod(nextTerrain, m.x, 22, "crater");
+          nextScores[m.ownerId] = (nextScores[m.ownerId] ?? 0) + 25;
+          mineNote = " Triggers Spider Mine (+25 to trapper)!";
+        } else {
+          remainingMines.push(m);
+        }
+      }
+
       return {
         ...state,
+        terrain: nextTerrain,
+        mines: remainingMines,
+        scores: nextScores,
         tankX: { ...state.tankX, [playerId]: candidate },
+        buriedPlayers: { ...state.buriedPlayers, [playerId]: false },
         movesRemaining: {
           ...state.movesRemaining,
           [playerId]: Math.max(0, (state.movesRemaining[playerId] ?? 0) - 1)
         },
-        lastEvent: `Tank repositioned (${candidate < currentX ? "Left" : "Right"}).`
+        lastEvent: `Tank moved (${candidate < currentX ? "Left" : "Right"}).${mineNote}`
       };
     }
 
@@ -221,62 +304,127 @@ export const pocketTanksModule: GameModule<
           : arsenal;
 
       const angle = Math.round(action.angle);
-      const power = Math.round(action.power);
+      const isBuried = Boolean(state.buriedPlayers[playerId]);
+      // Anti-frustration buried escape: cap power down by 20% rather than soft-locking
+      const rawPower = Math.round(action.power);
+      const effectivePower = isBuried ? Math.max(15, Math.round(rawPower * 0.8)) : rawPower;
       const startX = state.tankX[playerId] ?? 120;
       const startY = getTerrainY(state.terrain, startX) - 12;
+      const isFinalVolley2x =
+        state.config.suddenDeath2x && state.volleyNumber >= state.totalVolleys;
+      const multiplier = isFinalVolley2x ? 2 : 1;
 
+      const terrainSnapshot = [...state.terrain];
       const sim = simulateWeaponShot({
         terrain: state.terrain,
         tankX: state.tankX,
         shooterId: playerId,
         weaponId: action.weaponId,
         angle,
-        power,
+        power: effectivePower,
         wind: state.wind,
         startX,
         startY,
+        wallMode: state.config.wallMode,
+        multiplier,
         recordTrace: false
       });
 
       const shotDmg = sim.damageTotals[playerId] ?? 0;
+      const oppId = state.playerOrder.find((id) => id !== playerId)!;
+      const distBetween = Math.abs((state.tankX[oppId] ?? 680) - startX);
       const nextScores = {
         ...state.scores,
         [playerId]: (state.scores[playerId] ?? 0) + shotDmg
       };
+      const nextHits = {
+        ...state.hitsLanded,
+        [playerId]: (state.hitsLanded[playerId] ?? 0) + (shotDmg > 0 ? 1 : 0)
+      };
+
+      // Update buried flags
+      const nextBuried = { ...state.buriedPlayers, [playerId]: false };
+      for (const bId of sim.buriedTargets) {
+        nextBuried[bId] = true;
+      }
+
+      // Plant new Spider Mines
+      const newMines: PocketMine[] = sim.plantedMines.map((pt, i) => ({
+        id: `m_${state.shotSeq + 1}_${i}`,
+        ownerId: playerId,
+        x: pt.x,
+        y: pt.y
+      }));
+      const allMines = [...state.mines, ...newMines];
+
+      // Feats & Trick-Shot Badges
+      let myFeats = [...(state.featsByPlayer[playerId] ?? [])];
+      if (shotDmg > 0 && distBetween > 500 && !sim.bouncedOffWall) {
+        myFeats = addFeat(myFeats, "🎯 Sniper Elite");
+      }
+      if (sim.buryBonus > 0) {
+        myFeats = addFeat(myFeats, "⛏️ Grave Digger");
+      }
+      if (shotDmg > 0 && sim.bouncedOffWall) {
+        myFeats = addFeat(myFeats, "🔁 Bank Shot");
+      }
+      if (isFinalVolley2x && shotDmg > 0) {
+        myFeats = addFeat(myFeats, "⚡ 2× Sudden Death");
+      }
+
       const nextSeq = state.shotSeq + 1;
       const weaponName = POCKET_WEAPONS[action.weaponId].name;
+      const replay: PocketShotReplay = {
+        seq: nextSeq,
+        shooterId: playerId,
+        weaponId: action.weaponId,
+        angle,
+        power: effectivePower,
+        wind: state.wind,
+        wallMode: state.config.wallMode,
+        multiplier,
+        startX,
+        startY,
+        tankXsBefore: { ...state.tankX },
+        lastHitTotalDamage: shotDmg,
+        buryBonus: sim.buryBonus,
+        selfDamage: sim.selfDamageTotal,
+        bouncedOffWall: sim.bouncedOffWall,
+        impacts: sim.impacts
+      };
+
+      const isNewBest =
+        !state.bestShotReplay || shotDmg > state.bestShotReplay.lastHitTotalDamage;
+      const nextBest: PocketShotReplay | null = isNewBest
+        ? { ...replay, terrainBefore: terrainSnapshot }
+        : state.bestShotReplay;
 
       const nextState: PocketTanksMasterState = {
         ...state,
         terrain: sim.terrainAfter,
         arsenals: { ...state.arsenals, [playerId]: nextArsenal },
         scores: nextScores,
+        hitsLanded: nextHits,
+        buriedPlayers: nextBuried,
+        mines: allMines,
         shotsTaken: {
           ...state.shotsTaken,
           [playerId]: (state.shotsTaken[playerId] ?? 0) + 1
         },
         lastAngle: { ...state.lastAngle, [playerId]: angle },
-        lastPower: { ...state.lastPower, [playerId]: power },
+        lastPower: { ...state.lastPower, [playerId]: rawPower },
         shotSeq: nextSeq,
-        lastShotReplay: {
-          seq: nextSeq,
-          shooterId: playerId,
-          weaponId: action.weaponId,
-          angle,
-          power,
-          wind: state.wind,
-          startX,
-          startY,
-          tankXsBefore: { ...state.tankX },
-          lastHitTotalDamage: shotDmg,
-          impacts: sim.impacts
-        },
+        lastShotReplay: replay,
+        bestShotReplay: nextBest,
+        featsByPlayer: { ...state.featsByPlayer, [playerId]: myFeats },
         lastEvent:
-          shotDmg > 0
-            ? `${weaponName} hit for +${shotDmg} pts!`
-            : shotDmg < 0
-              ? `${weaponName} self-hit (${shotDmg} pts)!`
-              : `${weaponName} missed! (${angle}° / ${power}%)`
+          sim.buryBonus > 0
+            ? `${weaponName} buried rival (+${sim.buryBonus} Tactical Bonus)!`
+            : shotDmg > 0
+              ? `${weaponName}${multiplier === 2 ? " (2×!)" : ""} hit for +${shotDmg} pts!`
+              : shotDmg < 0
+                ? `${weaponName} self-hit (${shotDmg} pts)!`
+                : `${weaponName} missed (${angle}° / ${rawPower}%)`
       };
 
       return advanceAfterShot(nextState);
@@ -317,6 +465,9 @@ export const pocketTanksModule: GameModule<
       arsenalCounts[pid] = (state.arsenals[pid] ?? []).length;
     }
 
+    const windDirection: -1 | 0 | 1 =
+      state.wind > 0 ? 1 : state.wind < 0 ? -1 : 0;
+
     return {
       game: "pocket-tanks",
       phase: state.phase,
@@ -326,17 +477,26 @@ export const pocketTanksModule: GameModule<
       volleyNumber: state.volleyNumber,
       totalVolleys: state.totalVolleys,
       movesRemaining: state.movesRemaining,
+      buriedPlayers: state.buriedPlayers,
+      mines: state.mines,
       terrain: state.terrain,
       tankX: state.tankX,
       tankY,
-      wind: state.wind,
+      wind: state.config.windMode === "blind" ? null : state.wind,
+      windDirection,
       draftPool: state.draftPool,
       myArsenal: state.arsenals[viewerId] ?? [],
       arsenalCounts,
       scores: state.scores,
+      hitsLanded: state.hitsLanded,
+      shotsTaken: state.shotsTaken,
+      liveAngles: state.lastAngle,
+      livePowers: state.lastPower,
       myLastAngle: state.lastAngle[viewerId] ?? 45,
       myLastPower: state.lastPower[viewerId] ?? 64,
       lastShotReplay: state.lastShotReplay,
+      bestShotReplay: state.phase === "match_over" ? state.bestShotReplay : null,
+      featsByPlayer: state.featsByPlayer,
       winnerIds: state.winnerIds,
       lastEvent: state.lastEvent
     };
@@ -363,7 +523,7 @@ export const pocketTanksModule: GameModule<
     const targetX = state.tankX[oppId] ?? 150;
     const facingRight = targetX >= startX;
 
-    // Cap at 18 fast deterministic simulations (< 2ms total)
+    // 18 capped lightweight trajectories (< 2ms total)
     let bestAngle = facingRight ? 48 : 132;
     let bestPower = 65;
     let bestScore = -9999;
@@ -384,7 +544,8 @@ export const pocketTanksModule: GameModule<
           power: pwr,
           wind: state.wind,
           startX,
-          startY
+          startY,
+          wallMode: state.config.wallMode
         });
         const impX = res.impacts[0]?.x ?? startX;
         const distPenalty = Math.abs(impX - targetX);
@@ -398,19 +559,11 @@ export const pocketTanksModule: GameModule<
       }
     }
 
-    const finalAngle = Math.max(
-      5,
-      Math.min(175, bestAngle + cryptoRandomInt(7) - 3)
-    );
-    const finalPower = Math.max(
-      20,
-      Math.min(100, bestPower + cryptoRandomInt(9) - 4)
-    );
     return {
       type: "FIRE",
       weaponId,
-      angle: finalAngle,
-      power: finalPower
+      angle: Math.max(5, Math.min(175, bestAngle + cryptoRandomInt(7) - 3)),
+      power: Math.max(20, Math.min(100, bestPower + cryptoRandomInt(9) - 4))
     };
   },
 
