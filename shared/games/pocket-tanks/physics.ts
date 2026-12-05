@@ -586,6 +586,12 @@ export function simulateWeaponShot(params: {
   let step = 0;
   const MAX_STEPS = 540; // Infinite loop guard (9 seconds simulated time)
 
+  if (params.recordTrace) {
+    for (const s of shells) {
+      points.push({ step: 0, x: s.x, y: s.y, color: s.color });
+    }
+  }
+
   while (shells.length > 0 && step < MAX_STEPS) {
     step += 1;
     const nextWave: ActiveShell[] = [];

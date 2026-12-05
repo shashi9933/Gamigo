@@ -508,6 +508,7 @@ export const pocketTanksModule: GameModule<
         startX,
         startY,
         tankXsBefore: { ...state.tankX },
+        terrainBefore: terrainSnapshot,
         lastHitTotalDamage: shotDmg,
         buryBonus: sim.buryBonus,
         selfDamage: sim.selfDamageTotal,
@@ -518,7 +519,7 @@ export const pocketTanksModule: GameModule<
       const isNewBest =
         !state.bestShotReplay || shotDmg > state.bestShotReplay.lastHitTotalDamage;
       const nextBest: PocketShotReplay | null = isNewBest
-        ? { ...replay, terrainBefore: terrainSnapshot }
+        ? replay
         : state.bestShotReplay;
 
       const nextState: PocketTanksMasterState = {

@@ -158,8 +158,27 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
 
     expect(s.phase).toBe("match_over");
     expect(s.lastShotReplay).not.toBeNull();
+    expect(s.lastShotReplay?.terrainBefore).toHaveLength(POCKET_TERRAIN_WIDTH);
     expect(s.lastShotReplay?.multiplier).toBe(2);
     expect(s.winnerIds.length).toBeGreaterThanOrEqual(1);
+
+    // Rematch clean reset check
+    let rematch = pocketTanksModule.init(players, {
+      ...defaultPocketTanksConfig,
+      rounds: 5,
+      draftEnabled: false,
+      draftMode: "all_weapons"
+    });
+    expect(rematch.shotSeq).toBe(0);
+    expect(rematch.lastShotReplay).toBeNull();
+    rematch = pocketTanksModule.applyAction(rematch, rematch.playerOrder[0], {
+      type: "FIRE",
+      weaponId: "single_shot",
+      angle: 45,
+      power: 65
+    });
+    expect(rematch.lastShotReplay?.seq).toBe(1);
+    expect(rematch.lastShotReplay?.terrainBefore).toHaveLength(POCKET_TERRAIN_WIDTH);
   });
 
   it("ensures determinism and bounds safety across all 18 weapons & wall modes", () => {

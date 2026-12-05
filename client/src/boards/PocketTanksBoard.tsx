@@ -326,7 +326,25 @@ export function PocketTanksBoard({
 
   useEffect(() => {
     const replay = state.lastShotReplay;
-    if (!replay || replay.seq <= lastSeenSeqRef.current) {
+    if (!replay) {
+      // Fresh match / Rematch: reset replay cursor & animation state completely
+      lastSeenSeqRef.current = 0;
+      animRef.current.active = false;
+      animRef.current.particles = [];
+      animRef.current.shockwaves = [];
+      animRef.current.flashes = [];
+      animRef.current.floats = [];
+      displayTerrainRef.current = [...state.terrain];
+      displayTankXRef.current = { ...state.tankX };
+      setIsPlayingShot(false);
+      setReplayingHighlight(false);
+      setShowWeaponDrawer(false);
+      setAngle(state.myLastAngle ?? 45);
+      setPower(state.myLastPower ?? 64);
+      setSelectedWeapon(state.myArsenal?.[0] ?? null);
+      return;
+    }
+    if (replay.seq === lastSeenSeqRef.current) {
       if (!animRef.current.active) {
         displayTerrainRef.current = [...state.terrain];
       }
@@ -334,7 +352,7 @@ export function PocketTanksBoard({
     }
 
     lastSeenSeqRef.current = replay.seq;
-    startReplayAnimation(replay, displayTerrainRef.current);
+    startReplayAnimation(replay, replay.terrainBefore ?? displayTerrainRef.current);
   }, [state.lastShotReplay, state.terrain]);
 
   useEffect(() => {
@@ -1156,6 +1174,9 @@ export function PocketTanksBoard({
   const myShots = state.shotsTaken?.[viewerId] ?? 0;
   const myHits = state.hitsLanded?.[viewerId] ?? 0;
   const accuracyPct = myShots > 0 ? Math.round((myHits / myShots) * 100) : 0;
+  const hasPendingReplay = Boolean(
+    state.lastShotReplay && state.lastShotReplay.seq !== lastSeenSeqRef.current
+  );
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#040814]">
@@ -1705,7 +1726,12 @@ export function PocketTanksBoard({
       </div>
 
       <GameResultModal
-        open={state.phase === "match_over" && !isPlayingShot && !replayingHighlight}
+        open={
+          state.phase === "match_over" &&
+          !isPlayingShot &&
+          !replayingHighlight &&
+          !hasPendingReplay
+        }
         title="Tank Blitz Commander!"
         winnerName={
           winnerPlayer ? (winnerPlayer.id === viewerId ? "You" : winnerPlayer.name) : "Draw"
