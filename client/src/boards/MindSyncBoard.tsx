@@ -146,33 +146,92 @@ export function MindSyncBoard({
         </div>
 
         {/* Spectrum Gauge Card */}
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/15 bg-slate-900/90 p-4">
-          <div className="flex w-full items-center justify-between gap-2 text-xs font-black">
-            <span className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-rose-300">
-              ← {state.spectrum.left}
-            </span>
-            {state.clue && (
-              <span className="rounded-xl bg-amber-400 px-3 py-1 text-sm font-black text-slate-950">
-                “{state.clue}”
-              </span>
-            )}
-            <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-sky-300">
-              {state.spectrum.right} →
-            </span>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/15 bg-slate-900/90 p-4 shadow-xl">
+          <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs font-black">
+            <div className="rounded-xl border border-rose-400/40 bg-gradient-to-r from-rose-950/90 to-rose-900/50 px-3 py-2 text-left text-rose-200 shadow">
+              <span className="block text-[9px] uppercase tracking-wider text-rose-400">Left Extreme</span>
+              <span className="text-xs font-black sm:text-sm">← {state.spectrum.left}</span>
+            </div>
+            <div className="text-center">
+              {state.clue ? (
+                <span className="inline-block rounded-xl bg-amber-400 px-3 py-1.5 text-sm font-black text-slate-950 shadow-lg">
+                  “{state.clue}”
+                </span>
+              ) : (
+                <span className="inline-block rounded-xl border border-white/15 bg-slate-800 px-2.5 py-1 text-[10px] font-bold text-slate-300">
+                  VS
+                </span>
+              )}
+            </div>
+            <div className="rounded-xl border border-sky-400/40 bg-gradient-to-l from-sky-950/90 to-sky-900/50 px-3 py-2 text-right text-sky-200 shadow">
+              <span className="block text-[9px] uppercase tracking-wider text-sky-400">Right Extreme</span>
+              <span className="text-xs font-black sm:text-sm">{state.spectrum.right} →</span>
+            </div>
           </div>
 
-          <svg viewBox="0 0 320 180" className="w-full max-w-[330px]">
+          <svg
+            viewBox="0 0 320 185"
+            className="w-full max-w-[350px] touch-none select-none"
+            onPointerDown={(e) => {
+              if (state.phase !== "dial" || isPsychic || hasLocked) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = ((e.clientX - rect.left) / rect.width) * 320;
+              const y = ((e.clientY - rect.top) / rect.height) * 185;
+              const deg = Math.round(180 - (Math.atan2(Math.max(0, 160 - y), x - 160) * 180) / Math.PI);
+              setDialAngle(Math.max(0, Math.min(180, deg)));
+            }}
+            onPointerMove={(e) => {
+              if (e.buttons !== 1 || state.phase !== "dial" || isPsychic || hasLocked) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = ((e.clientX - rect.left) / rect.width) * 320;
+              const y = ((e.clientY - rect.top) / rect.height) * 185;
+              const deg = Math.round(180 - (Math.atan2(Math.max(0, 160 - y), x - 160) * 180) / Math.PI);
+              setDialAngle(Math.max(0, Math.min(180, deg)));
+            }}
+          >
+            <defs>
+              <linearGradient id="mindSyncSpectrumGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.48" />
+                <stop offset="25%" stopColor="#FB923C" stopOpacity="0.34" />
+                <stop offset="50%" stopColor="#A78BFA" stopOpacity="0.28" />
+                <stop offset="75%" stopColor="#2DD4BF" stopOpacity="0.34" />
+                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.48" />
+              </linearGradient>
+            </defs>
+            {/* Base dark dome */}
             <path
               d="M20,160 A140,140 0 0,1 300,160 Z"
-              fill="#020617"
+              fill="#070D1D"
               stroke="#38BDF8"
               strokeWidth="3"
             />
+            {/* Always-visible Full Spectrum Gradient Ribbon */}
+            <path
+              d="M24,160 A136,136 0 0,1 296,160 Z"
+              fill="url(#mindSyncSpectrumGrad)"
+            />
+            {/* Spectrum Degree Tick Arcs (visible to all players) */}
+            {[15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map((deg) => {
+              const [ox, oy] = angleToXY(deg, 136);
+              const [ix, iy] = angleToXY(deg, deg === 90 ? 114 : 122);
+              return (
+                <line
+                  key={deg}
+                  x1={ix}
+                  y1={iy}
+                  x2={ox}
+                  y2={oy}
+                  stroke={deg === 90 ? "#FDE047" : "#E2E8F0"}
+                  strokeWidth={deg === 90 ? 2.5 : 1.5}
+                  opacity={deg === 90 ? 0.85 : 0.45}
+                />
+              );
+            })}
             {showTarget && state.targetAngle !== null && (
               <>
-                <path d={wedgePath(state.targetAngle, 42, 134)} fill="#38BDF8" opacity="0.22" />
-                <path d={wedgePath(state.targetAngle, 28, 134)} fill="#38BDF8" opacity="0.4" />
-                <path d={wedgePath(state.targetAngle, 16, 134)} fill="#F59E0B" opacity="0.8" />
+                <path d={wedgePath(state.targetAngle, 42, 134)} fill="#38BDF8" opacity="0.26" />
+                <path d={wedgePath(state.targetAngle, 28, 134)} fill="#38BDF8" opacity="0.45" />
+                <path d={wedgePath(state.targetAngle, 16, 134)} fill="#F59E0B" opacity="0.85" />
                 <path d={wedgePath(state.targetAngle, 7, 134)} fill="#10B981" />
               </>
             )}
@@ -196,8 +255,8 @@ export function MindSyncBoard({
                 );
               })}
 
-            {/* Dial Needle */}
-            {(showTarget || (!isPsychic && state.phase === "dial")) && (
+            {/* Center Hub + Active Dial Needle */}
+            {(showTarget || (!isPsychic && state.phase === "dial")) ? (
               <g>
                 <line
                   x1="160"
@@ -210,10 +269,17 @@ export function MindSyncBoard({
                 />
                 <circle cx="160" cy="160" r="14" fill="#F59E0B" stroke="#FEF9C3" strokeWidth="2.5" />
               </g>
+            ) : (
+              <circle cx="160" cy="160" r="12" fill="#334155" stroke="#94A3B8" strokeWidth="2" />
             )}
           </svg>
 
-          {/* Psychic Clue Box */}
+          {/* Psychic Clue Box or Waiting Guesser Notice */}
+          {state.phase === "clue" && !isPsychic && (
+            <p className="rounded-xl border border-amber-400/30 bg-amber-950/35 px-3 py-2 text-center text-xs font-bold text-amber-200">
+              {psychicName} is writing a clue between {state.spectrum.left} and {state.spectrum.right}...
+            </p>
+          )}
           {state.phase === "clue" && isPsychic && (
             <div className="flex w-full gap-2">
               <input

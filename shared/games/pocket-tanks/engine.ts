@@ -611,7 +611,8 @@ export const pocketTanksModule: GameModule<
     };
   },
 
-  getBotDelayMs: () => 950,
+  getBotDelayMs: (state) =>
+    state.phase === "draft" ? 900 : state.lastShotReplay ? 2600 : 1800,
   getActiveTurnPlayerIds: (state) => {
     if (state.phase === "match_over") return [];
     const id = state.playerOrder[state.currentTurnIndex];
