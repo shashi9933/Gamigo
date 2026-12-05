@@ -154,17 +154,17 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "teenpatti",
     title: "Teen Patti",
     subtitle: "Blind, Chaal & Trail",
-    image: "/assets/games/teenpatti-card-art.svg",
+    image: "/assets/games/teenpatti-card-art.jpg",
     theme: "gm-teenpatti-card",
-    buttonStyle: "bg-[#19E58B] text-[#05291C]"
+    buttonStyle: "bg-[#FDE047] text-[#3B0764]"
   },
   {
     id: "blackjack",
     title: "Blackjack 21",
     subtitle: "Beat the Dealer",
-    image: "/assets/games/blackjack-card-art.svg",
+    image: "/assets/games/blackjack-card-art.jpg",
     theme: "gm-blackjack-card",
-    buttonStyle: "bg-[#FDE047] text-[#170B2B]"
+    buttonStyle: "bg-[#38BDF8] text-[#020617]"
   },
   {
     id: "chess",

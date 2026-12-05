@@ -1,26 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1E3A8A"/>
-      <stop offset="100%" stop-color="#0F172A"/>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#060D24"/>
+    </radialGradient>
+    <linearGradient id="rack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="45%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
     </linearGradient>
-    <linearGradient id="rack" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
-    </linearGradient>
+    <radialGradient id="redDisc" cx="32%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="45%" stop-color="#FF304D"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </radialGradient>
+    <radialGradient id="goldDisc" cx="32%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="45%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="320" height="240" fill="url(#bg)"/>
-  <rect x="44" y="34" width="232" height="172" rx="22" fill="url(#rack)" stroke="#93C5FD" stroke-width="4"/>
-  <g fill="#0B1433">
-    <circle cx="88" cy="74" r="18"/><circle cx="136" cy="74" r="18"/><circle cx="184" cy="74" r="18"/><circle cx="232" cy="74" r="18"/>
-    <circle cx="88" cy="120" r="18"/><circle cx="136" cy="120" r="18"/><circle cx="184" cy="120" r="18"/><circle cx="232" cy="120" r="18"/>
-    <circle cx="88" cy="166" r="18"/><circle cx="136" cy="166" r="18"/><circle cx="184" cy="166" r="18"/><circle cx="232" cy="166" r="18"/>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Tilted 3D Blue Rack -->
+  <g transform="translate(200,170) rotate(-5)">
+    <rect x="-152" y="-102" width="304" height="204" rx="28" fill="#0B1433" transform="translate(8,10)"/>
+    <rect x="-152" y="-102" width="304" height="204" rx="28" fill="url(#rack)" stroke="#93C5FD" stroke-width="4"/>
+    <!-- Grid holes -->
+    <g fill="#081230">
+      <circle cx="-102" cy="-60" r="24"/><circle cx="-34" cy="-60" r="24"/><circle cx="34" cy="-60" r="24"/><circle cx="102" cy="-60" r="24"/>
+      <circle cx="-102" cy="2" r="24"/><circle cx="-34" cy="2" r="24"/><circle cx="34" cy="2" r="24"/><circle cx="102" cy="2" r="24"/>
+      <circle cx="-102" cy="64" r="24"/><circle cx="-34" cy="64" r="24"/><circle cx="34" cy="64" r="24"/><circle cx="102" cy="64" r="24"/>
+    </g>
+    <!-- Discs -->
+    <circle cx="-102" cy="64" r="22" fill="url(#redDisc)" stroke="#FFE4E6" stroke-width="2"/>
+    <circle cx="-34" cy="64" r="22" fill="url(#goldDisc)" stroke="#FEF9C3" stroke-width="2"/>
+    <circle cx="-34" cy="2" r="22" fill="url(#redDisc)" stroke="#FFE4E6" stroke-width="2"/>
+    <circle cx="34" cy="64" r="22" fill="url(#goldDisc)" stroke="#FEF9C3" stroke-width="2"/>
+    <circle cx="34" cy="2" r="22" fill="url(#goldDisc)" stroke="#FEF9C3" stroke-width="2"/>
+    <circle cx="34" cy="-60" r="22" fill="url(#redDisc)" stroke="#FFE4E6" stroke-width="2"/>
+    <circle cx="102" cy="64" r="22" fill="url(#redDisc)" stroke="#FFE4E6" stroke-width="2"/>
+    <circle cx="102" cy="2" r="22" fill="url(#goldDisc)" stroke="#FEF9C3" stroke-width="2"/>
+    <!-- Winning Diagonal Laser -->
+    <line x1="-102" y1="64" x2="102" y2="-112" stroke="#FEF08A" stroke-width="5" stroke-dasharray="8 6" opacity="0.7" filter="url(#glow)"/>
   </g>
-  <circle cx="88" cy="166" r="16" fill="#FF304D" stroke="#FFE4E6" stroke-width="2"/>
-  <circle cx="136" cy="120" r="16" fill="#FF304D" stroke="#FFE4E6" stroke-width="2"/>
-  <circle cx="184" cy="74" r="16" fill="#FF304D" stroke="#FFE4E6" stroke-width="2"/>
-  <circle cx="136" cy="166" r="16" fill="#FFD43B" stroke="#FEF9C3" stroke-width="2"/>
-  <circle cx="184" cy="166" r="16" fill="#FFD43B" stroke="#FEF9C3" stroke-width="2"/>
-  <circle cx="184" cy="120" r="16" fill="#FFD43B" stroke="#FEF9C3" stroke-width="2"/>
-  <circle cx="232" cy="166" r="16" fill="#FF304D" stroke="#FFE4E6" stroke-width="2"/>
+  <!-- Dropping Hero Red Disc from Top -->
+  <g transform="translate(298,44)">
+    <circle cx="0" cy="0" r="26" fill="url(#redDisc)" stroke="#FFFFFF" stroke-width="3" filter="url(#glow)"/>
+  </g>
+  <g fill="#FEF08A" filter="url(#glow)">
+    <polygon points="62,48 66,58 76,62 66,66 62,76 58,66 48,62 58,58"/>
+    <polygon points="348,132 351,140 359,143 351,146 348,154 345,146 337,143 345,140" fill="#60A5FA"/>
+  </g>
 </svg>

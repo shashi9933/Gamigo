@@ -1,16 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#9A3412"/>
-      <stop offset="55%" stop-color="#581C87"/>
-      <stop offset="100%" stop-color="#170B2B"/>
-    </linearGradient>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="55%" stop-color="#7C2D12"/>
+      <stop offset="100%" stop-color="#1E081F"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="320" height="240" fill="url(#bg)"/>
-  <circle cx="92" cy="126" r="42" fill="#3B82F6" fill-opacity="0.28" stroke="#60A5FA" stroke-width="3"/>
-  <circle cx="160" cy="96" r="44" fill="#FFD43B" fill-opacity="0.26" stroke="#FFD43B" stroke-width="3"/>
-  <circle cx="228" cy="126" r="42" fill="#F43F5E" fill-opacity="0.28" stroke="#FB7185" stroke-width="3"/>
-  <text x="92" y="138" text-anchor="middle" font-size="40">✊</text>
-  <text x="160" y="110" text-anchor="middle" font-size="42">✋</text>
-  <text x="228" y="138" text-anchor="middle" font-size="40">✌️</text>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Radial Arena Rings -->
+  <circle cx="200" cy="150" r="120" fill="none" stroke="#FDBA74" stroke-opacity="0.25" stroke-width="3"/>
+  <circle cx="200" cy="150" r="82" fill="none" stroke="#F43F5E" stroke-opacity="0.3" stroke-width="3"/>
+  <!-- Rock Card (Left) -->
+  <g transform="translate(106,162) rotate(-14)">
+    <rect x="-48" y="-62" width="96" height="124" rx="22" fill="#431407" stroke="#FDBA74" stroke-width="4" filter="url(#glow)"/>
+    <circle cx="0" cy="-6" r="28" fill="#FB923C" stroke="#FFF7ED" stroke-width="2.5"/>
+    <path d="M-16,-6 L-6,-18 L12,-14 L18,4 L2,18 L-14,10 Z" fill="#FED7AA"/>
+  </g>
+  <!-- Paper Card (Top Center) -->
+  <g transform="translate(200,118)">
+    <rect x="-50" y="-64" width="100" height="128" rx="22" fill="#082F49" stroke="#38BDF8" stroke-width="4" filter="url(#glow)"/>
+    <rect x="-24" y="-32" width="48" height="60" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.5"/>
+    <line x1="-14" y1="-12" x2="14" y2="-12" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/>
+    <line x1="-14" y1="4" x2="14" y2="4" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/>
+    <line x1="-14" y1="20" x2="6" y2="20" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <!-- Scissors Card (Right) -->
+  <g transform="translate(294,162) rotate(14)">
+    <rect x="-48" y="-62" width="96" height="124" rx="22" fill="#4C0519" stroke="#FB7185" stroke-width="4" filter="url(#glow)"/>
+    <line x1="-18" y1="-28" x2="14" y2="14" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+    <line x1="18" y1="-28" x2="-14" y2="14" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="-15" cy="22" r="10" fill="none" stroke="#FDA4AF" stroke-width="5"/>
+    <circle cx="15" cy="22" r="10" fill="none" stroke="#FDA4AF" stroke-width="5"/>
+  </g>
+  <!-- Clash Sparks -->
+  <g fill="#FEF08A" filter="url(#glow)">
+    <polygon points="200,208 205,220 218,224 205,228 200,240 195,228 182,224 195,220"/>
+    <polygon points="88,68 91,75 98,78 91,81 88,88 85,81 78,78 85,75"/>
+    <polygon points="316,66 319,73 326,76 319,79 316,86 313,79 306,76 313,73" fill="#38BDF8"/>
+  </g>
 </svg>

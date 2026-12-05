@@ -1,24 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#065F46"/>
-      <stop offset="100%" stop-color="#022C22"/>
-    </linearGradient>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="55%" stop-color="#064E3B"/>
+      <stop offset="100%" stop-color="#011C15"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx="32%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </radialGradient>
+    <radialGradient id="obsidian" cx="32%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="50%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="320" height="240" fill="url(#bg)"/>
-  <g transform="translate(56,28)">
-    <rect x="0" y="0" width="208" height="184" rx="18" fill="#047857" stroke="#6EE7B7" stroke-width="3"/>
-    <g stroke="#064E3B" stroke-width="2" fill="#059669">
-      <rect x="14" y="14" width="45" height="39"/><rect x="59" y="14" width="45" height="39"/><rect x="104" y="14" width="45" height="39"/><rect x="149" y="14" width="45" height="39"/>
-      <rect x="14" y="53" width="45" height="39"/><rect x="59" y="53" width="45" height="39"/><rect x="104" y="53" width="45" height="39"/><rect x="149" y="53" width="45" height="39"/>
-      <rect x="14" y="92" width="45" height="39"/><rect x="59" y="92" width="45" height="39"/><rect x="104" y="92" width="45" height="39"/><rect x="149" y="92" width="45" height="39"/>
-      <rect x="14" y="131" width="45" height="39"/><rect x="59" y="131" width="45" height="39"/><rect x="104" y="131" width="45" height="39"/><rect x="149" y="131" width="45" height="39"/>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Perspective Emerald Felt Board -->
+  <g transform="translate(200,204)">
+    <polygon points="-172,-66 172,-66 206,68 -206,68" fill="#065F46" stroke="#34D399" stroke-width="4"/>
+    <g stroke="#047857" stroke-width="2.5">
+      <line x1="-88" y1="-64" x2="-104" y2="66"/>
+      <line x1="0" y1="-64" x2="0" y2="66"/>
+      <line x1="88" y1="-64" x2="104" y2="66"/>
+      <line x1="-182" y1="-22" x2="182" y2="-22"/>
+      <line x1="-194" y1="22" x2="194" y2="22"/>
     </g>
-    <circle cx="81.5" cy="72.5" r="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
-    <circle cx="126.5" cy="72.5" r="14" fill="#0F172A" stroke="#475569" stroke-width="2.5"/>
-    <circle cx="81.5" cy="111.5" r="14" fill="#0F172A" stroke="#475569" stroke-width="2.5"/>
-    <circle cx="126.5" cy="111.5" r="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
-    <circle cx="171.5" cy="72.5" r="14" fill="#0F172A" stroke="#FDE047" stroke-width="2.5"/>
-    <circle cx="126.5" cy="33.5" r="6" fill="#A7F3D0" opacity="0.8"/>
+  </g>
+  <!-- Placed Discs -->
+  <g transform="translate(110,188)">
+    <path d="M-36,0 v10 a36,13 0 0,0 72,0 v-10 z" fill="#0F172A"/>
+    <ellipse cx="0" cy="0" rx="36" ry="13" fill="url(#obsidian)" stroke="#64748B" stroke-width="2"/>
+  </g>
+  <g transform="translate(290,188)">
+    <path d="M-36,0 v10 a36,13 0 0,0 72,0 v-10 z" fill="#94A3B8"/>
+    <ellipse cx="0" cy="0" rx="36" ry="13" fill="url(#pearl)" stroke="#FFFFFF" stroke-width="2"/>
+  </g>
+  <g transform="translate(200,224)">
+    <path d="M-40,0 v10 a40,14 0 0,0 80,0 v-10 z" fill="#0F172A"/>
+    <ellipse cx="0" cy="0" rx="40" ry="14" fill="url(#obsidian)" stroke="#34D399" stroke-width="2"/>
+  </g>
+  <!-- Giant Mid-Flip Hero Disc -->
+  <circle cx="200" cy="116" r="68" fill="#34D399" opacity="0.2" filter="url(#glow)"/>
+  <path d="M126,96 A78,78 0 0,1 274,96" fill="none" stroke="#FDE047" stroke-width="4" stroke-dasharray="10 6" stroke-linecap="round" filter="url(#glow)"/>
+  <g transform="translate(200,116) rotate(-18)">
+    <ellipse cx="0" cy="0" rx="56" ry="56" fill="url(#pearl)" stroke="#FDE047" stroke-width="4"/>
+    <path d="M0,-56 A56,56 0 0,0 0,56 Z" fill="url(#obsidian)"/>
+    <ellipse cx="0" cy="0" rx="12" ry="56" fill="#34D399" opacity="0.45"/>
+  </g>
+  <!-- Sparkles -->
+  <g fill="#A7F3D0" filter="url(#glow)">
+    <polygon points="88,62 92,72 102,76 92,80 88,90 84,80 74,76 84,72"/>
+    <polygon points="316,52 319,60 327,63 319,66 316,74 313,66 305,63 313,60" fill="#FDE047"/>
   </g>
 </svg>

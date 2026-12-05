@@ -509,7 +509,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🪙",
     playersBadge: "2–8 Players",
     tagline: "3-Card Indian Flush — play Blind for half price or Seen with Chaal!",
-    image: "/assets/games/teenpatti-card-art.svg",
+    image: "/assets/games/teenpatti-card-art.jpg",
     objective: "Build the strongest 3-card hand or bluff opponents into packing!",
     howToPlay: [
       "Everyone receives 3 cards face-down (Blind).",
@@ -534,7 +534,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🃏",
     playersBadge: "1–6 Players",
     tagline: "Hit, Stand, or Double Down to beat the Dealer without busting 21!",
-    image: "/assets/games/blackjack-card-art.svg",
+    image: "/assets/games/blackjack-card-art.jpg",
     objective: "Score closer to 21 than the Dealer and build the highest bankroll!",
     howToPlay: [
       "Choose your bet ($50, $100, or $250) to deal.",

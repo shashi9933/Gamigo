@@ -1,34 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#7F1D1D"/>
-      <stop offset="100%" stop-color="#1C1917"/>
-    </linearGradient>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#991B1B"/>
+      <stop offset="55%" stop-color="#450A0A"/>
+      <stop offset="100%" stop-color="#140505"/>
+    </radialGradient>
+    <radialGradient id="rubyDisc" cx="35%" cy="25%" r="70%">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="45%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </radialGradient>
+    <radialGradient id="onyxDisc" cx="35%" cy="25%" r="70%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="50%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="320" height="240" fill="url(#bg)"/>
-  <g transform="translate(56,28)">
-    <rect x="0" y="0" width="208" height="184" rx="18" fill="#451A03" stroke="#FBBF24" stroke-width="3"/>
-    <rect x="14" y="14" width="45" height="39" fill="#FDE68A"/>
-    <rect x="59" y="14" width="45" height="39" fill="#292524"/>
-    <rect x="104" y="14" width="45" height="39" fill="#FDE68A"/>
-    <rect x="149" y="14" width="45" height="39" fill="#292524"/>
-    <rect x="14" y="53" width="45" height="39" fill="#292524"/>
-    <rect x="59" y="53" width="45" height="39" fill="#FDE68A"/>
-    <rect x="104" y="53" width="45" height="39" fill="#292524"/>
-    <rect x="149" y="53" width="45" height="39" fill="#FDE68A"/>
-    <rect x="14" y="92" width="45" height="39" fill="#FDE68A"/>
-    <rect x="59" y="92" width="45" height="39" fill="#292524"/>
-    <rect x="104" y="92" width="45" height="39" fill="#FDE68A"/>
-    <rect x="149" y="92" width="45" height="39" fill="#292524"/>
-    <rect x="14" y="131" width="45" height="39" fill="#292524"/>
-    <rect x="59" y="131" width="45" height="39" fill="#FDE68A"/>
-    <rect x="104" y="131" width="45" height="39" fill="#292524"/>
-    <rect x="149" y="131" width="45" height="39" fill="#FDE68A"/>
-    <circle cx="81.5" cy="33.5" r="14" fill="#18181B" stroke="#A1A1AA" stroke-width="2.5"/>
-    <circle cx="171.5" cy="33.5" r="14" fill="#18181B" stroke="#A1A1AA" stroke-width="2.5"/>
-    <circle cx="126.5" cy="72.5" r="14" fill="#DC2626" stroke="#FCA5A5" stroke-width="2.5"/>
-    <circle cx="81.5" cy="111.5" r="14" fill="#DC2626" stroke="#FDE047" stroke-width="3"/>
-    <path d="M74,113 L77,106 L81.5,110 L86,106 L89,113 Z" fill="#FDE047"/>
-    <circle cx="126.5" cy="150.5" r="14" fill="#DC2626" stroke="#FCA5A5" stroke-width="2.5"/>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Perspective Wood Board -->
+  <g transform="translate(200,210)">
+    <polygon points="-170,-56 170,-56 205,62 -205,62" fill="#451A03" stroke="#FBBF24" stroke-width="4"/>
+    <polygon points="-155,-44 155,-44 186,48 -186,48" fill="#FDE68A"/>
+    <polygon points="-155,-44 -52,-44 -60,2 -170,2" fill="#1C1917"/>
+    <polygon points="52,-44 155,-44 170,2 60,2" fill="#1C1917"/>
+    <polygon points="-60,2 60,2 68,48 -68,48" fill="#1C1917"/>
+  </g>
+  <!-- Kinetic Jump Trail Arc -->
+  <path d="M102,196 Q198,26 286,154" fill="none" stroke="#FDE047" stroke-width="5" stroke-dasharray="10 6" stroke-linecap="round" filter="url(#glow)"/>
+  <!-- Victim Obsidian Disc -->
+  <g transform="translate(198,184)">
+    <ellipse cx="0" cy="14" rx="44" ry="18" fill="#000" opacity="0.55"/>
+    <path d="M-42,0 v14 a42,16 0 0,0 84,0 v-14 z" fill="#0F172A" stroke="#475569" stroke-width="2"/>
+    <ellipse cx="0" cy="0" rx="42" ry="16" fill="url(#onyxDisc)" stroke="#94A3B8" stroke-width="2.5"/>
+    <ellipse cx="0" cy="0" rx="28" ry="10" fill="none" stroke="#475569" stroke-width="2"/>
+  </g>
+  <!-- Back Ruby Disc -->
+  <g transform="translate(104,205)">
+    <path d="M-36,0 v12 a36,14 0 0,0 72,0 v-12 z" fill="#881337"/>
+    <ellipse cx="0" cy="0" rx="36" ry="14" fill="url(#rubyDisc)" stroke="#FECDD3" stroke-width="2"/>
+  </g>
+  <!-- Flying Crowned King Checker -->
+  <g transform="translate(268,108) rotate(14)">
+    <ellipse cx="-14" cy="48" rx="42" ry="12" fill="#000" opacity="0.4"/>
+    <path d="M-48,14 v15 a48,18 0 0,0 96,0 v-15 z" fill="#9F1239" stroke="#FDE047" stroke-width="2.5"/>
+    <path d="M-48,-2 v16 a48,18 0 0,0 96,0 v-16 z" fill="#BE123C" stroke="#FDE047" stroke-width="2.5"/>
+    <ellipse cx="0" cy="-2" rx="48" ry="18" fill="url(#rubyDisc)" stroke="#FEF08A" stroke-width="3"/>
+    <ellipse cx="0" cy="-2" rx="33" ry="12" fill="none" stroke="#FECDD3" stroke-width="2"/>
+    <!-- Glowing Gold Crown Emblem -->
+    <path d="M-18,3 L-22,-11 L-9,-4 L0,-15 L9,-4 L22,-11 L18,3 Z" fill="#FDE047" stroke="#78350F" stroke-width="1.5" filter="url(#glow)"/>
+  </g>
+  <!-- Impact Starburst -->
+  <g fill="#FDE047" filter="url(#glow)">
+    <polygon points="310,164 315,174 326,178 315,182 310,192 305,182 294,178 305,174"/>
+    <polygon points="86,90 89,97 96,100 89,103 86,110 83,103 76,100 83,97"/>
   </g>
 </svg>
