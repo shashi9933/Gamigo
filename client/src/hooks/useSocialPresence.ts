@@ -9,6 +9,10 @@ import {
   type FriendRequest,
   type IncomingRoomSignal
 } from "../services/friendService";
+import {
+  LFG_UPDATED_EVENT,
+  loadLfgStatus
+} from "../services/communityService";
 import type { GuestProfile } from "../utils/profile";
 import { playSound, triggerHaptic } from "../utils/sound";
 
@@ -62,6 +66,8 @@ export function useSocialPresence({
     const shouldSendAvatar =
       forceAvatar || isCompactUrl || lastUploadedAvatarRef.current !== p.avatarUrl;
 
+    const lfg = loadLfgStatus();
+
     try {
       const res = await fetch("/api/social/presence", {
         method: "POST",
@@ -78,6 +84,9 @@ export function useSocialPresence({
           roomPhase: snap?.phase ?? null,
           isHost: meHost,
           isPublic: snap?.settings.isPublic !== false,
+          requireApproval: Boolean(snap?.settings.requireJoinApproval),
+          lfgTag: lfg.lfgTag,
+          lfgCategory: lfg.lfgCategory,
           playerCount: seatedCount,
           maxPlayers: snap?.settings.maxPlayers ?? 0,
           friendIds: localFriendService.getLocalFriendIds()
@@ -146,6 +155,7 @@ export function useSocialPresence({
     snapshot?.selectedGame,
     snapshot?.players.length,
     snapshot?.settings.isPublic,
+    snapshot?.settings.requireJoinApproval,
     profile.name,
     profile.avatarUrl,
     syncOnce
@@ -164,10 +174,15 @@ export function useSocialPresence({
         void syncOnce();
       }
     };
+    const onLfgChange = () => {
+      void syncOnce();
+    };
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener(LFG_UPDATED_EVENT, onLfgChange);
     return () => {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener(LFG_UPDATED_EVENT, onLfgChange);
     };
   }, [pendingJoinRoomCode, roomCode, snapshot?.phase, syncOnce]);
 

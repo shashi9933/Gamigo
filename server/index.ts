@@ -31,11 +31,17 @@ import { cryptoRandomId } from "../shared/random";
 import {
   ackHubSignals,
   cancelHubFriendRequest,
+  COMMUNITY_CHANNELS,
   confirmHubFriendship,
   getHubAvatar,
+  getHubChannelFeed,
+  getHubClubs,
   getHubLeaderboard,
+  getHubLfgPlayers,
   getHubPlayerProfile,
   getOpenPublicRooms,
+  handleHubClubAction,
+  postHubChannelMessage,
   pushHubRoomSignal,
   removeHubFriendship,
   respondHubFriendRequest,
@@ -45,6 +51,7 @@ import {
   sendHubFriendRequest,
   syncHubPresence,
   upsertHubCareerStats,
+  type CommunityChannelDef,
   type HubPresenceInput
 } from "./hub";
 
@@ -316,6 +323,26 @@ export class ArcadeRoom extends Server<Env> {
     return getHubAvatar(this.ctx.storage.sql, id);
   }
 
+  async hubGetLfgPlayers(viewerId: string) {
+    return getHubLfgPlayers(this.ctx.storage.sql, viewerId);
+  }
+
+  async hubGetChannelFeed(channelId: CommunityChannelDef["id"]) {
+    return getHubChannelFeed(this.ctx.storage.sql, channelId);
+  }
+
+  async hubPostChannelMessage(input: Parameters<typeof postHubChannelMessage>[1]) {
+    return postHubChannelMessage(this.ctx.storage.sql, input);
+  }
+
+  async hubGetClubs(viewerId: string) {
+    return getHubClubs(this.ctx.storage.sql, viewerId);
+  }
+
+  async hubClubAction(input: Parameters<typeof handleHubClubAction>[1]) {
+    return handleHubClubAction(this.ctx.storage.sql, input);
+  }
+
   // --- Room-level Join Request RPC ---
 
   async submitJoinRequest(requester: {
@@ -324,6 +351,12 @@ export class ArcadeRoom extends Server<Env> {
     avatar: string;
     avatarUrl?: string;
     color: string;
+    note?: string;
+    statsSummary?: {
+      wins: number;
+      gamesPlayed: number;
+      bestStreak: number;
+    };
   }): Promise<{
     ok: boolean;
     status: "pending" | "accepted" | "already_in_room" | "empty_room";
@@ -357,6 +390,26 @@ export class ArcadeRoom extends Server<Env> {
       };
     }
 
+    // If room is Open Instant Join (requireJoinApproval !== true) and in lobby with open seats, accept automatically!
+    const seatedCount = room.players.filter((p) => !p.isSpectator).length;
+    if (
+      !room.settings.requireJoinApproval &&
+      room.phase === "lobby" &&
+      seatedCount < room.settings.maxPlayers &&
+      room.settings.isPublic !== false
+    ) {
+      const nextApproved = new Set(approved);
+      nextApproved.add(requester.playerId);
+      room.approvedPlayerIds = Array.from(nextApproved);
+      this.persistState();
+      return {
+        ok: true,
+        status: "accepted",
+        roomCode: room.roomCode,
+        game: room.selectedGame
+      };
+    }
+
     const current = (room.joinRequests ?? []).filter(
       (r) => r.status === "pending" && r.playerId !== requester.playerId
     );
@@ -368,10 +421,14 @@ export class ArcadeRoom extends Server<Env> {
       avatarUrl: requester.avatarUrl?.slice(0, 256),
       color: requester.color.slice(0, 24),
       requestedAt: Date.now(),
-      status: "pending"
+      status: "pending",
+      ...(requester.note?.trim() ? { note: requester.note.trim().slice(0, 80) } : {}),
+      ...(requester.statsSummary ? { statsSummary: requester.statsSummary } : {})
     };
     room.joinRequests = [...current.slice(-14), req];
-    this.pushSystemChat(`${requester.name} requested to join the room.`);
+    this.pushSystemChat(
+      `${requester.name} requested to join${req.note ? `: "${req.note}"` : " the room"}.`
+    );
     this.persistState();
     this.broadcastSync();
     return {
@@ -1603,10 +1660,29 @@ export default {
           avatar?: string;
           avatarUrl?: string;
           color?: string;
+          note?: string;
+          statsSummary?: { wins: number; gamesPlayed: number; bestStreak: number };
         };
         const code = body.roomCode?.trim().toUpperCase();
         if (!code || !body.playerId || !body.name) {
           return Response.json({ error: "Missing roomCode or requester" }, { status: 400 });
+        }
+        // Enrich requester stats from Hub if client didn't supply them
+        let statsSummary = body.statsSummary;
+        if (!statsSummary) {
+          try {
+            const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+            const prof = await hub.hubGetPlayerProfile(body.playerId);
+            if (prof) {
+              statsSummary = {
+                wins: prof.totalWins,
+                gamesPlayed: prof.totalGames,
+                bestStreak: prof.bestStreak
+              };
+            }
+          } catch {
+            // Optional enrichment
+          }
         }
         const roomStub = await getServerByName(env.ArcadeRoom, code);
         const res = await roomStub.submitJoinRequest({
@@ -1614,11 +1690,100 @@ export default {
           name: body.name,
           avatar: body.avatar ?? "😎",
           avatarUrl: body.avatarUrl,
-          color: body.color ?? "#6366f1"
+          color: body.color ?? "#6366f1",
+          note: body.note,
+          statsSummary
         });
         return Response.json(res);
       } catch {
         return Response.json({ ok: false, error: "Could not reach room" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/community/channels" && request.method === "GET") {
+      const ch = (url.searchParams.get("channel") ?? "general") as CommunityChannelDef["id"];
+      const validCh = COMMUNITY_CHANNELS.some((c) => c.id === ch) ? ch : "general";
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const messages = await hub.hubGetChannelFeed(validCh);
+        return Response.json({ ok: true, channels: COMMUNITY_CHANNELS, activeChannel: validCh, messages });
+      } catch {
+        return Response.json({ ok: false, channels: COMMUNITY_CHANNELS, activeChannel: validCh, messages: [] });
+      }
+    }
+
+    if (url.pathname === "/api/community/messages" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          channelId?: CommunityChannelDef["id"];
+          kind?: "text" | "lfg_room";
+          authorId?: string;
+          authorName?: string;
+          authorAvatar?: string;
+          text?: string;
+          roomCode?: string;
+          game?: GameId;
+          maxPlayers?: number;
+          requireApproval?: boolean;
+        };
+        if (!body.authorId || !body.authorName) {
+          return Response.json({ ok: false, error: "Missing author" }, { status: 400 });
+        }
+        const validCh = COMMUNITY_CHANNELS.some((c) => c.id === body.channelId)
+          ? body.channelId!
+          : "general";
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const res = await hub.hubPostChannelMessage({
+          channelId: validCh,
+          kind: body.kind === "lfg_room" ? "lfg_room" : "text",
+          authorId: body.authorId,
+          authorName: body.authorName,
+          authorAvatar: body.authorAvatar ?? "/assets/avatars/avatar-default.jpg",
+          text: body.text ?? "",
+          roomCode: body.roomCode,
+          game: body.game,
+          maxPlayers: body.maxPlayers,
+          requireApproval: body.requireApproval
+        });
+        return Response.json(res, { status: res.ok ? 200 : 429 });
+      } catch {
+        return Response.json({ ok: false, error: "Failed to post message" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/community/lfg" && request.method === "GET") {
+      const viewerId = url.searchParams.get("viewerId") ?? "";
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const [players, openRooms] = await Promise.all([
+          hub.hubGetLfgPlayers(viewerId),
+          hub.hubGetOpenRooms(viewerId)
+        ]);
+        return Response.json({ ok: true, players, openRooms });
+      } catch {
+        return Response.json({ ok: false, players: [], openRooms: [] });
+      }
+    }
+
+    if (url.pathname === "/api/community/clubs" && request.method === "GET") {
+      const viewerId = url.searchParams.get("viewerId") ?? "";
+      try {
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const clubs = await hub.hubGetClubs(viewerId);
+        return Response.json({ ok: true, clubs });
+      } catch {
+        return Response.json({ ok: false, clubs: [] });
+      }
+    }
+
+    if (url.pathname === "/api/community/clubs" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as Parameters<typeof handleHubClubAction>[1];
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const res = await hub.hubClubAction(body);
+        return Response.json(res, { status: res.ok ? 200 : 400 });
+      } catch {
+        return Response.json({ ok: false, error: "Club action failed" }, { status: 500 });
       }
     }
 

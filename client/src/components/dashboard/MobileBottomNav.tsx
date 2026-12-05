@@ -1,7 +1,7 @@
 import { BarChart3, Gamepad2, Home, Users } from "lucide-react";
 import { Badge } from "../common/Badge";
 
-export type NavTab = "home" | "games" | "stats" | "friends" | "settings";
+export type NavTab = "home" | "games" | "lounge" | "stats" | "friends" | "settings";
 
 interface MobileBottomNavProps {
   activeTab: NavTab;

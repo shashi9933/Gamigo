@@ -135,6 +135,12 @@ export interface RoomJoinRequest {
   color: string;
   requestedAt: number;
   status: "pending" | "accepted" | "rejected";
+  note?: string;
+  statsSummary?: {
+    wins: number;
+    gamesPlayed: number;
+    bestStreak: number;
+  };
 }
 
 export interface RoomSnapshot {
@@ -315,7 +321,8 @@ export const ClientMessageSchema = v.variant("type", [
       turnTimerSeconds: v.optional(v.picklist([0, 10, 15, 30, 60])),
       allowSpectators: v.optional(v.boolean()),
       autoBotOnDisconnect: v.optional(v.boolean()),
-      isPublic: v.optional(v.boolean())
+      isPublic: v.optional(v.boolean()),
+      requireJoinApproval: v.optional(v.boolean())
     })
   }),
   v.object({

@@ -54,6 +54,7 @@ export interface RoomSettings {
   allowSpectators: boolean;
   autoBotOnDisconnect: boolean;
   isPublic?: boolean;
+  requireJoinApproval?: boolean;
 }
 
 export interface GameModule<

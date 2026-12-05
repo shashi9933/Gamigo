@@ -2,8 +2,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import {
+  getHubChannelFeed,
+  getHubClubs,
+  getHubLfgPlayers,
   getHubPlayerProfile,
   getOpenPublicRooms,
+  handleHubClubAction,
+  postHubChannelMessage,
   syncHubPresence,
   upsertHubCareerStats
 } from "./hub";
@@ -192,5 +197,114 @@ describe("Hub Presence Avatar Persistence", () => {
     expect(rooms[0]?.roomCode).toBe("OPEN11");
     expect(rooms[0]?.game).toBe("uno");
     expect(rooms[0]?.playerCount).toBe(2);
+  });
+
+  it("syncs live room seats in community channels, tracks LFG beacons, and manages club approvals", () => {
+    const sql = createTestSqlStorage();
+
+    syncHubPresence(sql, {
+      playerId: "p_host",
+      name: "HostPro",
+      avatar: "🎭",
+      color: "#ec4899",
+      status: "in-room",
+      roomCode: "MAF999",
+      game: "mafia",
+      roomPhase: "lobby",
+      isHost: true,
+      isPublic: true,
+      requireApproval: true,
+      playerCount: 5,
+      maxPlayers: 8
+    });
+
+    syncHubPresence(sql, {
+      playerId: "p_lfg",
+      name: "ReadySam",
+      avatar: "🎮",
+      color: "#22d3ee",
+      status: "online",
+      lfgTag: "Mafia / Imposter · Mic On",
+      lfgCategory: "deduction"
+    });
+
+    upsertHubCareerStats(sql, {
+      playerId: "p_lfg",
+      name: "ReadySam",
+      avatar: "🎮",
+      avatarUrl: "/assets/avatars/avatar-default.jpg",
+      totalWins: 14,
+      totalGames: 22,
+      totalPoints: 1850,
+      bestStreak: 4,
+      coins: 1500
+    });
+
+    const postRes = postHubChannelMessage(sql, {
+      channelId: "deduction",
+      kind: "lfg_room",
+      authorId: "p_host",
+      authorName: "HostPro",
+      authorAvatar: "/assets/avatars/avatar-default.jpg",
+      text: "Need 3 more for Mafia with voice!",
+      roomCode: "MAF999",
+      game: "mafia",
+      maxPlayers: 8,
+      requireApproval: true
+    });
+    expect(postRes.ok).toBe(true);
+
+    const feed = getHubChannelFeed(sql, "deduction");
+    expect(feed).toHaveLength(1);
+    expect(feed[0]?.liveRoomOpen).toBe(true);
+    expect(feed[0]?.livePlayerCount).toBe(5);
+    expect(feed[0]?.liveMaxPlayers).toBe(8);
+    expect(feed[0]?.requireApproval).toBe(true);
+
+    const lfg = getHubLfgPlayers(sql, "p_host");
+    expect(lfg).toHaveLength(1);
+    expect(lfg[0]?.lfgTag).toBe("Mafia / Imposter · Mic On");
+    expect(lfg[0]?.totalWins).toBe(14);
+
+    // Club request-to-join & approval flow
+    const created = handleHubClubAction(sql, {
+      action: "create",
+      playerId: "p_host",
+      name: "HostPro",
+      avatar: "/assets/avatars/avatar-default.jpg",
+      clubName: "Midnight Mafia",
+      emoji: "🕶️",
+      description: "Daily 8-player Mafia & Imposter lobbies",
+      category: "deduction",
+      joinMode: "request"
+    });
+    expect(created.ok).toBe(true);
+    expect(created.clubId).toBeTruthy();
+
+    const joinReq = handleHubClubAction(sql, {
+      action: "join",
+      clubId: created.clubId!,
+      playerId: "p_lfg",
+      name: "ReadySam",
+      avatar: "/assets/avatars/avatar-default.jpg",
+      note: "I have mic!"
+    });
+    expect(joinReq.status).toBe("pending");
+
+    const ownerClubs = getHubClubs(sql, "p_host");
+    expect(ownerClubs[0]?.pendingRequests).toHaveLength(1);
+    expect(ownerClubs[0]?.pendingRequests[0]?.note).toBe("I have mic!");
+
+    const approved = handleHubClubAction(sql, {
+      action: "respond_request",
+      requestId: ownerClubs[0]!.pendingRequests[0]!.id,
+      viewerId: "p_host",
+      accept: true
+    });
+    expect(approved.status).toBe("accepted");
+
+    const updatedClubs = getHubClubs(sql, "p_lfg");
+    expect(updatedClubs[0]?.isMember).toBe(true);
+    expect(updatedClubs[0]?.memberCount).toBe(2);
   });
 });

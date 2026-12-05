@@ -9,10 +9,13 @@ import {
   Clock,
   Gamepad2,
   Globe,
+  Hash,
   Home as HomeIcon,
+  MessageSquare,
   QrCode,
   Search,
   Settings as SettingsIcon,
+  Shield,
   Shuffle,
   Sparkles,
   Users
@@ -57,6 +60,7 @@ import { BottomSheet } from "../components/common/BottomSheet";
 import { GameRulesModal } from "../components/common/GameRulesModal";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
+import { CommunityLounge } from "./CommunityLounge";
 import { Friends, type FriendFilterMode } from "./Friends";
 import { Stats } from "./Stats";
 
@@ -76,6 +80,7 @@ export function Home({
   onJoinRoom
 }: HomeProps) {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [loungeInitialSection, setLoungeInitialSection] = useState<"channels" | "arena" | "clubs">("channels");
   const [friendsInitialSection, setFriendsInitialSection] = useState<"friends" | "requests">("friends");
   const [friendsInitialFilter, setFriendsInitialFilter] = useState<FriendFilterMode>("all");
 
@@ -281,6 +286,7 @@ export function Home({
               [
                 { id: "home", label: "Home", icon: HomeIcon },
                 { id: "games", label: "Our Games", icon: Gamepad2 },
+                { id: "lounge", label: "Lounge & LFG", icon: MessageSquare },
                 { id: "stats", label: "Stats & Ranks", icon: BarChart3 },
                 { id: "friends", label: "Friends", icon: Users, badge: requests.length },
                 { id: "settings", label: "Settings", icon: SettingsIcon }
@@ -379,6 +385,66 @@ export function Home({
                   navigateTab("friends");
                 }}
               />
+
+              {/* Community Lounge Quick-Access Banner (Channels, Public Arena & Clubs) */}
+              <div className="mx-3 mt-3 rounded-3xl border border-[#BD83FF]/35 bg-gradient-to-r from-[#2D1057] via-[#1E144D] to-[#0D2E49] p-3 shadow-lg">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+                      <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#19E58B]" />
+                      <span>Gamito Community Lounge</span>
+                    </p>
+                    <p className="text-[11px] font-medium text-[#D8C9EA]">
+                      Find players, post LFG tables &amp; join Request-to-Play rooms
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoungeInitialSection("channels");
+                      navigateTab("lounge");
+                    }}
+                    className="shrink-0 rounded-xl bg-[#19E58B] px-3 py-1.5 text-[11px] font-black text-[#05291C] shadow active:scale-95"
+                  >
+                    Open Lounge
+                  </button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoungeInitialSection("channels");
+                      navigateTab("lounge");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-white/20"
+                  >
+                    <Hash className="h-3 w-3 text-[#FFD43B]" />
+                    <span>5 Game Channels</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoungeInitialSection("arena");
+                      navigateTab("lounge");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-white/20"
+                  >
+                    <Globe className="h-3 w-3 text-[#19E58B]" />
+                    <span>Public Arena &amp; LFG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoungeInitialSection("clubs");
+                      navigateTab("lounge");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-white/20"
+                  >
+                    <Shield className="h-3 w-3 text-[#BD83FF]" />
+                    <span>Squads &amp; Clubs</span>
+                  </button>
+                </div>
+              </div>
 
               <GameCarousel
                 winsByGame={winsByGame}
@@ -536,6 +602,18 @@ export function Home({
             </main>
           )}
 
+          {activeTab === "lounge" && (
+            <CommunityLounge
+              profile={profile}
+              stats={stats}
+              initialSection={loungeInitialSection}
+              onBack={() => navigateTab("home")}
+              onJoinRoom={onJoinRoom}
+              onCreatePublicRoom={(g) => launchNewRoom(g, false, 0)}
+              onMarkPendingJoinRoom={onMarkPendingJoinRoom}
+            />
+          )}
+
           {activeTab === "stats" && (
             <Stats
               stats={stats}
@@ -555,6 +633,10 @@ export function Home({
               initialView={friendsInitialSection}
               initialFilter={friendsInitialFilter}
               onBack={() => setActiveTab("home")}
+              onOpenLounge={() => {
+                setLoungeInitialSection("channels");
+                navigateTab("lounge");
+              }}
               onOpenAddFriend={() => setShowAddFriendSheet(true)}
               onAcceptRequest={acceptRequest}
               onRejectRequest={rejectRequest}

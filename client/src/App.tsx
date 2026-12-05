@@ -671,6 +671,63 @@ export function App() {
 
   return (
     <div className="game-screen flex flex-col overflow-x-hidden overflow-y-auto">
+      {isHost && inGameView && (snapshot.joinRequests?.length ?? 0) > 0 && (
+        <div className="fixed left-1/2 top-14 z-[85] w-[min(94vw,420px)] -translate-x-1/2 space-y-1.5 rounded-2xl border-2 border-[#FFD43B] bg-[#230D40]/95 p-2.5 text-xs text-white shadow-2xl backdrop-blur">
+          <p className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wider text-[#FFD43B]">
+            <DoorOpen className="h-3.5 w-3.5" />
+            <span>Incoming Room Join Request ({snapshot.joinRequests!.length})</span>
+          </p>
+          {snapshot.joinRequests!.slice(0, 2).map((req) => (
+            <div
+              key={req.id}
+              className="flex items-center justify-between gap-2 rounded-xl bg-black/40 px-2.5 py-1.5"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <img
+                  src={req.avatarUrl || "/assets/avatars/avatar-default.jpg"}
+                  alt={req.name}
+                  className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-[#FFD43B]"
+                />
+                <div className="min-w-0">
+                  <p className="truncate font-extrabold text-white">
+                    {req.name}
+                    {req.statsSummary && (
+                      <span className="ml-1.5 text-[10px] font-bold text-[#FFD43B]">
+                        {req.statsSummary.wins}W · {req.statsSummary.gamesPlayed}G
+                      </span>
+                    )}
+                  </p>
+                  {req.note && (
+                    <p className="truncate text-[10px] text-[#E9D5FF]">
+                      &ldquo;{req.note}&rdquo;
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    send({ type: "respond_join_request", requestId: req.id, accept: true })
+                  }
+                  className="rounded-lg bg-[#12C879] px-2.5 py-1 text-[10.5px] font-black text-[#052918]"
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    send({ type: "respond_join_request", requestId: req.id, accept: false })
+                  }
+                  className="rounded-lg bg-rose-500/25 px-2 py-1 text-[10.5px] font-bold text-rose-200"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {inGameView ? (
         <>
           <GameHeader

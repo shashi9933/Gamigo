@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { ArrowLeft, Globe, UserPlus } from "lucide-react";
 import type { Friend, FriendRequest, FriendStatus } from "../services/friendService";
 import { FriendList } from "../components/friends/FriendList";
 import { FriendRequests } from "../components/friends/FriendRequests";
@@ -16,6 +16,7 @@ interface FriendsViewProps {
   initialView?: "friends" | "requests";
   initialFilter?: FriendFilterMode;
   onBack: () => void;
+  onOpenLounge?: () => void;
   onOpenAddFriend: () => void;
   onAcceptRequest: (id: string) => Promise<void>;
   onRejectRequest: (id: string) => Promise<void>;
@@ -39,6 +40,7 @@ export function Friends({
   initialView = "friends",
   initialFilter = "all",
   onBack,
+  onOpenLounge,
   onOpenAddFriend,
   onAcceptRequest,
   onRejectRequest,
@@ -93,14 +95,26 @@ export function Friends({
           <h1 className="font-display text-2xl font-bold text-white">Friends</h1>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAddFriend}
-          className="inline-flex items-center gap-1.5 rounded-2xl bg-[#FF9E24] px-3.5 py-2 text-xs font-extrabold text-[#170B2B] shadow active:scale-95"
-        >
-          <UserPlus className="h-4 w-4" />
-          Add Friend
-        </button>
+        <div className="flex items-center gap-1.5">
+          {onOpenLounge && (
+            <button
+              type="button"
+              onClick={onOpenLounge}
+              className="inline-flex items-center gap-1 rounded-2xl border border-[#BD83FF]/45 bg-[#34145B] px-3 py-2 text-xs font-extrabold text-white shadow active:scale-95"
+            >
+              <Globe className="h-3.5 w-3.5 text-[#19E58B]" />
+              <span>Lounge</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenAddFriend}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#FF9E24] px-3.5 py-2 text-xs font-extrabold text-[#170B2B] shadow active:scale-95"
+          >
+            <UserPlus className="h-4 w-4" />
+            Add Friend
+          </button>
+        </div>
       </div>
 
       {/* Section Switcher: All Friends vs Requests */}

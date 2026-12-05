@@ -16,6 +16,9 @@ export interface HubPresenceInput {
   roomPhase?: string | null;
   isHost?: boolean;
   isPublic?: boolean;
+  requireApproval?: boolean;
+  lfgTag?: string | null;
+  lfgCategory?: string | null;
   playerCount?: number;
   maxPlayers?: number;
   friendIds?: string[];
@@ -29,7 +32,112 @@ export interface OpenPublicRoom {
   hostAvatar: string;
   playerCount: number;
   maxPlayers: number;
+  requireApproval?: boolean;
   updatedAt: number;
+}
+
+export interface CommunityChannelDef {
+  id: "general" | "deduction" | "cards" | "duels" | "party";
+  slug: string;
+  title: string;
+  emoji: string;
+  description: string;
+}
+
+export const COMMUNITY_CHANNELS: CommunityChannelDef[] = [
+  {
+    id: "general",
+    slug: "#general-lounge",
+    title: "General Lounge",
+    emoji: "🌐",
+    description: "All games, chill chat & open lobbies"
+  },
+  {
+    id: "deduction",
+    slug: "#social-deduction",
+    title: "Deduction",
+    emoji: "🎭",
+    description: "Imposter, Mafia, Werewolf & Spyfall squads"
+  },
+  {
+    id: "cards",
+    slug: "#card-tables",
+    title: "Card Tables",
+    emoji: "🃏",
+    description: "Poker, Teen Patti, Bluff, UNO & Blackjack"
+  },
+  {
+    id: "duels",
+    slug: "#1v1-arena",
+    title: "1v1 Arena",
+    emoji: "⚔️",
+    description: "Chess, Checkers, Carrom, Battleship & Othello"
+  },
+  {
+    id: "party",
+    slug: "#party-word",
+    title: "Party & Word",
+    emoji: "🎲",
+    description: "Scribble, Ludo, Dominoes, Wordle & Crossplay"
+  }
+];
+
+export interface ChannelMessageRecord {
+  id: string;
+  channelId: CommunityChannelDef["id"];
+  kind: "text" | "lfg_room";
+  authorId: string;
+  authorName: string;
+  authorAvatar: string;
+  text: string;
+  roomCode?: string;
+  game?: GameId;
+  maxPlayers?: number;
+  livePlayerCount?: number;
+  liveMaxPlayers?: number;
+  liveRoomOpen?: boolean;
+  requireApproval?: boolean;
+  createdAt: number;
+}
+
+export interface HubLfgPlayer {
+  playerId: string;
+  name: string;
+  avatar: string;
+  lfgTag: string;
+  lfgCategory: string;
+  totalWins: number;
+  totalGames: number;
+  bestStreak: number;
+  updatedAt: number;
+}
+
+export interface ClubJoinRequestRecord {
+  id: string;
+  clubId: string;
+  playerId: string;
+  name: string;
+  avatar: string;
+  note: string;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: number;
+}
+
+export interface ClubRecord {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  category: string;
+  joinMode: "open" | "request";
+  ownerId: string;
+  ownerName: string;
+  memberCount: number;
+  isMember: boolean;
+  isOwner: boolean;
+  hasPendingRequest: boolean;
+  pendingRequests: ClubJoinRequestRecord[];
+  createdAt: number;
 }
 
 export interface HubFriendSnapshot {
@@ -105,6 +213,73 @@ export function ensureHubSchema(sql: SqlStorage): void {
   } catch {
     // Column already exists on newer tables
   }
+  try {
+    sql.exec(`ALTER TABLE hub_presence ADD COLUMN require_approval INTEGER NOT NULL DEFAULT 0`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    sql.exec(`ALTER TABLE hub_presence ADD COLUMN lfg_tag TEXT`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    sql.exec(`ALTER TABLE hub_presence ADD COLUMN lfg_category TEXT`);
+  } catch {
+    // Column already exists
+  }
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_channel_messages (
+      id TEXT PRIMARY KEY,
+      channel_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      author_avatar TEXT NOT NULL,
+      text TEXT NOT NULL,
+      room_code TEXT,
+      game TEXT,
+      max_players INTEGER,
+      require_approval INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    )
+  `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_clubs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      emoji TEXT NOT NULL,
+      description TEXT NOT NULL,
+      category TEXT NOT NULL,
+      join_mode TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      owner_name TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_club_members (
+      club_id TEXT NOT NULL,
+      player_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      avatar_url TEXT NOT NULL,
+      role TEXT NOT NULL,
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (club_id, player_id)
+    )
+  `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_club_requests (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL,
+      player_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      avatar_url TEXT NOT NULL,
+      note TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `);
   sql.exec(`
     CREATE TABLE IF NOT EXISTS hub_friend_requests (
       id TEXT PRIMARY KEY,
@@ -209,8 +384,8 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
   sql.exec(
     `INSERT INTO hub_presence (
        player_id, friend_code, name, avatar, avatar_url, color,
-       status, room_code, game, room_phase, is_host, is_public, player_count, max_players, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       status, room_code, game, room_phase, is_host, is_public, require_approval, lfg_tag, lfg_category, player_count, max_players, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(player_id) DO UPDATE SET
        friend_code = excluded.friend_code,
        name = excluded.name,
@@ -223,6 +398,9 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
        room_phase = excluded.room_phase,
        is_host = excluded.is_host,
        is_public = excluded.is_public,
+       require_approval = excluded.require_approval,
+       lfg_tag = excluded.lfg_tag,
+       lfg_category = excluded.lfg_category,
        player_count = excluded.player_count,
        max_players = excluded.max_players,
        updated_at = excluded.updated_at`,
@@ -238,6 +416,9 @@ export function syncHubPresence(sql: SqlStorage, input: HubPresenceInput) {
     input.roomPhase ?? null,
     input.isHost ? 1 : 0,
     input.isPublic === false ? 0 : 1,
+    input.requireApproval ? 1 : 0,
+    input.lfgTag ? input.lfgTag.slice(0, 48) : null,
+    input.lfgCategory ? input.lfgCategory.slice(0, 24) : null,
     Math.max(0, Math.floor(input.playerCount ?? 0)),
     Math.max(0, Math.floor(input.maxPlayers ?? 0)),
     now
@@ -375,9 +556,10 @@ export function getOpenPublicRooms(sql: SqlStorage, viewerId: string): OpenPubli
       game: string | null;
       player_count: number;
       max_players: number;
+      require_approval: number;
       updated_at: number;
     }>(
-      `SELECT player_id, name, avatar_url, room_code, game, player_count, max_players, updated_at
+      `SELECT player_id, name, avatar_url, room_code, game, player_count, max_players, require_approval, updated_at
        FROM hub_presence
        WHERE status = 'in-room'
          AND room_phase = 'lobby'
@@ -389,7 +571,7 @@ export function getOpenPublicRooms(sql: SqlStorage, viewerId: string): OpenPubli
          AND updated_at >= ?
          AND player_id != ?
        ORDER BY updated_at DESC
-       LIMIT 16`,
+       LIMIT 24`,
       minFresh,
       viewerId
     )
@@ -409,6 +591,7 @@ export function getOpenPublicRooms(sql: SqlStorage, viewerId: string): OpenPubli
       hostAvatar: sanitizeAvatarUrl(r.avatar_url),
       playerCount: Math.max(1, r.player_count),
       maxPlayers: r.max_players,
+      requireApproval: Boolean(r.require_approval),
       updatedAt: r.updated_at
     });
   }
@@ -796,4 +979,450 @@ export function getHubAvatar(
     )
     .toArray()[0];
   return row ?? null;
+}
+
+// --- Community Channels, LFG Beacons & Clubs ---
+
+export function getHubLfgPlayers(sql: SqlStorage, viewerId: string): HubLfgPlayer[] {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const minFresh = now - PRESENCE_TTL_MS;
+  const rows = sql
+    .exec<{
+      player_id: string;
+      name: string;
+      avatar_url: string;
+      lfg_tag: string;
+      lfg_category: string | null;
+      updated_at: number;
+      total_wins: number | null;
+      total_games: number | null;
+      best_streak: number | null;
+    }>(
+      `SELECT p.player_id, p.name, p.avatar_url, p.lfg_tag, p.lfg_category, p.updated_at,
+              s.total_wins, s.total_games, s.best_streak
+       FROM hub_presence p
+       LEFT JOIN hub_career_stats s ON s.player_id = p.player_id
+       WHERE p.lfg_tag IS NOT NULL
+         AND p.lfg_tag != ''
+         AND p.updated_at >= ?
+         AND p.player_id != ?
+       ORDER BY p.updated_at DESC
+       LIMIT 30`,
+      minFresh,
+      viewerId
+    )
+    .toArray();
+
+  return rows.map((r) => ({
+    playerId: r.player_id,
+    name: r.name,
+    avatar: sanitizeAvatarUrl(r.avatar_url),
+    lfgTag: r.lfg_tag,
+    lfgCategory: r.lfg_category ?? "general",
+    totalWins: r.total_wins ?? 0,
+    totalGames: r.total_games ?? 0,
+    bestStreak: r.best_streak ?? 0,
+    updatedAt: r.updated_at
+  }));
+}
+
+export function getHubChannelFeed(
+  sql: SqlStorage,
+  channelId: CommunityChannelDef["id"]
+): ChannelMessageRecord[] {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const minFresh = now - PRESENCE_TTL_MS;
+
+  const liveRoomRows = sql
+    .exec<{
+      room_code: string;
+      player_count: number;
+      max_players: number;
+      room_phase: string | null;
+      require_approval: number;
+    }>(
+      `SELECT room_code, player_count, max_players, room_phase, require_approval
+       FROM hub_presence
+       WHERE is_host = 1 AND room_code IS NOT NULL AND updated_at >= ?`,
+      minFresh
+    )
+    .toArray();
+
+  const liveRoomMap = new Map(
+    liveRoomRows.map((r) => [
+      r.room_code.toUpperCase(),
+      {
+        playerCount: Math.max(1, r.player_count),
+        maxPlayers: r.max_players,
+        isOpen: r.room_phase === "lobby" && r.player_count < r.max_players,
+        requireApproval: Boolean(r.require_approval)
+      }
+    ])
+  );
+
+  const rows = sql
+    .exec<{
+      id: string;
+      channel_id: string;
+      kind: string;
+      author_id: string;
+      author_name: string;
+      author_avatar: string;
+      text: string;
+      room_code: string | null;
+      game: string | null;
+      max_players: number | null;
+      require_approval: number;
+      created_at: number;
+    }>(
+      `SELECT id, channel_id, kind, author_id, author_name, author_avatar,
+              text, room_code, game, max_players, require_approval, created_at
+       FROM hub_channel_messages
+       WHERE channel_id = ?
+       ORDER BY created_at DESC
+       LIMIT 60`,
+      channelId
+    )
+    .toArray()
+    .reverse();
+
+  return rows.map((r) => {
+    const code = r.room_code ? r.room_code.toUpperCase() : undefined;
+    const live = code ? liveRoomMap.get(code) : undefined;
+    return {
+      id: r.id,
+      channelId: r.channel_id as CommunityChannelDef["id"],
+      kind: r.kind === "lfg_room" ? "lfg_room" : "text",
+      authorId: r.author_id,
+      authorName: r.author_name,
+      authorAvatar: sanitizeAvatarUrl(r.author_avatar),
+      text: r.text,
+      ...(code ? { roomCode: code } : {}),
+      ...(r.game ? { game: r.game as GameId } : {}),
+      ...(r.max_players ? { maxPlayers: r.max_players } : {}),
+      ...(live
+        ? {
+            livePlayerCount: live.playerCount,
+            liveMaxPlayers: live.maxPlayers,
+            liveRoomOpen: live.isOpen,
+            requireApproval: live.requireApproval
+          }
+        : r.kind === "lfg_room"
+          ? { liveRoomOpen: false, requireApproval: Boolean(r.require_approval) }
+          : {}),
+      createdAt: r.created_at
+    };
+  });
+}
+
+export function postHubChannelMessage(
+  sql: SqlStorage,
+  input: {
+    channelId: CommunityChannelDef["id"];
+    kind: "text" | "lfg_room";
+    authorId: string;
+    authorName: string;
+    authorAvatar: string;
+    text: string;
+    roomCode?: string;
+    game?: GameId;
+    maxPlayers?: number;
+    requireApproval?: boolean;
+  }
+): { ok: boolean; id?: string; error?: string } {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const cleanText = input.text.trim().slice(0, 220);
+  if (!cleanText && input.kind === "text") {
+    return { ok: false, error: "Message cannot be empty." };
+  }
+
+  // Anti-spam cooldown (1.2s between messages from the same player)
+  const lastRow = sql
+    .exec<{ created_at: number }>(
+      `SELECT created_at FROM hub_channel_messages WHERE author_id = ? ORDER BY created_at DESC LIMIT 1`,
+      input.authorId
+    )
+    .toArray()[0];
+  if (lastRow && now - lastRow.created_at < 1200) {
+    return { ok: false, error: "Wait a moment before sending another message." };
+  }
+
+  const id = `cmsg_${cryptoRandomId(8)}`;
+  sql.exec(
+    `INSERT INTO hub_channel_messages (
+       id, channel_id, kind, author_id, author_name, author_avatar,
+       text, room_code, game, max_players, require_approval, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    input.channelId,
+    input.kind,
+    input.authorId.slice(0, 64),
+    input.authorName.slice(0, 24),
+    sanitizeAvatarUrl(input.authorAvatar),
+    cleanText || `Looking for players!`,
+    input.roomCode ? input.roomCode.trim().toUpperCase().slice(0, 12) : null,
+    input.game ?? null,
+    input.maxPlayers ? Math.max(2, Math.min(20, Math.floor(input.maxPlayers))) : null,
+    input.requireApproval ? 1 : 0,
+    now
+  );
+
+  // Keep latest 80 messages per channel
+  sql.exec(
+    `DELETE FROM hub_channel_messages
+     WHERE channel_id = ? AND id NOT IN (
+       SELECT id FROM hub_channel_messages WHERE channel_id = ? ORDER BY created_at DESC LIMIT 80
+     )`,
+    input.channelId,
+    input.channelId
+  );
+
+  return { ok: true, id };
+}
+
+export function getHubClubs(sql: SqlStorage, viewerId: string): ClubRecord[] {
+  ensureHubSchema(sql);
+  const clubRows = sql
+    .exec<{
+      id: string;
+      name: string;
+      emoji: string;
+      description: string;
+      category: string;
+      join_mode: string;
+      owner_id: string;
+      owner_name: string;
+      created_at: number;
+    }>(`SELECT id, name, emoji, description, category, join_mode, owner_id, owner_name, created_at FROM hub_clubs ORDER BY created_at DESC LIMIT 40`)
+    .toArray();
+
+  const memberCounts = new Map<string, number>();
+  const myClubIds = new Set<string>();
+  const memberRows = sql
+    .exec<{ club_id: string; player_id: string }>(`SELECT club_id, player_id FROM hub_club_members`)
+    .toArray();
+  for (const m of memberRows) {
+    memberCounts.set(m.club_id, (memberCounts.get(m.club_id) ?? 0) + 1);
+    if (m.player_id === viewerId) myClubIds.add(m.club_id);
+  }
+
+  const pendingReqRows = sql
+    .exec<{
+      id: string;
+      club_id: string;
+      player_id: string;
+      name: string;
+      avatar_url: string;
+      note: string;
+      status: string;
+      created_at: number;
+    }>(`SELECT id, club_id, player_id, name, avatar_url, note, status, created_at FROM hub_club_requests WHERE status = 'pending' ORDER BY created_at DESC`)
+    .toArray();
+
+  return clubRows.map((c) => {
+    const isOwner = c.owner_id === viewerId;
+    const clubPending = pendingReqRows.filter((r) => r.club_id === c.id);
+    return {
+      id: c.id,
+      name: c.name,
+      emoji: c.emoji,
+      description: c.description,
+      category: c.category,
+      joinMode: c.join_mode === "request" ? "request" : "open",
+      ownerId: c.owner_id,
+      ownerName: c.owner_name,
+      memberCount: memberCounts.get(c.id) ?? 1,
+      isMember: myClubIds.has(c.id),
+      isOwner,
+      hasPendingRequest: clubPending.some((r) => r.player_id === viewerId),
+      pendingRequests: isOwner
+        ? clubPending.map((r) => ({
+            id: r.id,
+            clubId: r.club_id,
+            playerId: r.player_id,
+            name: r.name,
+            avatar: sanitizeAvatarUrl(r.avatar_url),
+            note: r.note,
+            status: "pending",
+            createdAt: r.created_at
+          }))
+        : [],
+      createdAt: c.created_at
+    };
+  });
+}
+
+export function handleHubClubAction(
+  sql: SqlStorage,
+  input:
+    | {
+        action: "create";
+        playerId: string;
+        name: string;
+        avatar: string;
+        clubName: string;
+        emoji: string;
+        description: string;
+        category: string;
+        joinMode: "open" | "request";
+      }
+    | {
+        action: "join";
+        clubId: string;
+        playerId: string;
+        name: string;
+        avatar: string;
+        note?: string;
+      }
+    | {
+        action: "leave";
+        clubId: string;
+        playerId: string;
+      }
+    | {
+        action: "respond_request";
+        requestId: string;
+        viewerId: string;
+        accept: boolean;
+      }
+): { ok: boolean; status?: string; clubId?: string; error?: string } {
+  ensureHubSchema(sql);
+  const now = Date.now();
+
+  if (input.action === "create") {
+    const cleanClubName = input.clubName.trim().slice(0, 32);
+    if (cleanClubName.length < 2) {
+      return { ok: false, error: "Club name needs at least 2 characters." };
+    }
+    const clubId = `club_${cryptoRandomId(6)}`;
+    sql.exec(
+      `INSERT INTO hub_clubs (id, name, emoji, description, category, join_mode, owner_id, owner_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      clubId,
+      cleanClubName,
+      (input.emoji || "🎮").slice(0, 8),
+      (input.description || "Community game squad").trim().slice(0, 100),
+      (input.category || "general").slice(0, 24),
+      input.joinMode === "request" ? "request" : "open",
+      input.playerId.slice(0, 64),
+      input.name.slice(0, 24),
+      now
+    );
+    sql.exec(
+      `INSERT OR IGNORE INTO hub_club_members (club_id, player_id, name, avatar_url, role, joined_at)
+       VALUES (?, ?, ?, ?, 'owner', ?)`,
+      clubId,
+      input.playerId.slice(0, 64),
+      input.name.slice(0, 24),
+      sanitizeAvatarUrl(input.avatar),
+      now
+    );
+    return { ok: true, status: "created", clubId };
+  }
+
+  if (input.action === "join") {
+    const club = sql
+      .exec<{ id: string; join_mode: string }>(`SELECT id, join_mode FROM hub_clubs WHERE id = ?`, input.clubId)
+      .toArray()[0];
+    if (!club) return { ok: false, error: "Club not found." };
+
+    const existingMember = sql
+      .exec<{ player_id: string }>(
+        `SELECT player_id FROM hub_club_members WHERE club_id = ? AND player_id = ?`,
+        input.clubId,
+        input.playerId
+      )
+      .toArray()[0];
+    if (existingMember) return { ok: true, status: "joined", clubId: input.clubId };
+
+    if (club.join_mode === "open") {
+      sql.exec(
+        `INSERT OR IGNORE INTO hub_club_members (club_id, player_id, name, avatar_url, role, joined_at)
+         VALUES (?, ?, ?, ?, 'member', ?)`,
+        input.clubId,
+        input.playerId.slice(0, 64),
+        input.name.slice(0, 24),
+        sanitizeAvatarUrl(input.avatar),
+        now
+      );
+      return { ok: true, status: "joined", clubId: input.clubId };
+    }
+
+    const existingReq = sql
+      .exec<{ id: string }>(
+        `SELECT id FROM hub_club_requests WHERE club_id = ? AND player_id = ? AND status = 'pending'`,
+        input.clubId,
+        input.playerId
+      )
+      .toArray()[0];
+    if (existingReq) return { ok: true, status: "pending", clubId: input.clubId };
+
+    sql.exec(
+      `INSERT INTO hub_club_requests (id, club_id, player_id, name, avatar_url, note, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      `creq_${cryptoRandomId(8)}`,
+      input.clubId,
+      input.playerId.slice(0, 64),
+      input.name.slice(0, 24),
+      sanitizeAvatarUrl(input.avatar),
+      (input.note ?? "").trim().slice(0, 80),
+      now
+    );
+    return { ok: true, status: "pending", clubId: input.clubId };
+  }
+
+  if (input.action === "leave") {
+    sql.exec(
+      `DELETE FROM hub_club_members WHERE club_id = ? AND player_id = ? AND role != 'owner'`,
+      input.clubId,
+      input.playerId
+    );
+    return { ok: true, status: "left" };
+  }
+
+  if (input.action === "respond_request") {
+    const req = sql
+      .exec<{
+        id: string;
+        club_id: string;
+        player_id: string;
+        name: string;
+        avatar_url: string;
+      }>(
+        `SELECT id, club_id, player_id, name, avatar_url FROM hub_club_requests WHERE id = ? AND status = 'pending'`,
+        input.requestId
+      )
+      .toArray()[0];
+    if (!req) return { ok: false, error: "Request not found." };
+
+    const club = sql
+      .exec<{ owner_id: string }>(`SELECT owner_id FROM hub_clubs WHERE id = ?`, req.club_id)
+      .toArray()[0];
+    if (!club || club.owner_id !== input.viewerId) {
+      return { ok: false, error: "Only the club owner can review requests." };
+    }
+
+    sql.exec(
+      `UPDATE hub_club_requests SET status = ? WHERE id = ?`,
+      input.accept ? "accepted" : "rejected",
+      input.requestId
+    );
+    if (input.accept) {
+      sql.exec(
+        `INSERT OR IGNORE INTO hub_club_members (club_id, player_id, name, avatar_url, role, joined_at)
+         VALUES (?, ?, ?, ?, 'member', ?)`,
+        req.club_id,
+        req.player_id,
+        req.name,
+        req.avatar_url,
+        now
+      );
+    }
+    return { ok: true, status: input.accept ? "accepted" : "rejected", clubId: req.club_id };
+  }
+
+  return { ok: false, error: "Unknown club action." };
 }

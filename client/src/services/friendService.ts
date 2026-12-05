@@ -227,6 +227,7 @@ export interface OpenPublicRoom {
   hostAvatar: string;
   playerCount: number;
   maxPlayers: number;
+  requireApproval?: boolean;
   updatedAt: number;
 }
 
@@ -245,7 +246,9 @@ export async function fetchOpenPublicRooms(viewerId: string): Promise<OpenPublic
 
 export async function askToJoinFriendRoom(
   roomCode: string,
-  profile: GuestProfile
+  profile: GuestProfile,
+  note?: string,
+  statsSummary?: { wins: number; gamesPlayed: number; bestStreak: number }
 ): Promise<{
   ok: boolean;
   status?: "pending" | "accepted" | "already_in_room" | "empty_room";
@@ -263,7 +266,9 @@ export async function askToJoinFriendRoom(
         avatarUrl: profile.avatarUrl.startsWith("data:")
           ? "/assets/avatars/avatar-default.jpg"
           : profile.avatarUrl,
-        color: profile.color
+        color: profile.color,
+        ...(note?.trim() ? { note: note.trim().slice(0, 80) } : {}),
+        ...(statsSummary ? { statsSummary } : {})
       })
     });
     if (!res.ok) return { ok: false };

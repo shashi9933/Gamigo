@@ -9,9 +9,12 @@ import {
   Globe,
   LayoutGrid,
   Lock,
+  Megaphone,
   Play,
+  Radio,
   Search,
   Send,
+  Shield,
   SlidersHorizontal,
   Trophy,
   UserCheck,
@@ -23,6 +26,12 @@ import {
 } from "lucide-react";
 import { useFriends } from "../hooks/useFriends";
 import { sendRoomInviteToFriend } from "../services/friendService";
+import {
+  channelForGame,
+  fetchLfgDirectory,
+  postChannelMessage,
+  type LfgPlayer
+} from "../services/communityService";
 import {
   BOARD_THEMES,
   DEFAULT_GAME_BOARD_THEMES,
@@ -367,8 +376,25 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [pickerQuery, setPickerQuery] = useState("");
   const [assetsReady, setAssetsReady] = useState(false);
   const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(() => new Set());
+  const [lfgDirectoryPlayers, setLfgDirectoryPlayers] = useState<LfgPlayer[]>([]);
+  const [channelPostNotice, setChannelPostNotice] = useState<string | null>(null);
   const [inspectedPlayer, setInspectedPlayer] = useState<ProfilePreviewTarget | null>(null);
   const viewerAvatarUrl = loadProfile().avatarUrl;
+
+  useEffect(() => {
+    let active = true;
+    const loadLfg = () => {
+      void fetchLfgDirectory(snapshot.viewerId).then((res) => {
+        if (active) setLfgDirectoryPlayers(res.players);
+      });
+    };
+    loadLfg();
+    const id = window.setInterval(loadLfg, 12_000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [snapshot.viewerId]);
 
   const avatarSignature = snapshot.players
     .map((p) => p.avatarUrl ?? "")
@@ -558,37 +584,65 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   : `${snapshot.settings.turnTimerSeconds}s`}
               </span>
               {isHost ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    send({
-                      type: "update_room_settings",
-                      settings: { isPublic: snapshot.settings.isPublic === false }
-                    })
-                  }
-                  title={
-                    snapshot.settings.isPublic === false
-                      ? "Private room — tap to make Public Open"
-                      : "Public Open room — tap to make Private"
-                  }
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition active:scale-95 ${
-                    snapshot.settings.isPublic === false
-                      ? "border-white/20 bg-[#34145B] text-[#D8C9EA]"
-                      : "border-[#19E58B]/50 bg-[#12C879]/20 text-[#19E58B]"
-                  }`}
-                >
-                  {snapshot.settings.isPublic === false ? (
-                    <>
-                      <Lock className="h-3 w-3" />
-                      <span>Private</span>
-                    </>
-                  ) : (
-                    <>
-                      <Globe className="h-3 w-3" />
-                      <span>Public</span>
-                    </>
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      send({
+                        type: "update_room_settings",
+                        settings: { isPublic: snapshot.settings.isPublic === false }
+                      })
+                    }
+                    title={
+                      snapshot.settings.isPublic === false
+                        ? "Private room — tap to make Public Open"
+                        : "Public Open room — tap to make Private"
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition active:scale-95 ${
+                      snapshot.settings.isPublic === false
+                        ? "border-white/20 bg-[#34145B] text-[#D8C9EA]"
+                        : "border-[#19E58B]/50 bg-[#12C879]/20 text-[#19E58B]"
+                    }`}
+                  >
+                    {snapshot.settings.isPublic === false ? (
+                      <>
+                        <Lock className="h-3 w-3" />
+                        <span>Private</span>
+                      </>
+                    ) : (
+                      <>
+                        <Globe className="h-3 w-3" />
+                        <span>Public</span>
+                      </>
+                    )}
+                  </button>
+                  {snapshot.settings.isPublic !== false && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        send({
+                          type: "update_room_settings",
+                          settings: {
+                            requireJoinApproval: !snapshot.settings.requireJoinApproval
+                          }
+                        })
+                      }
+                      title="Toggle Open Instant Join vs Request & Approve"
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition active:scale-95 ${
+                        snapshot.settings.requireJoinApproval
+                          ? "border-[#FFD43B]/55 bg-[#FFD43B]/20 text-[#FFD43B]"
+                          : "border-sky-400/45 bg-sky-500/15 text-sky-200"
+                      }`}
+                    >
+                      <Shield className="h-3 w-3" />
+                      <span>
+                        {snapshot.settings.requireJoinApproval
+                          ? "Approval Needed"
+                          : "Instant Join"}
+                      </span>
+                    </button>
                   )}
-                </button>
+                </>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-[10.5px] font-bold text-[#D8C9EA]">
                   {snapshot.settings.isPublic === false ? (
@@ -640,6 +694,101 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               </button>
             </div>
           </div>
+
+          {isHost && (
+            <div className="mt-3 space-y-2 border-t border-white/10 pt-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prof = loadProfile();
+                    const ch = channelForGame(snapshot.selectedGame);
+                    void postChannelMessage({
+                      channelId: ch,
+                      kind: "lfg_room",
+                      profile: prof,
+                      text: `Open ${activeGameCard.title} lobby (${seated.length}/${snapshot.settings.maxPlayers}) — come play!`,
+                      roomCode: snapshot.roomCode,
+                      game: snapshot.selectedGame,
+                      maxPlayers: snapshot.settings.maxPlayers,
+                      requireApproval: Boolean(snapshot.settings.requireJoinApproval)
+                    }).then((res) => {
+                      setChannelPostNotice(
+                        res.ok
+                          ? `Posted to #${ch} Lounge!`
+                          : res.error ?? "Wait a second before reposting."
+                      );
+                      window.setTimeout(() => setChannelPostNotice(null), 3200);
+                    });
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#942EFF] to-[#EC4899] px-3 py-2 text-xs font-black text-white shadow active:scale-95"
+                >
+                  <Megaphone className="h-3.5 w-3.5" />
+                  <span>
+                    Post Table to #{channelForGame(snapshot.selectedGame)} Lounge
+                  </span>
+                </button>
+              </div>
+              {channelPostNotice && (
+                <p className="text-center text-[11px] font-extrabold text-[#19E58B]">
+                  {channelPostNotice}
+                </p>
+              )}
+
+              {lfgDirectoryPlayers.length > 0 && (
+                <div className="space-y-1.5 rounded-2xl bg-black/25 p-2.5">
+                  <p className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#19E58B]">
+                    <Radio className="h-3 w-3 animate-pulse" />
+                    <span>Online &amp; Looking to Play ({lfgDirectoryPlayers.length})</span>
+                  </p>
+                  <div className="space-y-1">
+                    {lfgDirectoryPlayers.slice(0, 4).map((lp) => {
+                      const alreadyInvited = invitedFriendIds.has(lp.playerId);
+                      return (
+                        <div
+                          key={lp.playerId}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-2.5 py-1.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <img
+                              src={lp.avatar}
+                              alt={lp.name}
+                              className="h-6 w-6 shrink-0 rounded-full object-cover"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-[11px] font-extrabold text-white">
+                                {lp.name}
+                              </p>
+                              <p className="truncate text-[9.5px] font-semibold text-[#19E58B]">
+                                {lp.lfgTag}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={alreadyInvited}
+                            onClick={() => {
+                              setInvitedFriendIds((prev) => new Set([...prev, lp.playerId]));
+                              void sendRoomInviteToFriend(
+                                loadProfile(),
+                                lp.playerId,
+                                snapshot.roomCode,
+                                snapshot.selectedGame
+                              );
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#12C879] px-2.5 py-1 text-[10px] font-black text-[#052918] disabled:opacity-50"
+                          >
+                            <Send className="h-2.5 w-2.5" />
+                            <span>{alreadyInvited ? "Invited" : "Invite"}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {isHost ? (
             <div className="mt-2.5 border-t border-white/10 pt-2">
@@ -712,11 +861,24 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <img
                       src={req.avatarUrl || "/assets/avatars/avatar-default.jpg"}
                       alt={req.name}
-                      className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-[#FFD43B]/60"
+                      className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#FFD43B]/60"
                     />
-                    <span className="truncate text-xs font-extrabold text-white">
-                      {req.name}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-extrabold text-white">
+                        {req.name}
+                        {req.statsSummary && (
+                          <span className="ml-1.5 text-[10px] font-bold text-[#FFD43B]">
+                            {req.statsSummary.wins}W · {req.statsSummary.gamesPlayed}G ·{" "}
+                            {req.statsSummary.bestStreak}🔥
+                          </span>
+                        )}
+                      </p>
+                      {req.note && (
+                        <p className="truncate text-[10.5px] font-semibold text-[#E9D5FF]">
+                          &ldquo;{req.note}&rdquo;
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
