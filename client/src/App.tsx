@@ -756,10 +756,16 @@ export function App() {
     profile.boardThemes?.[activeGame] ??
     DEFAULT_GAME_BOARD_THEMES[activeGame];
 
+  const isTankBlitzActive = inGameView && activeGame === "pocket-tanks";
+
   return (
     <div
       data-landscape-max={isLandscapeMode ? "true" : "false"}
-      className="game-screen flex flex-col overflow-x-hidden overflow-y-auto"
+      className={
+        isTankBlitzActive
+          ? "game-screen flex h-dvh flex-col overflow-hidden"
+          : "game-screen flex flex-col overflow-x-hidden overflow-y-auto"
+      }
     >
       {isHost && inGameView && (snapshot.joinRequests?.length ?? 0) > 0 && (
         <div className="fixed left-1/2 top-14 z-[85] w-[min(94vw,420px)] -translate-x-1/2 space-y-1.5 rounded-2xl border-2 border-[#FFD43B] bg-[#230D40]/95 p-2.5 text-xs text-white shadow-2xl backdrop-blur">
@@ -836,7 +842,7 @@ export function App() {
               setShowGameRules(true);
             }}
           />
-          {!isLandscapeMode && (
+          {!isLandscapeMode && activeGame !== "pocket-tanks" && (
             <RoomInfoBar
               roomCode={snapshot.roomCode}
               seatedCount={seatedCount}
@@ -950,8 +956,13 @@ export function App() {
         {inGameView && (
           <div
             className={
-              (activeGame === "poker" || activeGame === "uno") && seatedCount <= 4
-                ? "pointer-events-none absolute right-2 top-1.5 z-30 flex justify-end sm:right-3"
+              (activeGame === "poker" ||
+                activeGame === "uno" ||
+                activeGame === "pocket-tanks") &&
+              seatedCount <= 4
+                ? activeGame === "pocket-tanks"
+                  ? "pointer-events-none absolute right-2 top-[54px] z-30 flex origin-top-right scale-90 justify-end sm:right-3 sm:top-[62px]"
+                  : "pointer-events-none absolute right-2 top-1.5 z-30 flex justify-end sm:right-3"
                 : "relative z-30 flex w-full shrink-0 items-center justify-end bg-[#170B2B]/70 px-2 pb-1 pt-0.5 sm:px-3"
             }
           >

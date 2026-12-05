@@ -23,6 +23,7 @@ interface GamePlayerAvatarProps {
   badgeText?: string | number | null;
   subLabel?: string | null;
   size?: "sm" | "md" | "lg";
+  hideName?: boolean;
 }
 
 export function GamePlayerAvatar({
@@ -36,7 +37,8 @@ export function GamePlayerAvatar({
   voiceState = null,
   badgeText,
   subLabel,
-  size = "md"
+  size = "md",
+  hideName = false
 }: GamePlayerAvatarProps) {
   const sizeClass =
     size === "sm"
@@ -115,9 +117,11 @@ export function GamePlayerAvatar({
         )}
       </div>
 
-      <span className="mt-1 max-w-[74px] truncate rounded-full bg-[#170B2B]/80 px-2 py-0.5 text-[11px] font-extrabold text-white">
-        {name}
-      </span>
+      {!hideName && (
+        <span className="mt-1 max-w-[74px] truncate rounded-full bg-[#170B2B]/80 px-2 py-0.5 text-[11px] font-extrabold text-white">
+          {name}
+        </span>
+      )}
 
       {subLabel && (
         <span className="mt-0.5 font-mono text-[10px] font-bold text-[#FFD43B]">

@@ -265,8 +265,12 @@
 /* Compact HUD & oval spacing when phone is rotated horizontally (short viewport height) */
 @media (orientation: landscape) and (max-height: 520px) {
   .gm-hud-header {
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
+    padding-top: 0.18rem;
+    padding-bottom: 0.18rem;
+    min-height: 36px;
+  }
+  .gm-hud-header button {
+    height: 1.75rem;
   }
   .gm-hud-infobar {
     padding-top: 0.15rem;
@@ -275,4 +279,45 @@
   .gm-card-bottom-dock {
     padding-bottom: 0.45rem;
   }
+}
+
+/* Touch-friendly oversized arcade sliders for Tank Blitz */
+.gm-tank-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.gm-tank-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid var(--slider-accent, #22d3ee);
+  box-shadow: 0 0 12px var(--slider-glow, rgba(34, 211, 238, 0.75));
+  cursor: grab;
+  transition: transform 0.1s ease;
+}
+
+.gm-tank-slider::-webkit-slider-thumb:active {
+  transform: scale(1.15);
+  cursor: grabbing;
+}
+
+.gm-tank-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid var(--slider-accent, #22d3ee);
+  box-shadow: 0 0 12px var(--slider-glow, rgba(34, 211, 238, 0.75));
+  cursor: grab;
 }

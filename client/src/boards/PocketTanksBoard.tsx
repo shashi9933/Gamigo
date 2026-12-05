@@ -223,11 +223,21 @@ export function PocketTanksBoard({
   const [showWeaponDrawer, setShowWeaponDrawer] = useState(false);
   const [replayingHighlight, setReplayingHighlight] = useState(false);
 
+  const arenaContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportRef = useRef({
+    w: POCKET_TERRAIN_WIDTH,
+    h: POCKET_TERRAIN_HEIGHT,
+    dpr: 1,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0
+  });
   const displayTerrainRef = useRef<number[]>([...state.terrain]);
   const displayTankXRef = useRef<Record<string, number>>({ ...state.tankX });
   const lastSeenSeqRef = useRef<number>(state.lastShotReplay?.seq ?? 0);
   const lastAimSentAtRef = useRef<number>(0);
+  const lastSliderHapticAtRef = useRef<number>(0);
 
   const animRef = useRef<AnimPlayback>({
     active: false,
@@ -372,6 +382,55 @@ export function PocketTanksBoard({
     sendGameAction({ type: "AIM", angle: nextAngle, power: nextPower });
   };
 
+  // Responsive ResizeObserver + DPR Canvas Backing Buffer
+  useEffect(() => {
+    const container = arenaContainerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const syncCanvasSize = () => {
+      const rect = container.getBoundingClientRect();
+      const w = Math.max(240, Math.round(rect.width));
+      const h = Math.max(180, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const nextBufW = Math.round(w * dpr);
+      const nextBufH = Math.round(h * dpr);
+      if (canvas.width !== nextBufW || canvas.height !== nextBufH) {
+        canvas.width = nextBufW;
+        canvas.height = nextBufH;
+      }
+
+      const scaleW = w / POCKET_TERRAIN_WIDTH;
+      const scaleH = h / POCKET_TERRAIN_HEIGHT;
+      let scale = scaleW;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (scaleW <= scaleH) {
+        // Portrait or tall container: anchor battlefield ground cleanly to bottom edge, expand sky above
+        scale = scaleW;
+        offsetX = 0;
+        offsetY = h - POCKET_TERRAIN_HEIGHT * scale;
+      } else {
+        // Wide landscape container: scale vertically without clipping sky, extend terrain edge-to-edge
+        scale = scaleH;
+        offsetX = (w - POCKET_TERRAIN_WIDTH * scale) / 2;
+        offsetY = 0;
+      }
+
+      viewportRef.current = { w, h, dpr, scale, offsetX, offsetY };
+    };
+
+    syncCanvasSize();
+    const ro = new ResizeObserver(syncCanvasSize);
+    ro.observe(container);
+    window.addEventListener("resize", syncCanvasSize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncCanvasSize);
+    };
+  }, []);
+
   // 60fps Canvas Render Loop
   useEffect(() => {
     let rafId = 0;
@@ -515,7 +574,47 @@ export function PocketTanksBoard({
             }
           }
 
+          const vp = viewportRef.current;
+          ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+
+          // 1. Full-Bleed Sky Gradient across ENTIRE CSS viewport (ZERO black letterboxing)
+          const sky = ctx.createLinearGradient(0, 0, 0, vp.h);
+          sky.addColorStop(0, pal.skyTop);
+          sky.addColorStop(0.55, pal.skyMid);
+          sky.addColorStop(1, pal.skyBottom);
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, vp.w, vp.h);
+
+          // Twinkling stars spanning full viewport
+          for (let i = 0; i < 42; i++) {
+            const sx = ((i * 173 + 31) % 997) / 997 * vp.w;
+            const sy = ((i * 79 + 19) % 421) / 421 * (vp.h * 0.56);
+            const twinkle = 0.25 + 0.5 * Math.sin(timeMs * 0.002 + i * 1.7);
+            ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
+            ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.4, i % 4 === 0 ? 2 : 1.4);
+          }
+
+          // Distant Silhouette Ridge Layer full width
+          ctx.beginPath();
+          ctx.moveTo(0, vp.h);
+          for (let x = 0; x <= vp.w; x += 24) {
+            const t = x / Math.max(1, vp.w);
+            const baseRidgeY = vp.offsetY + 230 * vp.scale;
+            const ry = baseRidgeY + Math.sin(t * 7.2) * 36 * vp.scale + Math.cos(t * 14.5) * 16 * vp.scale;
+            ctx.lineTo(x, ry);
+          }
+          ctx.lineTo(vp.w, vp.h);
+          ctx.closePath();
+          ctx.fillStyle = pal.ridgeFar;
+          ctx.globalAlpha = 0.55;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // World coordinate transform (1:1 aspect ratio, shake applied cleanly inside world space)
           ctx.save();
+          ctx.translate(vp.offsetX, vp.offsetY);
+          ctx.scale(vp.scale, vp.scale);
+
           if (anim.shake > 0.2) {
             const sx = (Math.random() - 0.5) * anim.shake;
             const sy = (Math.random() - 0.5) * anim.shake;
@@ -525,72 +624,65 @@ export function PocketTanksBoard({
             anim.shake = 0;
           }
 
-          // 1. Sky Gradient + Subtle Stars + Far Mountain Parallax
-          const sky = ctx.createLinearGradient(0, 0, 0, POCKET_TERRAIN_HEIGHT);
-          sky.addColorStop(0, pal.skyTop);
-          sky.addColorStop(0.55, pal.skyMid);
-          sky.addColorStop(1, pal.skyBottom);
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, POCKET_TERRAIN_WIDTH, POCKET_TERRAIN_HEIGHT);
+          // Warm Glowing Sun/Moon Orb positioned comfortably inside visible sky
+          const worldLeft = -vp.offsetX / vp.scale;
+          const worldRight = (vp.w - vp.offsetX) / vp.scale;
+          const worldBottom = (vp.h - vp.offsetY) / vp.scale;
+          const moonX = Math.min(worldRight - 72, 640);
+          const moonY = Math.max(54, Math.min(92, -vp.offsetY / vp.scale + 76));
 
-          // Twinkling stars + Warm Glowing Sun/Moon Orb
-          for (let i = 0; i < 28; i++) {
-            const sx = (i * 113 + 31) % POCKET_TERRAIN_WIDTH;
-            const sy = (i * 59 + 19) % 190;
-            const twinkle = 0.25 + 0.45 * Math.sin(timeMs * 0.002 + i * 1.7);
-            ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
-            ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.4, i % 4 === 0 ? 2 : 1.4);
-          }
-
-          const orbGrad = ctx.createRadialGradient(640, 82, 6, 640, 82, 46);
+          const orbGrad = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, 48);
           orbGrad.addColorStop(0, "#FEF9C3");
           orbGrad.addColorStop(0.45, "#FDE047");
           orbGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
           ctx.fillStyle = orbGrad;
           ctx.beginPath();
-          ctx.arc(640, 82, 46, 0, Math.PI * 2);
+          ctx.arc(moonX, moonY, 48, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "#FEF08A";
           ctx.beginPath();
-          ctx.arc(640, 82, 20, 0, Math.PI * 2);
+          ctx.arc(moonX, moonY, 21, 0, Math.PI * 2);
           ctx.fill();
 
-          // Distant Silhouette Ridge Layer
-          ctx.beginPath();
-          ctx.moveTo(0, POCKET_TERRAIN_HEIGHT);
-          for (let x = 0; x <= POCKET_TERRAIN_WIDTH; x += 20) {
-            const t = x / POCKET_TERRAIN_WIDTH;
-            const ry = 230 + Math.sin(t * 7.2) * 38 + Math.cos(t * 14.5) * 18;
-            ctx.lineTo(x, ry);
-          }
-          ctx.lineTo(POCKET_TERRAIN_WIDTH, POCKET_TERRAIN_HEIGHT);
-          ctx.closePath();
-          ctx.fillStyle = pal.ridgeFar;
-          ctx.globalAlpha = 0.55;
-          ctx.fill();
-          ctx.globalAlpha = 1;
+          const sampleExtendedTerrainY = (wx: number): number => {
+            if (wx < 0) {
+              return (terr[0] ?? 320) + Math.sin(wx * 0.018) * 14;
+            }
+            if (wx >= POCKET_TERRAIN_WIDTH) {
+              return (
+                (terr[POCKET_TERRAIN_WIDTH - 1] ?? 320) +
+                Math.sin((wx - POCKET_TERRAIN_WIDTH) * 0.018) * 14
+              );
+            }
+            return terr[Math.round(wx)] ?? 320;
+          };
 
-          // 2. Layered Foreground Terrain Strata
-          const terrGrad = ctx.createLinearGradient(0, 120, 0, POCKET_TERRAIN_HEIGHT);
+          // 2. Full-Width Layered Foreground Terrain Strata (extends seamlessly edge-to-edge)
+          const terrGrad = ctx.createLinearGradient(0, 120, 0, worldBottom);
           terrGrad.addColorStop(0, pal.terrainTop);
           terrGrad.addColorStop(0.45, pal.terrainMid);
           terrGrad.addColorStop(1, pal.terrainBottom);
           ctx.beginPath();
-          ctx.moveTo(0, POCKET_TERRAIN_HEIGHT);
-          for (let x = 0; x < POCKET_TERRAIN_WIDTH; x += 2) {
-            ctx.lineTo(x, terr[x] ?? 320);
+          ctx.moveTo(worldLeft, worldBottom + 10);
+          for (let wx = Math.floor(worldLeft); wx <= Math.ceil(worldRight); wx += 3) {
+            ctx.lineTo(wx, sampleExtendedTerrainY(wx));
           }
-          ctx.lineTo(POCKET_TERRAIN_WIDTH, POCKET_TERRAIN_HEIGHT);
+          ctx.lineTo(worldRight, worldBottom + 10);
           ctx.closePath();
           ctx.fillStyle = terrGrad;
           ctx.fill();
 
           // Crust ribbon under top edge (9px thick depth band)
           ctx.beginPath();
-          for (let x = 0; x < POCKET_TERRAIN_WIDTH; x += 2) {
-            const y = (terr[x] ?? 320) + 4;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+          let startedCrust = false;
+          for (let wx = Math.floor(worldLeft); wx <= Math.ceil(worldRight); wx += 3) {
+            const y = sampleExtendedTerrainY(wx) + 4;
+            if (!startedCrust) {
+              ctx.moveTo(wx, y);
+              startedCrust = true;
+            } else {
+              ctx.lineTo(wx, y);
+            }
           }
           ctx.strokeStyle = pal.terrainCrust;
           ctx.lineWidth = 7;
@@ -600,10 +692,15 @@ export function PocketTanksBoard({
 
           // Top neon rim highlight
           ctx.beginPath();
-          for (let x = 0; x < POCKET_TERRAIN_WIDTH; x += 2) {
-            const y = terr[x] ?? 320;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+          let startedRim = false;
+          for (let wx = Math.floor(worldLeft); wx <= Math.ceil(worldRight); wx += 3) {
+            const y = sampleExtendedTerrainY(wx);
+            if (!startedRim) {
+              ctx.moveTo(wx, y);
+              startedRim = true;
+            } else {
+              ctx.lineTo(wx, y);
+            }
           }
           ctx.strokeStyle = pal.terrainStroke;
           ctx.lineWidth = 2.6;
@@ -1008,6 +1105,7 @@ export function PocketTanksBoard({
           }
           ctx.globalAlpha = 1;
           ctx.restore();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
         }
       }
       rafId = requestAnimationFrame(renderFrame);
@@ -1017,11 +1115,20 @@ export function PocketTanksBoard({
     return () => cancelAnimationFrame(rafId);
   }, []);
 
+  const triggerSliderHaptic = () => {
+    const now = Date.now();
+    if (now - lastSliderHapticAtRef.current > 45) {
+      lastSliderHapticAtRef.current = now;
+      triggerHaptic(4);
+    }
+  };
+
   const updateAimFromPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isMyTurn || state.phase !== "aim" || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / rect.width) * POCKET_TERRAIN_WIDTH;
-    const cy = ((e.clientY - rect.top) / rect.height) * POCKET_TERRAIN_HEIGHT;
+    const vp = viewportRef.current;
+    const cx = (e.clientX - rect.left - vp.offsetX) / Math.max(0.01, vp.scale);
+    const cy = (e.clientY - rect.top - vp.offsetY) / Math.max(0.01, vp.scale);
     const tx = displayTankXRef.current[viewerId] ?? state.tankX[viewerId] ?? 120;
     const ty = (displayTerrainRef.current[Math.round(tx)] ?? 320) - 12;
     const dx = cx - tx;
@@ -1051,125 +1158,17 @@ export function PocketTanksBoard({
   const accuracyPct = myShots > 0 ? Math.round((myHits / myShots) * 100) : 0;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#040814]">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#040814]">
       <ArenaBackground theme={boardTheme} />
 
-      <div className="relative z-10 mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-1.5 px-2 py-1.5 sm:px-4">
-        {/* Mockup-Style Arcade Header HUD: Cyan P1 Pill | Round + Wind Center | Rose P2 Pill */}
-        <div className="flex items-center justify-between gap-2">
-          {(() => {
-            const p1Id = state.playerOrder[0];
-            const p2Id = state.playerOrder[1];
-            const p1 = players.find((p) => p.id === p1Id);
-            const p2 = players.find((p) => p.id === p2Id);
-            const p1Turn = state.currentTurnId === p1Id && state.phase !== "match_over";
-            const p2Turn = state.currentTurnId === p2Id && state.phase !== "match_over";
-            return (
-              <>
-                {/* Left Player Pill (Cyan/Blue) */}
-                <div
-                  className={`flex min-w-0 items-center gap-2 rounded-full border-2 bg-gradient-to-r from-blue-950/90 via-cyan-950/85 to-slate-900/90 py-1 pl-1.5 pr-3.5 shadow-lg transition ${
-                    p1Turn
-                      ? "border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.45)]"
-                      : "border-cyan-500/35"
-                  }`}
-                >
-                  <GamePlayerAvatar
-                    name={p1Id === viewerId ? "You" : p1?.name ?? "P1"}
-                    avatarUrl={resolvePlayerAvatarUrl(p1Id, viewerId, viewerAvatarUrl, players)}
-                    isActive={p1Turn}
-                    isWinner={state.winnerIds.includes(p1Id)}
-                    isSpeaking={voiceSpeakingIds.includes(p1Id)}
-                    voiceState={resolveAvatarVoiceState(p1Id, voicePeerIds, voiceMutedIds)}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-[11px] font-black text-white">
-                      {p1Id === viewerId ? "You" : p1?.name ?? "Commander 1"}
-                    </p>
-                    <p className="text-[9px] font-bold text-cyan-300">
-                      {state.arsenalCounts[p1Id] ?? 0} shells
-                    </p>
-                  </div>
-                  <span className="ml-1 text-lg font-black tabular-nums text-white drop-shadow">
-                    {state.scores[p1Id] ?? 0}
-                  </span>
-                </div>
-
-                {/* Center Round & Wind + Timer */}
-                <div className="flex items-center gap-1.5">
-                  <div className="flex items-center gap-2 rounded-full border border-indigo-400/40 bg-slate-950/90 px-3 py-1 shadow-inner backdrop-blur">
-                    <span className="text-xs font-black tracking-wide text-white">
-                      R{state.volleyNumber}/{state.totalVolleys}
-                      {isFinal2x ? " ⚡2×" : ""}
-                    </span>
-                    <span className="h-3.5 w-px bg-white/20" />
-                    <div className="flex items-center gap-1 text-center leading-none">
-                      <span className="text-xs font-black text-cyan-300">
-                        {state.wind === null
-                          ? state.windDirection > 0
-                            ? "➡"
-                            : state.windDirection < 0
-                              ? "⬅"
-                              : "•"
-                          : state.wind === 0
-                            ? "• 0"
-                            : state.wind > 0
-                              ? `${state.wind} ➡`
-                              : `⬅ ${Math.abs(state.wind)}`}
-                      </span>
-                      <span className="hidden text-[9px] font-bold uppercase text-slate-400 sm:inline">
-                        WIND
-                      </span>
-                    </div>
-                  </div>
-                  <TurnTimer
-                    turnDeadline={turnDeadline}
-                    pausedRemainingMs={null}
-                    isPlaying={state.phase !== "match_over"}
-                  />
-                </div>
-
-                {/* Right Player Pill (Rose/Magenta) */}
-                <div
-                  className={`flex min-w-0 items-center gap-2 rounded-full border-2 bg-gradient-to-l from-rose-950/90 via-pink-950/85 to-slate-900/90 py-1 pl-3.5 pr-1.5 shadow-lg transition ${
-                    p2Turn
-                      ? "border-rose-400 shadow-[0_0_16px_rgba(244,63,94,0.45)]"
-                      : "border-rose-500/35"
-                  }`}
-                >
-                  <span className="mr-1 text-lg font-black tabular-nums text-white drop-shadow">
-                    {state.scores[p2Id] ?? 0}
-                  </span>
-                  <div className="min-w-0 text-right">
-                    <p className="truncate text-[11px] font-black text-white">
-                      {p2Id === viewerId ? "You" : p2?.name ?? "Commander 2"}
-                    </p>
-                    <p className="text-[9px] font-bold text-rose-300">
-                      {state.arsenalCounts[p2Id] ?? 0} shells
-                    </p>
-                  </div>
-                  <GamePlayerAvatar
-                    name={p2Id === viewerId ? "You" : p2?.name ?? "P2"}
-                    avatarUrl={resolvePlayerAvatarUrl(p2Id, viewerId, viewerAvatarUrl, players)}
-                    isActive={p2Turn}
-                    isWinner={state.winnerIds.includes(p2Id)}
-                    isSpeaking={voiceSpeakingIds.includes(p2Id)}
-                    voiceState={resolveAvatarVoiceState(p2Id, voicePeerIds, voiceMutedIds)}
-                    size="sm"
-                  />
-                </div>
-              </>
-            );
-          })()}
-        </div>
-
-        {/* Battlefield Canvas */}
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-indigo-400/35 bg-slate-950 shadow-[0_14px_40px_rgba(0,0,0,0.65)]">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+        {/* Full-Bleed Battlefield Canvas Wrapper (fills remaining space on mobile portrait, landscape & desktop with ZERO black bars) */}
+        <div
+          ref={arenaContainerRef}
+          className="relative min-h-0 flex-1 w-full overflow-hidden"
+        >
           <canvas
             ref={canvasRef}
-            width={POCKET_TERRAIN_WIDTH}
-            height={POCKET_TERRAIN_HEIGHT}
             onPointerDown={(e) => {
               if (!isMyTurn || state.phase !== "aim") return;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -1180,28 +1179,211 @@ export function PocketTanksBoard({
               if (isDraggingAim) updateAimFromPointer(e);
             }}
             onPointerUp={() => setIsDraggingAim(false)}
-            className="block h-full max-h-[52vh] sm:max-h-[60vh] w-full touch-none select-none object-contain"
+            className="block h-full w-full touch-none select-none"
           />
 
-          {/* Compact floating event chip */}
-          <div className="pointer-events-none absolute left-1/2 top-2 z-10 -translate-x-1/2 flex flex-wrap items-center justify-center gap-1.5">
-            <span className="rounded-full border border-white/15 bg-slate-950/75 px-3 py-0.5 text-[10px] font-bold text-cyan-100 backdrop-blur">
-              {state.lastEvent}
-            </span>
-            {isBuried && (
-              <span className="rounded-full bg-amber-500/90 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
-                ⚠ BURIED (-20%)
-              </span>
-            )}
-            {isFinal2x && (
-              <span className="rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[10px] font-black text-white">
-                ⚡ FINAL 2×
-              </span>
-            )}
+          {/* Floating Showcase Top HUD Overlay (Symmetrical P1 | Round+Wind+Timer | P2) */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1 px-2 pt-1.5 sm:px-4 sm:pt-2">
+            {(() => {
+              const p1Id = state.playerOrder[0];
+              const p2Id = state.playerOrder[1];
+              const p1 = players.find((p) => p.id === p1Id);
+              const p2 = players.find((p) => p.id === p2Id);
+              const p1Turn = state.currentTurnId === p1Id && state.phase !== "match_over";
+              const p2Turn = state.currentTurnId === p2Id && state.phase !== "match_over";
+              return (
+                <>
+                  <div className="flex w-full max-w-6xl items-center justify-between gap-1.5 sm:gap-3">
+                    {/* Left Player Card (Cyan) */}
+                    <div
+                      className={`pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border-2 bg-gradient-to-r from-blue-950/90 via-cyan-950/85 to-slate-900/90 py-1 pl-1 pr-2.5 shadow-lg backdrop-blur sm:gap-2.5 sm:pl-1.5 sm:pr-4 transition ${
+                        p1Turn
+                          ? "border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.5)]"
+                          : "border-cyan-500/35"
+                      }`}
+                    >
+                      <GamePlayerAvatar
+                        name={p1Id === viewerId ? "You" : p1?.name ?? "P1"}
+                        avatarUrl={resolvePlayerAvatarUrl(p1Id, viewerId, viewerAvatarUrl, players)}
+                        isActive={p1Turn}
+                        isWinner={state.winnerIds.includes(p1Id)}
+                        isSpeaking={voiceSpeakingIds.includes(p1Id)}
+                        voiceState={resolveAvatarVoiceState(p1Id, voicePeerIds, voiceMutedIds)}
+                        size="sm"
+                        hideName
+                      />
+                      <div className="min-w-0 leading-tight">
+                        <p className="max-w-[74px] truncate text-[11px] font-black text-white sm:max-w-[120px] sm:text-xs">
+                          {p1Id === viewerId ? "You" : p1?.name ?? "P1"}
+                        </p>
+                        <p className="text-[9px] font-bold text-cyan-300">
+                          {state.arsenalCounts[p1Id] ?? 0} shells
+                        </p>
+                      </div>
+                      <span className="text-base font-black tabular-nums text-white drop-shadow sm:text-xl">
+                        {state.scores[p1Id] ?? 0}
+                      </span>
+                    </div>
+
+                    {/* Center Round, Wind & Desktop Inline Timer */}
+                    <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-2">
+                      <div className="flex items-center gap-1.5 rounded-full border border-indigo-400/45 bg-slate-950/85 px-2.5 py-1 shadow-lg backdrop-blur sm:gap-2.5 sm:px-3.5">
+                        <span className="text-[11px] font-black tracking-wide text-white sm:text-xs">
+                          R{state.volleyNumber}/{state.totalVolleys}
+                          {isFinal2x ? " ⚡2×" : ""}
+                        </span>
+                        <span className="h-3 w-px bg-white/20" />
+                        <span className="text-[11px] font-black text-cyan-300 sm:text-xs">
+                          {state.wind === null
+                            ? state.windDirection > 0
+                              ? "➡ WIND"
+                              : state.windDirection < 0
+                                ? "⬅ WIND"
+                                : "CALM"
+                            : state.wind === 0
+                              ? "0 WIND"
+                              : state.wind > 0
+                                ? `${state.wind} ➡`
+                                : `⬅ ${Math.abs(state.wind)}`}
+                        </span>
+                      </div>
+                      <div className="hidden sm:block">
+                        <TurnTimer
+                          turnDeadline={turnDeadline}
+                          pausedRemainingMs={null}
+                          isPlaying={state.phase !== "match_over"}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Right Player Card (Rose) */}
+                    <div
+                      className={`pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border-2 bg-gradient-to-l from-rose-950/90 via-pink-950/85 to-slate-900/90 py-1 pl-2.5 pr-1 shadow-lg backdrop-blur sm:gap-2.5 sm:pl-4 sm:pr-1.5 transition ${
+                        p2Turn
+                          ? "border-rose-400 shadow-[0_0_16px_rgba(244,63,94,0.5)]"
+                          : "border-rose-500/35"
+                      }`}
+                    >
+                      <span className="text-base font-black tabular-nums text-white drop-shadow sm:text-xl">
+                        {state.scores[p2Id] ?? 0}
+                      </span>
+                      <div className="min-w-0 text-right leading-tight">
+                        <p className="max-w-[74px] truncate text-[11px] font-black text-white sm:max-w-[120px] sm:text-xs">
+                          {p2Id === viewerId ? "You" : p2?.name ?? "Bot 1"}
+                        </p>
+                        <p className="text-[9px] font-bold text-rose-300">
+                          {state.arsenalCounts[p2Id] ?? 0} shells
+                        </p>
+                      </div>
+                      <GamePlayerAvatar
+                        name={p2Id === viewerId ? "You" : p2?.name ?? "P2"}
+                        avatarUrl={resolvePlayerAvatarUrl(p2Id, viewerId, viewerAvatarUrl, players)}
+                        isActive={p2Turn}
+                        isWinner={state.winnerIds.includes(p2Id)}
+                        isSpeaking={voiceSpeakingIds.includes(p2Id)}
+                        voiceState={resolveAvatarVoiceState(p2Id, voicePeerIds, voiceMutedIds)}
+                        size="sm"
+                        hideName
+                      />
+                    </div>
+                  </div>
+
+                  {/* Mobile Timer + Status Pill stacked cleanly under center */}
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <div className="sm:hidden">
+                      <TurnTimer
+                        turnDeadline={turnDeadline}
+                        pausedRemainingMs={null}
+                        isPlaying={state.phase !== "match_over"}
+                      />
+                    </div>
+                    <span className="rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-0.5 text-[10px] font-bold text-cyan-100 backdrop-blur">
+                      {state.lastEvent}
+                    </span>
+                    {isBuried && (
+                      <span className="rounded-full bg-amber-500/90 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                        ⚠ BURIED (-20%)
+                      </span>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
+
+          {/* Floating Unified Tactical Strip (Fuel + Weapon Picker anchored cleanly inside lower arena like Showcase) */}
+          {state.phase === "aim" && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-2 sm:px-4">
+              {/* Left Fuel Pill */}
+              <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-indigo-400/45 bg-[#090F26]/90 px-2 py-1 shadow-xl backdrop-blur">
+                <button
+                  type="button"
+                  disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
+                  onClick={() => {
+                    triggerHaptic(6);
+                    sendGameAction({ type: "MOVE", direction: -1 });
+                  }}
+                  title="Drive left (A / Left Arrow)"
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
+                >
+                  ◀
+                </button>
+                <span className="text-[11px] font-black text-white">
+                  Fuel {myMovesLeft}/{MAX_MOVES_PER_MATCH}
+                </span>
+                <div className="hidden items-center gap-0.5 sm:flex">
+                  {Array.from({ length: MAX_MOVES_PER_MATCH }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={`h-3.5 w-1.5 rounded-sm ${
+                        idx < myMovesLeft
+                          ? "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.65)]"
+                          : "bg-slate-700"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
+                  onClick={() => {
+                    triggerHaptic(6);
+                    sendGameAction({ type: "MOVE", direction: 1 });
+                  }}
+                  title="Drive right (D / Right Arrow)"
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
+                >
+                  ▶
+                </button>
+              </div>
+
+              {/* Right/Center Unified Weapon Picker Pill */}
+              {activeWeaponId && POCKET_WEAPONS[activeWeaponId] && (
+                <button
+                  type="button"
+                  onClick={() => setShowWeaponDrawer((v) => !v)}
+                  className="pointer-events-auto flex items-center gap-1.5 rounded-full border-2 border-cyan-400/55 bg-[#090F26]/95 px-3 py-1 shadow-[0_0_16px_rgba(34,211,238,0.28)] backdrop-blur transition hover:border-amber-300 active:scale-95 sm:gap-2"
+                >
+                  <PocketWeaponIcon weaponId={activeWeaponId} className="h-6 w-6 shrink-0" />
+                  <span className="max-w-[96px] truncate text-xs font-black text-white sm:max-w-none">
+                    {POCKET_WEAPONS[activeWeaponId].name}
+                  </span>
+                  <span
+                    style={{ backgroundColor: POCKET_WEAPONS[activeWeaponId].color }}
+                    className="rounded-full px-1.5 py-0.5 text-[9px] font-black text-slate-950"
+                  >
+                    {POCKET_WEAPONS[activeWeaponId].damage} DMG
+                  </span>
+                  <span className="text-[10px] font-black text-cyan-300">
+                    {showWeaponDrawer ? "▲" : "▼"}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Full-Viewport Responsive Weapon Draft Modal (expands horizontally & vertically to fit screen) */}
+        {/* Full-Viewport Responsive Weapon Draft Modal */}
         {state.phase === "draft" && (
           <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/70 p-2 sm:p-5 backdrop-blur-sm">
             <div className="flex max-h-[88vh] w-full max-w-6xl flex-col rounded-2xl border-2 border-indigo-400/50 bg-[#0B112B]/95 p-3 sm:p-4 shadow-[0_0_50px_rgba(34,211,238,0.28)]">
@@ -1335,117 +1517,30 @@ export function PocketTanksBoard({
               </div>
             )}
 
-            {/* Slim Row: Fuel Capsule + Weapon Dropdown Selector */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {/* Left Fuel Bar Pill */}
-              <div className="flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-[#0B112B]/90 px-2 py-1 shadow-lg">
-                <button
-                  type="button"
-                  disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
-                  onClick={() => {
-                    triggerHaptic(6);
-                    sendGameAction({ type: "MOVE", direction: -1 });
-                  }}
-                  title="Drive left (A / Left Arrow)"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
-                >
-                  ◀
-                </button>
-                <span className="text-[11px] font-black text-white">
-                  Fuel {myMovesLeft}
-                </span>
-                <div className="flex items-center gap-0.5">
-                  {Array.from({ length: MAX_MOVES_PER_MATCH }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`h-3.5 w-1.5 rounded-sm ${
-                        idx < myMovesLeft
-                          ? "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.65)]"
-                          : "bg-slate-700"
-                      }`}
-                    />
-                  ))}
+            {/* Showcase Bottom Fire Deck: Separate Touch Sliders + Prominent FIRE! with Safe-Area Inset */}
+            <div className="mx-auto grid w-full max-w-6xl grid-cols-2 items-stretch gap-2 border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur sm:grid-cols-[1fr_1fr_auto] sm:items-center sm:px-4">
+              {/* Angle Slider Card */}
+              <div className="flex flex-col justify-center gap-1 rounded-2xl border-2 border-cyan-500/30 bg-[#0C1538]/95 px-3 py-1.5 shadow-inner">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-300">
+                    ∠ ANGLE
+                  </span>
+                  <span className="text-sm font-black tabular-nums text-cyan-300 sm:text-base">
+                    {angle}°
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
-                  onClick={() => {
-                    triggerHaptic(6);
-                    sendGameAction({ type: "MOVE", direction: 1 });
-                  }}
-                  title="Drive right (D / Right Arrow)"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
-                >
-                  ▶
-                </button>
-              </div>
-
-              {/* Center Weapon Dropdown Pill */}
-              {activeWeaponId && POCKET_WEAPONS[activeWeaponId] && (
-                <button
-                  type="button"
-                  onClick={() => setShowWeaponDrawer((v) => !v)}
-                  className="flex items-center gap-2 rounded-full border-2 border-cyan-400/50 bg-[#0B112B]/95 px-3.5 py-1 shadow-[0_0_14px_rgba(34,211,238,0.22)] transition hover:border-amber-300"
-                >
-                  <PocketWeaponIcon weaponId={activeWeaponId} className="h-6 w-6 shrink-0" />
-                  <span className="text-xs font-black text-white">
-                    {POCKET_WEAPONS[activeWeaponId].name}
-                  </span>
-                  <span
-                    style={{ backgroundColor: POCKET_WEAPONS[activeWeaponId].color }}
-                    className="rounded-full px-1.5 py-0.5 text-[9px] font-black text-slate-950"
-                  >
-                    {POCKET_WEAPONS[activeWeaponId].damage} DMG
-                  </span>
-                  <span className="text-[10px] font-black text-cyan-300">
-                    {showWeaponDrawer ? "▲" : "▼"}
-                  </span>
-                </button>
-              )}
-
-              {/* Quick Horizontal Arsenal Strip on wide screens */}
-              <div className="hidden max-w-xs gap-1 overflow-x-auto lg:flex">
-                {(state.myArsenal ?? []).slice(0, 6).map((wId, idx) => {
-                  const selected =
-                    activeWeaponId === wId &&
-                    (state.myArsenal ?? []).indexOf(wId) === idx;
-                  return (
-                    <button
-                      key={`q-${wId}-${idx}`}
-                      type="button"
-                      title={POCKET_WEAPONS[wId]?.name}
-                      onClick={() => setSelectedWeapon(wId)}
-                      className={`shrink-0 rounded-full border p-1 transition ${
-                        selected
-                          ? "border-amber-300 bg-cyan-950 ring-1 ring-amber-400"
-                          : "border-white/15 bg-slate-900/80 hover:border-cyan-400"
-                      }`}
-                    >
-                      <PocketWeaponIcon weaponId={wId} className="h-5 w-5" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bottom Bar: ANGLE | POWER | Big Orange FIRE! Button */}
-            <div className="grid grid-cols-2 items-center gap-2 rounded-2xl border border-indigo-400/35 bg-[#090F26]/95 p-2 shadow-2xl backdrop-blur md:grid-cols-[1fr_1fr_auto]">
-              {/* Angle Slider */}
-              <div className="flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-900/90 px-2.5 py-1.5">
-                <div className="flex items-center justify-between text-[10px] font-black">
-                  <span className="text-slate-300">∠ ANGLE</span>
-                  <span className="text-xs text-cyan-300">{angle}°</span>
-                </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     disabled={!isMyTurn}
                     onClick={() => {
                       const next = Math.min(180, angle + 1);
                       setAngle(next);
+                      triggerHaptic(4);
                       pushThrottledAim(next, power);
                     }}
-                    className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-white active:scale-95"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-cyan-700 active:scale-95 disabled:opacity-40"
+                    aria-label="Angle left"
                   >
                     ◀
                   </button>
@@ -1458,9 +1553,17 @@ export function PocketTanksBoard({
                     onChange={(e) => {
                       const next = Number(e.target.value);
                       setAngle(next);
+                      triggerSliderHaptic();
                       pushThrottledAim(next, power);
                     }}
-                    className="flex-1 accent-cyan-400"
+                    style={
+                      {
+                        "--slider-accent": "#22d3ee",
+                        "--slider-glow": "rgba(34,211,238,0.8)"
+                      } as React.CSSProperties
+                    }
+                    className="gm-tank-slider w-full min-w-0 flex-1"
+                    aria-label="Aim angle"
                   />
                   <button
                     type="button"
@@ -1468,31 +1571,39 @@ export function PocketTanksBoard({
                     onClick={() => {
                       const next = Math.max(0, angle - 1);
                       setAngle(next);
+                      triggerHaptic(4);
                       pushThrottledAim(next, power);
                     }}
-                    className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-white active:scale-95"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-cyan-700 active:scale-95 disabled:opacity-40"
+                    aria-label="Angle right"
                   >
                     ▶
                   </button>
                 </div>
               </div>
 
-              {/* Power Slider */}
-              <div className="flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-900/90 px-2.5 py-1.5">
-                <div className="flex items-center justify-between text-[10px] font-black">
-                  <span className="text-slate-300">⚡ POWER</span>
-                  <span className="text-xs text-amber-300">{power}%</span>
+              {/* Power Slider Card */}
+              <div className="flex flex-col justify-center gap-1 rounded-2xl border-2 border-amber-500/30 bg-[#0C1538]/95 px-3 py-1.5 shadow-inner">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-300">
+                    ⚡ POWER
+                  </span>
+                  <span className="text-sm font-black tabular-nums text-amber-300 sm:text-base">
+                    {power}%
+                  </span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     disabled={!isMyTurn}
                     onClick={() => {
                       const next = Math.max(10, power - 2);
                       setPower(next);
+                      triggerHaptic(4);
                       pushThrottledAim(angle, next);
                     }}
-                    className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-white active:scale-95"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-amber-700 active:scale-95 disabled:opacity-40"
+                    aria-label="Decrease power"
                   >
                     −
                   </button>
@@ -1505,9 +1616,17 @@ export function PocketTanksBoard({
                     onChange={(e) => {
                       const next = Number(e.target.value);
                       setPower(next);
+                      triggerSliderHaptic();
                       pushThrottledAim(angle, next);
                     }}
-                    className="flex-1 accent-amber-400"
+                    style={
+                      {
+                        "--slider-accent": "#f59e0b",
+                        "--slider-glow": "rgba(245,158,11,0.8)"
+                      } as React.CSSProperties
+                    }
+                    className="gm-tank-slider w-full min-w-0 flex-1"
+                    aria-label="Shot power"
                   />
                   <button
                     type="button"
@@ -1515,16 +1634,18 @@ export function PocketTanksBoard({
                     onClick={() => {
                       const next = Math.min(100, power + 2);
                       setPower(next);
+                      triggerHaptic(4);
                       pushThrottledAim(angle, next);
                     }}
-                    className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-white active:scale-95"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-amber-700 active:scale-95 disabled:opacity-40"
+                    aria-label="Increase power"
                   >
                     +
                   </button>
                 </div>
               </div>
 
-              {/* Big Glossy FIRE! Button */}
+              {/* Dominant Glossy FIRE! Button */}
               <button
                 type="button"
                 disabled={!isMyTurn || isPlayingShot || !activeWeaponId}
@@ -1539,7 +1660,7 @@ export function PocketTanksBoard({
                     power
                   });
                 }}
-                className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/70 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-7 text-base font-black uppercase tracking-wider text-white shadow-[0_0_24px_rgba(249,115,22,0.55)] transition hover:brightness-110 active:scale-95 disabled:opacity-40 md:col-span-1"
+                className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-base font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:h-14 md:px-8"
               >
                 🎯 {isPlayingShot ? "FIRING..." : "FIRE!"}
               </button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Info, Maximize2, Minimize2, Monitor, RotateCw, Settings, Smartphone } from "lucide-react";
+import { ArrowLeft, Info, Maximize2, Minimize2, Monitor, MoreVertical, RotateCw, Settings, Smartphone } from "lucide-react";
 import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { Modal } from "../../common/Modal";
 
@@ -33,6 +33,7 @@ export function GameHeader({
   const [confirmExit, setConfirmExit] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOrientationMenu, setShowOrientationMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   useEffect(() => {
     const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -176,7 +177,7 @@ export function GameHeader({
             </div>
           )}
 
-          <div className="flex h-8 items-center gap-1.5 rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2.5 shadow">
+          <div className="flex h-8 items-center gap-1.5 rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 px-2.5 shadow max-sm:hidden">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE873] to-[#FF9E24] text-[10px] font-black text-[#4B2300]">
               ★
             </span>
@@ -189,7 +190,7 @@ export function GameHeader({
             <button
               type="button"
               onClick={onOpenRules}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#FFD43B]/40 bg-[#34145B]/85 text-[#FFD43B] transition active:scale-90"
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#FFD43B]/40 bg-[#34145B]/85 text-[#FFD43B] transition active:scale-90 sm:flex"
               title="Game rules & how to play"
               aria-label="Game rules"
             >
@@ -200,11 +201,57 @@ export function GameHeader({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 text-white transition active:scale-90"
+            className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 text-white transition active:scale-90 sm:flex"
             aria-label="Game settings"
           >
             <Settings className="h-4 w-4" />
           </button>
+
+          {/* Compact mobile overflow menu for Coins, Rules & Settings */}
+          <div className="relative sm:hidden">
+            <button
+              type="button"
+              onClick={() => setShowMoreMenu((v) => !v)}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#BD83FF]/30 bg-[#34145B]/85 text-white transition active:scale-90"
+              aria-label="More options"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
+            {showMoreMenu && (
+              <div className="glass-panel absolute right-0 top-10 z-50 w-44 rounded-2xl border border-white/15 bg-[#1C0B36] p-2 shadow-2xl">
+                <div className="mb-1.5 flex items-center justify-between rounded-xl bg-white/5 px-2.5 py-1.5">
+                  <span className="text-[11px] font-bold text-[#D8C9EA]">Coins</span>
+                  <span className="text-xs font-black text-[#FFD43B]">
+                    ★ {coins.toLocaleString()}
+                  </span>
+                </div>
+                {onOpenRules && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      onOpenRules();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white hover:bg-white/10"
+                  >
+                    <Info className="h-3.5 w-3.5 text-[#FFD43B]" />
+                    <span>Game Rules</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    onOpenSettings();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white hover:bg-white/10"
+                >
+                  <Settings className="h-3.5 w-3.5 text-cyan-300" />
+                  <span>Settings</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
