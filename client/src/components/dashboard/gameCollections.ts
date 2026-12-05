@@ -165,6 +165,62 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/blackjack-card-art.svg",
     theme: "gm-blackjack-card",
     buttonStyle: "bg-[#FDE047] text-[#170B2B]"
+  },
+  {
+    id: "chess",
+    title: "Chess Blitz",
+    subtitle: "Checkmate 1v1",
+    image: "/assets/games/chess-card-art.svg",
+    theme: "gm-chess-card",
+    buttonStyle: "bg-[#FDE68A] text-[#1E1B4B]"
+  },
+  {
+    id: "checkers",
+    title: "Checkers",
+    subtitle: "Jump & Crown Kings",
+    image: "/assets/games/checkers-card-art.svg",
+    theme: "gm-checkers-card",
+    buttonStyle: "bg-[#FCA5A5] text-[#450A0A]"
+  },
+  {
+    id: "othello",
+    title: "Othello",
+    subtitle: "Flip Discs 8×8",
+    image: "/assets/games/othello-card-art.svg",
+    theme: "gm-othello-card",
+    buttonStyle: "bg-[#6EE7B7] text-[#022C22]"
+  },
+  {
+    id: "battleship",
+    title: "Battleship",
+    subtitle: "Seek & Sink Fleet",
+    image: "/assets/games/battleship-card-art.svg",
+    theme: "gm-battleship-card",
+    buttonStyle: "bg-[#38BDF8] text-[#082F49]"
+  },
+  {
+    id: "mancala",
+    title: "Mancala",
+    subtitle: "Sow & Capture Gems",
+    image: "/assets/games/mancala-card-art.svg",
+    theme: "gm-mancala-card",
+    buttonStyle: "bg-[#FCD34D] text-[#451A03]"
+  },
+  {
+    id: "carrom",
+    title: "Carrom Striker",
+    subtitle: "Pocket & Queen",
+    image: "/assets/games/carrom-card-art.svg",
+    theme: "gm-carrom-card",
+    buttonStyle: "bg-[#7DD3FC] text-[#1C1917]"
+  },
+  {
+    id: "dominoes",
+    title: "Dominoes",
+    subtitle: "Match Ends 2–4P",
+    image: "/assets/games/dominoes-card-art.svg",
+    theme: "gm-dominoes-card",
+    buttonStyle: "bg-[#E2E8F0] text-[#0F172A]"
   }
 ];
 
@@ -207,7 +263,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#38BDF8",
     folderGradient: "from-[#1E3A8A]/90 via-[#31105E]/90 to-[#120B2B]/95",
     borderClass: "border-[#38BDF8]/40",
-    gameIds: ["connect4", "tictactoe", "dots", "rps"]
+    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom"]
   },
   {
     id: "party",
@@ -217,7 +273,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#38BDF8",
     folderGradient: "from-[#0D3C66]/90 via-[#241657]/90 to-[#160A2D]/95",
     borderClass: "border-[#38BDF8]/40",
-    gameIds: ["ludo", "snakes", "scribble"]
+    gameIds: ["ludo", "snakes", "scribble", "dominoes"]
   },
   {
     id: "word",

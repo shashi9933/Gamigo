@@ -19,7 +19,14 @@ export const ALL_GAME_IDS: GameId[] = [
   "rps",
   "bluff",
   "teenpatti",
-  "blackjack"
+  "blackjack",
+  "chess",
+  "checkers",
+  "othello",
+  "battleship",
+  "mancala",
+  "carrom",
+  "dominoes"
 ];
 
 export interface GameCareerStat {

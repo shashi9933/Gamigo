@@ -227,6 +227,68 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       highlight = `$${bank.toLocaleString()} final bankroll`;
       break;
     }
+    case "chess": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = won ? 140 : s.winnerIds.length === 0 ? 70 : 25;
+      highlight = `${s.pgnMoves.length} half-moves · ${s.resultReason ?? "Complete"}`;
+      break;
+    }
+    case "checkers": {
+      const s = gs.state;
+      winnerIds = s.winnerId ? [s.winnerId] : [];
+      won = winnerIds.includes(me.id);
+      const cap = s.captures[me.id] ?? 0;
+      gameScore = (won ? 100 : 25) + cap * 12;
+      highlight = `${cap} pieces captured`;
+      break;
+    }
+    case "othello": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const myDiscs = s.playerOrder[0] === me.id ? s.counts.p1 : s.counts.p2;
+      gameScore = myDiscs * 4;
+      highlight = `${myDiscs} discs controlled`;
+      break;
+    }
+    case "battleship": {
+      const s = gs.state;
+      winnerIds = s.winnerId ? [s.winnerId] : [];
+      won = winnerIds.includes(me.id);
+      const sunk = s.opponentSunkShips.length;
+      gameScore = (won ? 120 : 30) + sunk * 25;
+      highlight = `${sunk} enemy ships sunk`;
+      break;
+    }
+    case "mancala": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const store = s.playerOrder[0] === me.id ? (s.pits[6] ?? 0) : (s.pits[13] ?? 0);
+      gameScore = store * 5;
+      highlight = `${store} stones in store`;
+      break;
+    }
+    case "carrom": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = pts * 25;
+      highlight = `${pts} pts scored`;
+      break;
+    }
+    case "dominoes": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = (won ? 100 : 25) + pts;
+      highlight = `${pts} domino pts`;
+      break;
+    }
   }
 
   const winnerNames = winnerIds

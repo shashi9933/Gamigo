@@ -17,7 +17,14 @@ export type GameId =
   | "rps"
   | "bluff"
   | "teenpatti"
-  | "blackjack";
+  | "blackjack"
+  | "chess"
+  | "checkers"
+  | "othello"
+  | "battleship"
+  | "mancala"
+  | "carrom"
+  | "dominoes";
 
 export interface Player {
   id: string;

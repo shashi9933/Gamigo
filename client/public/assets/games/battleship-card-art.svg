@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg)"/>
+  <g transform="translate(46,30)">
+    <rect x="0" y="0" width="228" height="180" rx="18" fill="#075985" stroke="#38BDF8" stroke-width="3"/>
+    <g stroke="#0EA5E9" stroke-opacity="0.35" stroke-width="1.5">
+      <line x1="57" y1="12" x2="57" y2="168"/><line x1="114" y1="12" x2="114" y2="168"/><line x1="171" y1="12" x2="171" y2="168"/>
+      <line x1="12" y1="45" x2="216" y2="45"/><line x1="12" y1="90" x2="216" y2="90"/><line x1="12" y1="135" x2="216" y2="135"/>
+    </g>
+    <rect x="26" y="54" width="136" height="28" rx="14" fill="#64748B" stroke="#E2E8F0" stroke-width="2.5"/>
+    <circle cx="48" cy="68" r="8" fill="#EF4444" stroke="#FECACA" stroke-width="2"/>
+    <circle cx="94" cy="68" r="8" fill="#EF4444" stroke="#FECACA" stroke-width="2"/>
+    <circle cx="140" cy="68" r="8" fill="#F8FAFC"/>
+    <!-- Crosshair target -->
+    <g transform="translate(174,114)">
+      <circle cx="0" cy="0" r="24" fill="none" stroke="#F43F5E" stroke-width="3"/>
+      <circle cx="0" cy="0" r="10" fill="#F43F5E" fill-opacity="0.35" stroke="#FDA4AF" stroke-width="2"/>
+      <line x1="-30" y1="0" x2="30" y2="0" stroke="#FDA4AF" stroke-width="2"/>
+      <line x1="0" y1="-30" x2="0" y2="30" stroke="#FDA4AF" stroke-width="2"/>
+    </g>
+    <circle cx="62" cy="126" r="8" fill="#BAE6FD" opacity="0.65"/>
+  </g>
+</svg>

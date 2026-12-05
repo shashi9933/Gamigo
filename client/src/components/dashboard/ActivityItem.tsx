@@ -26,7 +26,14 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   rps: { img: "/assets/games/rps-card-art.svg", label: "RPS Showdown" },
   bluff: { img: "/assets/games/bluff-card-art.svg", label: "Bluff" },
   teenpatti: { img: "/assets/games/teenpatti-card-art.svg", label: "Teen Patti" },
-  blackjack: { img: "/assets/games/blackjack-card-art.svg", label: "Blackjack 21" }
+  blackjack: { img: "/assets/games/blackjack-card-art.svg", label: "Blackjack 21" },
+  chess: { img: "/assets/games/chess-card-art.svg", label: "Chess Blitz" },
+  checkers: { img: "/assets/games/checkers-card-art.svg", label: "Checkers" },
+  othello: { img: "/assets/games/othello-card-art.svg", label: "Othello" },
+  battleship: { img: "/assets/games/battleship-card-art.svg", label: "Battleship" },
+  mancala: { img: "/assets/games/mancala-card-art.svg", label: "Mancala" },
+  carrom: { img: "/assets/games/carrom-card-art.svg", label: "Carrom Striker" },
+  dominoes: { img: "/assets/games/dominoes-card-art.svg", label: "Dominoes" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

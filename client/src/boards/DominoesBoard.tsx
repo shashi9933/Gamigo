@@ -1,0 +1,338 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Player } from "@shared/engine";
+import type { ClientMessage } from "@shared/protocol";
+import type { DominoPublicState, DominoTile } from "@shared/games/dominoes/types";
+import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
+import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
+import { playSound, triggerHaptic } from "../utils/sound";
+import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
+import {
+  GamePlayerAvatar,
+  resolveAvatarVoiceState
+} from "../components/gameplay/shared/GamePlayerAvatar";
+import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
+import { TurnTimer } from "../components/gameplay/shared/TurnTimer";
+import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
+
+interface DominoesBoardProps {
+  state: DominoPublicState;
+  players: Player[];
+  viewerId: string;
+  viewerAvatarUrl: string;
+  boardThemeId?: BoardThemeId;
+  turnDeadline?: number | null;
+  turnTimerSeconds?: number;
+  voice?: VoiceChatController;
+  voicePeerIds?: string[];
+  voiceMutedIds?: string[];
+  sendGameAction: (action: Record<string, unknown>) => void;
+  send: (msg: ClientMessage) => void;
+}
+
+const PIP_LAYOUTS: Record<number, number[]> = {
+  0: [],
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+function PipFace({ value, compact }: { value: number; compact?: boolean }) {
+  const pips = PIP_LAYOUTS[value] ?? [];
+  return (
+    <div
+      className={`grid grid-cols-3 grid-rows-3 place-items-center ${
+        compact ? "h-6 w-6 p-0.5" : "h-9 w-9 p-1"
+      }`}
+    >
+      {Array.from({ length: 9 }).map((_, idx) => (
+        <span
+          key={idx}
+          className={`rounded-full ${compact ? "h-1 w-1" : "h-1.5 w-1.5"} ${
+            pips.includes(idx)
+              ? value === 6
+                ? "bg-rose-600"
+                : value >= 4
+                  ? "bg-indigo-700"
+                  : "bg-slate-900"
+              : "bg-transparent"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function canPlayOnSide(tile: DominoTile, end: number | null): boolean {
+  if (end === null) return true;
+  return tile.a === end || tile.b === end;
+}
+
+export function DominoesBoard({
+  state,
+  players,
+  viewerId,
+  viewerAvatarUrl,
+  boardThemeId = "cyber-cyan",
+  turnDeadline = null,
+  voice,
+  voicePeerIds = [],
+  voiceMutedIds = [],
+  sendGameAction,
+  send
+}: DominoesBoardProps) {
+  const voiceSpeakingIds = useVoiceSpeakingIds(voice);
+  const boardTheme = getBoardTheme(boardThemeId);
+  const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const prevEventRef = useRef<string>(state.lastEvent);
+
+  const me = players.find((p) => p.id === viewerId);
+  const isHost = Boolean(me?.isHost);
+  const currentTurnId = state.playerOrder[state.currentTurnIndex] ?? "";
+  const isMyTurn = state.phase === "playing" && currentTurnId === viewerId;
+
+  useEffect(() => {
+    setSelectedTileId(null);
+    if (state.lastEvent !== prevEventRef.current) {
+      prevEventRef.current = state.lastEvent;
+      playSound("wood_tap");
+    }
+    if (state.phase === "match_over") {
+      playSound("win");
+      triggerHaptic([15, 25, 20]);
+    }
+  }, [state.lastEvent, state.phase]);
+
+  const playableIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!isMyTurn) return set;
+    for (const tile of state.myHand) {
+      if (canPlayOnSide(tile, state.leftEnd) || canPlayOnSide(tile, state.rightEnd)) {
+        set.add(tile.id);
+      }
+    }
+    return set;
+  }, [isMyTurn, state.myHand, state.leftEnd, state.rightEnd]);
+
+  const selectedTile = state.myHand.find((t) => t.id === selectedTileId) ?? null;
+  const canPlayLeft = selectedTile ? canPlayOnSide(selectedTile, state.leftEnd) : false;
+  const canPlayRight = selectedTile ? canPlayOnSide(selectedTile, state.rightEnd) : false;
+
+  const winnerId = state.winnerIds.length === 1 ? state.winnerIds[0]! : null;
+  const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
+
+  const handleTileTap = (tile: DominoTile) => {
+    if (!isMyTurn || !playableIds.has(tile.id)) return;
+    if (state.chain.length === 0) {
+      triggerHaptic(10);
+      sendGameAction({ type: "play", tileId: tile.id, side: "right" });
+      return;
+    }
+    const leftOk = canPlayOnSide(tile, state.leftEnd);
+    const rightOk = canPlayOnSide(tile, state.rightEnd);
+    if (leftOk && !rightOk) {
+      triggerHaptic(10);
+      sendGameAction({ type: "play", tileId: tile.id, side: "left" });
+    } else if (!leftOk && rightOk) {
+      triggerHaptic(10);
+      sendGameAction({ type: "play", tileId: tile.id, side: "right" });
+    } else {
+      triggerHaptic(6);
+      setSelectedTileId(selectedTileId === tile.id ? null : tile.id);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#0F172A]">
+      <ArenaBackground theme={boardTheme} />
+
+      {/* Top Opponents & Timer */}
+      <div className="relative z-10 mx-auto flex w-full max-w-lg flex-wrap items-center justify-between gap-2 px-3 pt-2">
+        <div className="flex flex-wrap gap-1.5">
+          {state.playerOrder.map((pid) => {
+            const pl = players.find((p) => p.id === pid);
+            return (
+              <div
+                key={pid}
+                className={`flex items-center gap-1.5 rounded-xl border px-2 py-1 ${
+                  state.phase === "playing" && currentTurnId === pid
+                    ? "border-amber-400 bg-slate-800/95"
+                    : "border-white/15 bg-slate-900/80"
+                }`}
+              >
+                <GamePlayerAvatar
+                  name={pid === viewerId ? "You" : pl?.name ?? "Player"}
+                  avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl, players)}
+                  isActive={state.phase === "playing" && currentTurnId === pid}
+                  isWinner={state.winnerIds.includes(pid)}
+                  isSpeaking={voiceSpeakingIds.includes(pid)}
+                  voiceState={resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds)}
+                  size="sm"
+                />
+                <div className="text-left">
+                  <p className="max-w-[60px] truncate text-[10px] font-extrabold text-white">
+                    {pid === viewerId ? "You" : pl?.name ?? "Player"}
+                  </p>
+                  <p className="text-[10px] font-bold text-amber-300">
+                    🁣 {state.handCounts[pid] ?? 0}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <TurnTimer
+          turnDeadline={turnDeadline}
+          pausedRemainingMs={null}
+          isPlaying={state.phase === "playing"}
+        />
+      </div>
+
+      {/* Table Chain */}
+      <div className="relative z-10 mx-auto my-2 flex w-full max-w-lg flex-1 flex-col items-center justify-center px-3">
+        <div className="flex w-full flex-col items-center rounded-2xl border border-emerald-400/35 bg-[#064E3B]/75 p-3 shadow-inner">
+          <div className="mb-2 flex w-full items-center justify-between text-[11px] font-extrabold text-emerald-100">
+            <span>Left End: {state.leftEnd ?? "—"}</span>
+            <span>Boneyard: {state.boneyardCount}</span>
+            <span>Right End: {state.rightEnd ?? "—"}</span>
+          </div>
+
+          <div className="flex max-h-44 w-full flex-wrap items-center justify-center gap-1.5 overflow-y-auto py-2">
+            {state.chain.length === 0 ? (
+              <p className="text-xs font-bold text-emerald-200/80">
+                Table is empty — play any domino to start!
+              </p>
+            ) : (
+              state.chain.map((tile, idx) => (
+                <div
+                  key={`${tile.id}_${idx}`}
+                  className="flex items-center rounded-lg border border-slate-300 bg-[#FEFCE8] px-1 py-0.5 shadow"
+                >
+                  <PipFace value={tile.a} compact />
+                  <div className="mx-0.5 h-5 w-[1.5px] bg-slate-400" />
+                  <PipFace value={tile.b} compact />
+                </div>
+              ))
+            )}
+          </div>
+
+          {selectedTile && isMyTurn && (
+            <div className="mt-2 flex gap-2">
+              {canPlayLeft && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(10);
+                    sendGameAction({ type: "play", tileId: selectedTile.id, side: "left" });
+                  }}
+                  className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-slate-950 shadow"
+                >
+                  ⬅️ Play Left ({state.leftEnd})
+                </button>
+              )}
+              {canPlayRight && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(10);
+                    sendGameAction({ type: "play", tileId: selectedTile.id, side: "right" });
+                  }}
+                  className="rounded-xl bg-emerald-400 px-3 py-1.5 text-xs font-black text-slate-950 shadow"
+                >
+                  Play Right ({state.rightEnd}) ➡️
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <p className="mt-2 rounded-full bg-slate-900/90 px-3.5 py-1 text-xs font-bold text-slate-100 ring-1 ring-white/15">
+          {state.lastEvent}
+        </p>
+      </div>
+
+      {/* Viewer Hand */}
+      <div className="relative z-10 mx-auto w-full max-w-lg px-3 pb-3">
+        <div className="rounded-2xl border border-white/15 bg-slate-900/95 p-2.5 shadow-xl">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-200">
+              Your Dominoes ({state.myHand.length})
+            </span>
+            {isMyTurn && playableIds.size === 0 && (
+              <div className="flex gap-1.5">
+                {state.config.allowDraw && state.boneyardCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(10);
+                      sendGameAction({ type: "draw" });
+                    }}
+                    className="rounded-xl bg-amber-400 px-3 py-1 text-xs font-black text-slate-950"
+                  >
+                    + Draw Tile ({state.boneyardCount})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(8);
+                      sendGameAction({ type: "pass" });
+                    }}
+                    className="rounded-xl bg-rose-500 px-3 py-1 text-xs font-black text-white"
+                  >
+                    Pass Turn
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-2">
+            {state.myHand.map((tile) => {
+              const playable = playableIds.has(tile.id);
+              const isSelected = selectedTileId === tile.id;
+              return (
+                <button
+                  key={tile.id}
+                  type="button"
+                  disabled={!playable}
+                  onClick={() => handleTileTap(tile)}
+                  aria-label={`Domino ${tile.a}-${tile.b}`}
+                  className={`flex flex-col items-center rounded-xl border-2 bg-[#FEFCE8] p-1 transition-transform ${
+                    isSelected
+                      ? "-translate-y-2 border-amber-400 ring-2 ring-amber-300"
+                      : playable
+                        ? "cursor-pointer border-emerald-400 hover:-translate-y-1 active:scale-95"
+                        : "cursor-default border-slate-400 opacity-50"
+                  }`}
+                >
+                  <PipFace value={tile.a} />
+                  <div className="my-0.5 h-[2px] w-8 bg-slate-400" />
+                  <PipFace value={tile.b} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <GameResultModal
+        open={state.phase === "match_over"}
+        title="Dominoes Winner!"
+        winnerName={
+          winnerPlayer ? (winnerPlayer.id === viewerId ? "You" : winnerPlayer.name) : "Draw"
+        }
+        winnerAvatarUrl={
+          winnerId ? resolvePlayerAvatarUrl(winnerId, viewerId, viewerAvatarUrl, players) : null
+        }
+        subtitle={state.lastEvent}
+        isHost={isHost}
+        onRematch={() => send({ type: "rematch" })}
+        onBackToLobby={() => send({ type: "return_to_lobby" })}
+      />
+    </div>
+  );
+}

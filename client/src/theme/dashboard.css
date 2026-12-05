@@ -205,6 +205,55 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
+.gm-chess-card {
+  background: linear-gradient(180deg, #4338ca 0%, #312e81 55%, #0f172a 100%);
+  box-shadow:
+    0 12px 26px rgba(67, 56, 202, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-checkers-card {
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 55%, #1c1917 100%);
+  box-shadow:
+    0 12px 26px rgba(185, 28, 28, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-othello-card {
+  background: linear-gradient(180deg, #059669 0%, #065f46 55%, #022c22 100%);
+  box-shadow:
+    0 12px 26px rgba(5, 150, 105, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-battleship-card {
+  background: linear-gradient(180deg, #0369a1 0%, #0c4a6e 55%, #020617 100%);
+  box-shadow:
+    0 12px 26px rgba(3, 105, 161, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-mancala-card {
+  background: linear-gradient(180deg, #b45309 0%, #78350f 55%, #271406 100%);
+  box-shadow:
+    0 12px 26px rgba(180, 83, 9, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-carrom-card {
+  background: linear-gradient(180deg, #92400e 0%, #451a03 55%, #1c1917 100%);
+  box-shadow:
+    0 12px 26px rgba(146, 64, 14, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-dominoes-card {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 55%, #090d16 100%);
+  box-shadow:
+    0 12px 26px rgba(51, 65, 85, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
 .gm-requests-card {
   background: linear-gradient(160deg, rgba(111, 44, 189, 0.68) 0%, rgba(52, 20, 91, 0.9) 100%);
   border: 1px solid rgba(189, 131, 255, 0.28);

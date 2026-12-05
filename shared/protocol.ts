@@ -19,6 +19,13 @@ import type { RpsConfig, RpsPublicState } from "./games/rps/types";
 import type { BluffConfig, BluffPublicState } from "./games/bluff/types";
 import type { TeenPattiConfig, TeenPattiPublicState } from "./games/teenpatti/types";
 import type { BlackjackConfig, BlackjackPublicState } from "./games/blackjack/types";
+import type { ChessConfig, ChessPublicState } from "./games/chess/types";
+import type { CheckersConfig, CheckersPublicState } from "./games/checkers/types";
+import type { OthelloConfig, OthelloPublicState } from "./games/othello/types";
+import type { BattleshipConfig, BattleshipPublicState } from "./games/battleship/types";
+import type { MancalaConfig, MancalaPublicState } from "./games/mancala/types";
+import type { CarromConfig, CarromPublicState } from "./games/carrom/types";
+import type { DominoConfig, DominoPublicState } from "./games/dominoes/types";
 
 export interface GameConfigs {
   wordle: WordleConfig;
@@ -40,6 +47,13 @@ export interface GameConfigs {
   bluff: BluffConfig;
   teenpatti: TeenPattiConfig;
   blackjack: BlackjackConfig;
+  chess: ChessConfig;
+  checkers: CheckersConfig;
+  othello: OthelloConfig;
+  battleship: BattleshipConfig;
+  mancala: MancalaConfig;
+  carrom: CarromConfig;
+  dominoes: DominoConfig;
 }
 
 export type PublicGameState =
@@ -61,7 +75,14 @@ export type PublicGameState =
   | { game: "rps"; state: RpsPublicState }
   | { game: "bluff"; state: BluffPublicState }
   | { game: "teenpatti"; state: TeenPattiPublicState }
-  | { game: "blackjack"; state: BlackjackPublicState };
+  | { game: "blackjack"; state: BlackjackPublicState }
+  | { game: "chess"; state: ChessPublicState }
+  | { game: "checkers"; state: CheckersPublicState }
+  | { game: "othello"; state: OthelloPublicState }
+  | { game: "battleship"; state: BattleshipPublicState }
+  | { game: "mancala"; state: MancalaPublicState }
+  | { game: "carrom"; state: CarromPublicState }
+  | { game: "dominoes"; state: DominoPublicState };
 
 export interface ChatMessage {
   id: string;
@@ -228,7 +249,14 @@ export const GAME_ID_SCHEMA = v.picklist([
   "rps",
   "bluff",
   "teenpatti",
-  "blackjack"
+  "blackjack",
+  "chess",
+  "checkers",
+  "othello",
+  "battleship",
+  "mancala",
+  "carrom",
+  "dominoes"
 ]);
 
 export const ClientMessageSchema = v.variant("type", [

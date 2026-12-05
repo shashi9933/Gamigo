@@ -553,5 +553,183 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
       pillBg: "rgba(253, 224, 71, 0.2)",
       pillText: "#FEF08A"
     }
+  },
+  chess: {
+    id: "chess",
+    title: "Chess Blitz",
+    emoji: "♟️",
+    playersBadge: "2 Players",
+    tagline: "Outthink your rival across 64 squares and trap the enemy King!",
+    image: "/assets/games/chess-card-art.svg",
+    objective: "Checkmate the opponent's King before your clock runs out.",
+    howToPlay: [
+      "White moves first. Tap any of your pieces to see highlighted legal moves.",
+      "Capture enemy pieces, castle for King safety, and promote Pawns on the 8th rank.",
+      "Deliver Checkmate to win immediately, or Resign anytime."
+    ],
+    specialRules: [
+      "Supports Blitz (5m), Bullet (2m), and Casual time controls.",
+      "En passant, castling, and 4-piece pawn promotion are fully enforced."
+    ],
+    howToWin: "Checkmate your opponent's King or win if they resign.",
+    theme: {
+      accentHex: "#818CF8",
+      headerBg: "linear-gradient(135deg, rgba(67,56,202,0.45), rgba(30,27,75,0.5))",
+      borderColor: "rgba(129, 140, 248, 0.55)",
+      pillBg: "rgba(129, 140, 248, 0.2)",
+      pillText: "#E0E7FF"
+    }
+  },
+  checkers: {
+    id: "checkers",
+    title: "Checkers",
+    emoji: "🔴",
+    playersBadge: "2 Players",
+    tagline: "Diagonal jumps, multi-capture chains, and crowned Kings!",
+    image: "/assets/games/checkers-card-art.svg",
+    objective: "Capture all opponent pieces or leave them with zero legal moves.",
+    howToPlay: [
+      "Move diagonally forward on dark squares one step at a time.",
+      "Jump over adjacent enemy checkers to capture them.",
+      "Reach the opposite back row to crown a King that moves in all 4 diagonal directions!"
+    ],
+    specialRules: [
+      "Multi-jump chains automatically keep your turn active until no more jumps exist.",
+      "Forced Jump rule can be toggled in Lobby settings."
+    ],
+    howToWin: "Capture the last enemy piece or block every move.",
+    theme: {
+      accentHex: "#F87171",
+      headerBg: "linear-gradient(135deg, rgba(185,28,28,0.45), rgba(127,29,29,0.5))",
+      borderColor: "rgba(248, 113, 113, 0.55)",
+      pillBg: "rgba(248, 113, 113, 0.2)",
+      pillText: "#FECACA"
+    }
+  },
+  othello: {
+    id: "othello",
+    title: "Othello (Reversi)",
+    emoji: "⚫",
+    playersBadge: "2 Players",
+    tagline: "Flank enemy lines on the 8×8 grid to flip huge chains!",
+    image: "/assets/games/othello-card-art.svg",
+    objective: "Finish the board with the majority of discs showing your color.",
+    howToPlay: [
+      "Place your disc to bracket one or more opponent discs vertically, horizontally, or diagonally.",
+      "All bracketed enemy discs flip to your color instantly!",
+      "If you have no valid flanking move, your turn automatically passes."
+    ],
+    specialRules: [
+      "Corners are golden — they can never be flipped once captured!"
+    ],
+    howToWin: "Hold more discs than your opponent when the board is full or neither player can move.",
+    theme: {
+      accentHex: "#34D399",
+      headerBg: "linear-gradient(135deg, rgba(5,150,105,0.45), rgba(6,78,59,0.5))",
+      borderColor: "rgba(52, 211, 153, 0.55)",
+      pillBg: "rgba(52, 211, 153, 0.2)",
+      pillText: "#A7F3D0"
+    }
+  },
+  battleship: {
+    id: "battleship",
+    title: "Battleship",
+    emoji: "🚢",
+    playersBadge: "2 Players",
+    tagline: "Hide your naval fleet, scan the fog of war, and sink every ship!",
+    image: "/assets/games/battleship-card-art.svg",
+    objective: "Locate and sink all 5 enemy vessels before your fleet goes down.",
+    howToPlay: [
+      "Shuffle your fleet layout on the 8×8 grid and tap Battle Ready.",
+      "Take turns firing salvos at Enemy Waters coordinates.",
+      "Score a Hit to keep firing immediately until you miss!"
+    ],
+    specialRules: [
+      "Each fleet has 5 vessels totaling 14 grid cells (Carrier, Battleship, Destroyer, Sub, Patrol)."
+    ],
+    howToWin: "Sink every ship in your opponent's fleet first.",
+    theme: {
+      accentHex: "#38BDF8",
+      headerBg: "linear-gradient(135deg, rgba(3,105,161,0.45), rgba(12,74,110,0.5))",
+      borderColor: "rgba(56, 189, 248, 0.55)",
+      pillBg: "rgba(56, 189, 248, 0.2)",
+      pillText: "#BAE6FD"
+    }
+  },
+  mancala: {
+    id: "mancala",
+    title: "Mancala (Kalah)",
+    emoji: "🪨",
+    playersBadge: "2 Players",
+    tagline: "Sow colorful stones counter-clockwise and chain free bonus turns!",
+    image: "/assets/games/mancala-card-art.svg",
+    objective: "Collect the most stones in your right-hand Store before one side clears.",
+    howToPlay: [
+      "Tap any of your bottom 6 pits to pick up all its stones and sow 1 per pit counter-clockwise.",
+      "Land your last stone in your own Store for an instant Bonus Turn!",
+      "Land your last stone in an empty pit on your side to capture opposite enemy stones."
+    ],
+    specialRules: [
+      "When either player's 6 pits are completely empty, the rival claims all remaining stones on their side."
+    ],
+    howToWin: "End the match with more stones in your Store than your opponent.",
+    theme: {
+      accentHex: "#FBBF24",
+      headerBg: "linear-gradient(135deg, rgba(180,83,9,0.45), rgba(120,53,15,0.5))",
+      borderColor: "rgba(251, 191, 36, 0.55)",
+      pillBg: "rgba(251, 191, 36, 0.2)",
+      pillText: "#FDE68A"
+    }
+  },
+  carrom: {
+    id: "carrom",
+    title: "Carrom Striker",
+    emoji: "🎯",
+    playersBadge: "2 Players",
+    tagline: "Slide the striker, pull back to aim, and sink the Red Queen!",
+    image: "/assets/games/carrom-card-art.svg",
+    objective: "Pocket your color coins + Red Queen to reach the target point goal!",
+    howToPlay: [
+      "Use the slider to position your blue Striker along your baseline.",
+      "Drag back on the Striker like a slingshot and release to shoot!",
+      "Pocketing your own coin keeps your turn alive."
+    ],
+    specialRules: [
+      "Sinking the Red Queen requires covering it with one of your own coins on the same or next shot (+3 bonus pts).",
+      "Pocketing the Striker is a foul that returns one coin and ends your turn."
+    ],
+    howToWin: "First player to reach Target Points (5 or 9) wins the board!",
+    theme: {
+      accentHex: "#F59E0B",
+      headerBg: "linear-gradient(135deg, rgba(146,64,14,0.45), rgba(69,26,3,0.5))",
+      borderColor: "rgba(245, 158, 11, 0.55)",
+      pillBg: "rgba(245, 158, 11, 0.2)",
+      pillText: "#FDE68A"
+    }
+  },
+  dominoes: {
+    id: "dominoes",
+    title: "Dominoes",
+    emoji: "🁣",
+    playersBadge: "2–4 Players",
+    tagline: "Match open chain pips from both ends and empty your tile rack!",
+    image: "/assets/games/dominoes-card-art.svg",
+    objective: "Be the first player to play every domino in your hand.",
+    howToPlay: [
+      "Tap a highlighted tile matching either the Left End or Right End of the table chain.",
+      "If it fits both ends, pick whether to attach Left or Right.",
+      "No match? Draw from the Boneyard (or Pass if Draw is off)."
+    ],
+    specialRules: [
+      "If the board locks (every player passes consecutively), the player with the lowest remaining pip total wins!"
+    ],
+    howToWin: "Play your last domino first or win a locked table with lowest pips.",
+    theme: {
+      accentHex: "#94A3B8",
+      headerBg: "linear-gradient(135deg, rgba(51,65,85,0.45), rgba(30,41,59,0.5))",
+      borderColor: "rgba(148, 163, 184, 0.55)",
+      pillBg: "rgba(148, 163, 184, 0.2)",
+      pillText: "#E2E8F0"
+    }
   }
 };

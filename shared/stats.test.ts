@@ -27,8 +27,8 @@ describe("Career Stats & Protocol Extensions", () => {
     expect(rMax.nextXp).toBeGreaterThan(rMax.minXp);
   });
 
-  it("covers all 19 games and unique achievement IDs", () => {
-    expect(ALL_GAME_IDS).toHaveLength(19);
+  it("covers all 26 games and unique achievement IDs", () => {
+    expect(ALL_GAME_IDS).toHaveLength(26);
     const ids = new Set(ACHIEVEMENT_DEFS.map((d) => d.id));
     expect(ids.size).toBe(ACHIEVEMENT_DEFS.length);
   });

@@ -55,7 +55,14 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   rps: { title: "RPS Showdown", emoji: "✊", accent: "#FB923C" },
   bluff: { title: "Bluff (Cheat)", emoji: "🎭", accent: "#FB7185" },
   teenpatti: { title: "Teen Patti", emoji: "🪙", accent: "#10B981" },
-  blackjack: { title: "Blackjack 21", emoji: "🃏", accent: "#FDE047" }
+  blackjack: { title: "Blackjack 21", emoji: "🃏", accent: "#FDE047" },
+  chess: { title: "Chess Blitz", emoji: "♟️", accent: "#818CF8" },
+  checkers: { title: "Checkers", emoji: "🔴", accent: "#F87171" },
+  othello: { title: "Othello", emoji: "⚫", accent: "#34D399" },
+  battleship: { title: "Battleship", emoji: "🚢", accent: "#38BDF8" },
+  mancala: { title: "Mancala", emoji: "🪨", accent: "#FBBF24" },
+  carrom: { title: "Carrom Striker", emoji: "🎯", accent: "#F59E0B" },
+  dominoes: { title: "Dominoes", emoji: "🁣", accent: "#94A3B8" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

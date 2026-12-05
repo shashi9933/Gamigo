@@ -232,7 +232,14 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   rps: "sunset-rose",
   bluff: "violet-lounge",
   teenpatti: "emerald-jade",
-  blackjack: "emerald-jade"
+  blackjack: "emerald-jade",
+  chess: "violet-lounge",
+  checkers: "sunset-rose",
+  othello: "emerald-jade",
+  battleship: "cyber-cyan",
+  mancala: "sunset-rose",
+  carrom: "frosted-pearl",
+  dominoes: "violet-lounge"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

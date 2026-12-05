@@ -46,7 +46,14 @@ const GAME_SPECIFIC_ASSETS: Partial<Record<GameId, string[]>> = {
   rps: ["/assets/games/rps-card-art.svg"],
   bluff: ["/assets/games/bluff-card-art.svg"],
   teenpatti: ["/assets/games/teenpatti-card-art.svg"],
-  blackjack: ["/assets/games/blackjack-card-art.svg"]
+  blackjack: ["/assets/games/blackjack-card-art.svg"],
+  chess: ["/assets/games/chess-card-art.svg"],
+  checkers: ["/assets/games/checkers-card-art.svg"],
+  othello: ["/assets/games/othello-card-art.svg"],
+  battleship: ["/assets/games/battleship-card-art.svg"],
+  mancala: ["/assets/games/mancala-card-art.svg"],
+  carrom: ["/assets/games/carrom-card-art.svg"],
+  dominoes: ["/assets/games/dominoes-card-art.svg"]
 };
 
 const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
@@ -68,7 +75,14 @@ const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
   rps: () => import("../boards/RpsBoard"),
   bluff: () => import("../boards/BluffBoard"),
   teenpatti: () => import("../boards/TeenPattiBoard"),
-  blackjack: () => import("../boards/BlackjackBoard")
+  blackjack: () => import("../boards/BlackjackBoard"),
+  chess: () => import("../boards/ChessBoard"),
+  checkers: () => import("../boards/CheckersBoard"),
+  othello: () => import("../boards/OthelloBoard"),
+  battleship: () => import("../boards/BattleshipBoard"),
+  mancala: () => import("../boards/MancalaBoard"),
+  carrom: () => import("../boards/CarromBoard"),
+  dominoes: () => import("../boards/DominoesBoard")
 };
 
 function preloadImageUrl(url: string): Promise<void> {

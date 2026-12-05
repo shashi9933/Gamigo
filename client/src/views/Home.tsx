@@ -1058,7 +1058,13 @@ export function Home({
                   createGameChoice === "tictactoe" ||
                   createGameChoice === "dots" ||
                   createGameChoice === "rps" ||
-                  createGameChoice === "blackjack"
+                  createGameChoice === "blackjack" ||
+                  createGameChoice === "chess" ||
+                  createGameChoice === "checkers" ||
+                  createGameChoice === "othello" ||
+                  createGameChoice === "battleship" ||
+                  createGameChoice === "mancala" ||
+                  createGameChoice === "carrom"
                     ? 1
                     : createGameChoice === "werewolf" ||
                         createGameChoice === "mafia"

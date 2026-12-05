@@ -82,7 +82,14 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "rps", title: "RPS Showdown", icon: "✊", subtitle: "2–8 Players · Classic or Lizard-Spock" },
   { id: "bluff", title: "Bluff (Cheat)", icon: "🎭", subtitle: "2–8 Players · Face-down claims & Call Bluff" },
   { id: "teenpatti", title: "Teen Patti", icon: "🪙", subtitle: "2–8 Players · Blind/Chaal 3-card flush" },
-  { id: "blackjack", title: "Blackjack 21", icon: "🃏", subtitle: "1–6 Players · Hit, Stand, Double vs Dealer" }
+  { id: "blackjack", title: "Blackjack 21", icon: "🃏", subtitle: "1–6 Players · Hit, Stand, Double vs Dealer" },
+  { id: "chess", title: "Chess Blitz", icon: "♟️", subtitle: "2 Players · Blitz, Bullet & Casual 1v1" },
+  { id: "checkers", title: "Checkers", icon: "🔴", subtitle: "2 Players · Diagonal jumps & crowned Kings" },
+  { id: "othello", title: "Othello", icon: "⚫", subtitle: "2 Players · 8×8 flanking disc flips" },
+  { id: "battleship", title: "Battleship", icon: "🚢", subtitle: "2 Players · Hidden 8×8 naval fleet duel" },
+  { id: "mancala", title: "Mancala", icon: "🪨", subtitle: "2 Players · Sow Kalah stones & capture" },
+  { id: "carrom", title: "Carrom Striker", icon: "🎯", subtitle: "2 Players · Pocket physics & Red Queen" },
+  { id: "dominoes", title: "Dominoes", icon: "🁣", subtitle: "2–4 Players · Draw & Block pip chain" }
 ];
 
 const GAME_PRESETS: Record<
@@ -320,6 +327,34 @@ const GAME_PRESETS: Record<
   blackjack: [
     { id: "fast5", label: "5 Rounds ($1000)", timer: 30, patch: { rounds: 5, startingBankroll: 1000 } },
     { id: "vip10", label: "VIP 10 Rounds ($2500)", timer: 30, patch: { rounds: 10, startingBankroll: 2500 } }
+  ],
+  chess: [
+    { id: "blitz5", label: "Blitz 5m", timer: 30, patch: { timeControl: "blitz5" } },
+    { id: "bullet2", label: "Bullet 2m", timer: 15, patch: { timeControl: "bullet2" } },
+    { id: "casual", label: "Casual", timer: 60, patch: { timeControl: "casual" } }
+  ],
+  checkers: [
+    { id: "forced", label: "Forced Jumps", timer: 30, patch: { mandatoryCapture: true } },
+    { id: "free", label: "Free Jumps", timer: 30, patch: { mandatoryCapture: false } }
+  ],
+  othello: [
+    { id: "hints", label: "Show Hints", timer: 30, patch: { showHints: true } },
+    { id: "pro", label: "Pro (No Hints)", timer: 30, patch: { showHints: false } }
+  ],
+  battleship: [
+    { id: "classic8", label: "8×8 Fleet Duel", timer: 30, patch: { gridSize: 8 } }
+  ],
+  mancala: [
+    { id: "kalah4", label: "Classic (4 Stones)", timer: 30, patch: { stonesPerPit: 4 } },
+    { id: "kalah5", label: "Deep (5 Stones)", timer: 30, patch: { stonesPerPit: 5 } }
+  ],
+  carrom: [
+    { id: "quick5", label: "Quick (5 Pts)", timer: 30, patch: { targetPoints: 5 } },
+    { id: "pro9", label: "Full Board (9 Pts)", timer: 30, patch: { targetPoints: 9 } }
+  ],
+  dominoes: [
+    { id: "draw", label: "Draw Dominoes", timer: 30, patch: { allowDraw: true } },
+    { id: "block", label: "Block Dominoes", timer: 30, patch: { allowDraw: false } }
   ]
 };
 
@@ -3037,6 +3072,156 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "chess" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Chess Time Control
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(["blitz5", "bullet2", "casual"] as const).map((tc) => (
+                      <button
+                        key={tc}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "chess",
+                            config: { timeControl: tc }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold capitalize ${
+                          snapshot.gameConfigs.chess.timeControl === tc
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {tc === "blitz5" ? "Blitz 5m" : tc === "bullet2" ? "Bullet 2m" : "Casual"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "checkers" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <label className="flex items-center justify-between">
+                    <span className="font-bold">Mandatory Captures (Forced Jump)</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snapshot.gameConfigs.checkers.mandatoryCapture}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "checkers",
+                          config: { mandatoryCapture: e.target.checked }
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "othello" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <label className="flex items-center justify-between">
+                    <span className="font-bold">Show Move Flip Hints</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snapshot.gameConfigs.othello.showHints}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "othello",
+                          config: { showHints: e.target.checked }
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "mancala" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Stones Per Pit
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {([4, 5] as const).map((n) => (
+                      <button
+                        key={n}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "mancala",
+                            config: { stonesPerPit: n }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.mancala.stonesPerPit === n
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        {n} Stones
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "carrom" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <p className="font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Carrom Target Points
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {([5, 9] as const).map((pts) => (
+                      <button
+                        key={pts}
+                        disabled={!isHost}
+                        onClick={() =>
+                          send({
+                            type: "update_game_config",
+                            game: "carrom",
+                            config: { targetPoints: pts }
+                          })
+                        }
+                        className={`rounded-lg py-1 font-bold ${
+                          snapshot.gameConfigs.carrom.targetPoints === pts
+                            ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "bg-white/10"
+                        }`}
+                      >
+                        First to {pts}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {snapshot.selectedGame === "dominoes" && (
+                <div className="space-y-2 rounded-2xl bg-black/20 p-3">
+                  <label className="flex items-center justify-between">
+                    <span className="font-bold">Allow Drawing from Boneyard</span>
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={snapshot.gameConfigs.dominoes.allowDraw}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "dominoes",
+                          config: { allowDraw: e.target.checked }
+                        })
+                      }
+                    />
+                  </label>
                 </div>
               )}
             </div>

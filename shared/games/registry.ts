@@ -18,6 +18,13 @@ import { rpsModule, defaultRpsConfig } from "./rps/engine";
 import { bluffModule, defaultBluffConfig } from "./bluff/engine";
 import { teenpattiModule, defaultTeenPattiConfig } from "./teenpatti/engine";
 import { blackjackModule, defaultBlackjackConfig } from "./blackjack/engine";
+import { chessModule, defaultChessConfig } from "./chess/engine";
+import { checkersModule, defaultCheckersConfig } from "./checkers/engine";
+import { othelloModule, defaultOthelloConfig } from "./othello/engine";
+import { battleshipModule, defaultBattleshipConfig } from "./battleship/engine";
+import { mancalaModule, defaultMancalaConfig } from "./mancala/engine";
+import { carromModule, defaultCarromConfig } from "./carrom/engine";
+import { dominoesModule, defaultDominoConfig } from "./dominoes/engine";
 import type { GameConfigs } from "../protocol";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,7 +47,14 @@ export const GAME_REGISTRY: Record<GameId, GameModule<any, any, any, any>> = {
   rps: rpsModule,
   bluff: bluffModule,
   teenpatti: teenpattiModule,
-  blackjack: blackjackModule
+  blackjack: blackjackModule,
+  chess: chessModule,
+  checkers: checkersModule,
+  othello: othelloModule,
+  battleship: battleshipModule,
+  mancala: mancalaModule,
+  carrom: carromModule,
+  dominoes: dominoesModule
 };
 
 export function createDefaultGameConfigs(): GameConfigs {
@@ -63,6 +77,13 @@ export function createDefaultGameConfigs(): GameConfigs {
     rps: { ...defaultRpsConfig },
     bluff: { ...defaultBluffConfig },
     teenpatti: { ...defaultTeenPattiConfig },
-    blackjack: { ...defaultBlackjackConfig }
+    blackjack: { ...defaultBlackjackConfig },
+    chess: { ...defaultChessConfig },
+    checkers: { ...defaultCheckersConfig },
+    othello: { ...defaultOthelloConfig },
+    battleship: { ...defaultBattleshipConfig },
+    mancala: { ...defaultMancalaConfig },
+    carrom: { ...defaultCarromConfig },
+    dominoes: { ...defaultDominoConfig }
   };
 }
