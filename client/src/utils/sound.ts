@@ -16,8 +16,14 @@ function bindAudioResumeListeners(): void {
   listenersBound = true;
 
   const tryResume = () => {
-    if (!soundEnabledGlobal || !audioCtx) return;
-    if (audioCtx.state === "suspended") {
+    if (!soundEnabledGlobal) return;
+    if (!audioCtx) {
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctor) audioCtx = new Ctor();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
       void audioCtx.resume().catch(() => {});
     }
   };
@@ -28,12 +34,17 @@ function bindAudioResumeListeners(): void {
     }
   });
   window.addEventListener("pointerdown", tryResume, { passive: true });
+  window.addEventListener("keydown", tryResume, { passive: true });
 }
 
 export function getAudioContext(): AudioContext | null {
   if (!soundEnabledGlobal || typeof window === "undefined") return null;
   bindAudioResumeListeners();
   if (!audioCtx) {
+    const nav = navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } };
+    if (nav.userActivation && !nav.userActivation.hasBeenActive) {
+      return null;
+    }
     const Ctor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

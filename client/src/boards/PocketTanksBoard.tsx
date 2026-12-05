@@ -420,7 +420,7 @@ export function PocketTanksBoard({
           ctx.stroke();
 
           // 4. Planted Spider Mines
-          for (const mine of s.mines) {
+          for (const mine of s.mines ?? []) {
             const my = terr[Math.max(0, Math.min(POCKET_TERRAIN_WIDTH - 1, Math.round(mine.x)))] ?? mine.y;
             ctx.fillStyle = "#E879F9";
             ctx.beginPath();
@@ -441,7 +441,7 @@ export function PocketTanksBoard({
             const spd = isSniper ? curPower * 6.0 : isLaser ? 880 : curPower * 5.25;
             const wScale = isSniper || isLaser ? 0 : 1.1;
             const gScale = isSniper ? 0.62 : isLaser ? 0 : 1;
-            const windNum = s.wind ?? (s.windDirection * 10);
+            const windNum = s.wind ?? ((s.windDirection ?? 0) * 10);
             let px = myX + Math.cos(rad) * 18;
             let py = myY - Math.sin(rad) * 18;
             let vx = Math.cos(rad) * spd;
@@ -469,7 +469,7 @@ export function PocketTanksBoard({
             const drawAngle =
               pid === vid && s.phase === "aim"
                 ? curAngle
-                : (s.liveAngles[pid] ?? (idx === 0 ? 45 : 135));
+                : (s.liveAngles?.[pid] ?? (idx === 0 ? 45 : 135));
             const barrelRad = (drawAngle * Math.PI) / 180;
 
             ctx.save();
@@ -615,16 +615,16 @@ export function PocketTanksBoard({
 
   const winnerId = state.winnerIds.length === 1 ? state.winnerIds[0]! : null;
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;
-  const myMovesLeft = state.movesRemaining[viewerId] ?? 0;
-  const isBuried = Boolean(state.buriedPlayers[viewerId]);
+  const myMovesLeft = state.movesRemaining?.[viewerId] ?? 0;
+  const isBuried = Boolean(state.buriedPlayers?.[viewerId]);
   const isFinal2x =
-    state.config.suddenDeath2x &&
+    Boolean(state.config?.suddenDeath2x) &&
     state.phase === "aim" &&
     state.volleyNumber >= state.totalVolleys;
 
-  const myFeats = state.featsByPlayer[viewerId] ?? [];
-  const myShots = state.shotsTaken[viewerId] ?? 0;
-  const myHits = state.hitsLanded[viewerId] ?? 0;
+  const myFeats = state.featsByPlayer?.[viewerId] ?? [];
+  const myShots = state.shotsTaken?.[viewerId] ?? 0;
+  const myHits = state.hitsLanded?.[viewerId] ?? 0;
   const accuracyPct = myShots > 0 ? Math.round((myHits / myShots) * 100) : 0;
 
   return (
@@ -743,6 +743,7 @@ export function PocketTanksBoard({
               <div className="grid max-h-[260px] grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
                 {state.draftPool.map((wId) => {
                   const w = POCKET_WEAPONS[wId];
+                  if (!w) return null;
                   return (
                     <button
                       key={wId}
@@ -785,6 +786,7 @@ export function PocketTanksBoard({
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {state.myArsenal.map((wId, idx) => {
                 const w = POCKET_WEAPONS[wId];
+                if (!w) return null;
                 const selected = activeWeaponId === wId && state.myArsenal.indexOf(wId) === idx;
                 return (
                   <button
@@ -936,7 +938,7 @@ export function PocketTanksBoard({
               </div>
             </div>
             <p className="text-center text-[10px] font-bold text-slate-400">
-              Drag canvas to slingshot · Walls: {state.config.wallMode.toUpperCase()} · Terrain: {state.config.terrainPreset.replace("_", " ").toUpperCase()}
+              Drag canvas to slingshot · Walls: {(state.config?.wallMode ?? "open").toUpperCase()} · Terrain: {(state.config?.terrainPreset ?? "hills").replace("_", " ").toUpperCase()}
             </p>
           </div>
         )}
