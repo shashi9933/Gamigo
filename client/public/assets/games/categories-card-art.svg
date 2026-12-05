@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0%" stop-color="#D97706"/>
+      <stop offset="55%" stop-color="#78350F"/>
+      <stop offset="100%" stop-color="#1E0B04"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Four Category Notebook Cards -->
+  <g transform="translate(106,102) rotate(-6)">
+    <rect x="-56" y="-26" width="112" height="52" rx="12" fill="#0F172A" stroke="#FBBF24" stroke-width="3"/>
+    <text x="0" y="7" text-anchor="middle" fill="#FDE047" font-family="Arial, sans-serif" font-weight="900" font-size="18">NAME</text>
+  </g>
+  <g transform="translate(294,102) rotate(6)">
+    <rect x="-56" y="-26" width="112" height="52" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-width="3"/>
+    <text x="0" y="7" text-anchor="middle" fill="#7DD3FC" font-family="Arial, sans-serif" font-weight="900" font-size="18">PLACE</text>
+  </g>
+  <g transform="translate(106,204) rotate(5)">
+    <rect x="-56" y="-26" width="112" height="52" rx="12" fill="#0F172A" stroke="#34D399" stroke-width="3"/>
+    <text x="0" y="7" text-anchor="middle" fill="#6EE7B7" font-family="Arial, sans-serif" font-weight="900" font-size="18">ANIMAL</text>
+  </g>
+  <g transform="translate(294,204) rotate(-5)">
+    <rect x="-56" y="-26" width="112" height="52" rx="12" fill="#0F172A" stroke="#F472B6" stroke-width="3"/>
+    <text x="0" y="7" text-anchor="middle" fill="#FBCFE8" font-family="Arial, sans-serif" font-weight="900" font-size="18">THING</text>
+  </g>
+  <!-- Glowing Center Letter Wheel -->
+  <g transform="translate(200,150)">
+    <circle cx="0" cy="0" r="56" fill="#0F172A" stroke="#FDE047" stroke-width="5" filter="url(#glow)"/>
+    <circle cx="0" cy="0" r="44" fill="#F59E0B"/>
+    <text x="0" y="20" text-anchor="middle" fill="#0F172A" font-family="Arial, sans-serif" font-weight="900" font-size="56">A</text>
+  </g>
+</svg>

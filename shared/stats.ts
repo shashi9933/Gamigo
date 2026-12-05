@@ -26,7 +26,15 @@ export const ALL_GAME_IDS: GameId[] = [
   "battleship",
   "mancala",
   "carrom",
-  "dominoes"
+  "dominoes",
+  "codenames",
+  "gartic",
+  "mindsync",
+  "coup",
+  "callbreak",
+  "rummy",
+  "categories",
+  "group4"
 ];
 
 export interface GameCareerStat {

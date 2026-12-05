@@ -221,6 +221,70 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/dominoes-card-art.svg",
     theme: "gm-dominoes-card",
     buttonStyle: "bg-[#E2E8F0] text-[#0F172A]"
+  },
+  {
+    id: "codenames",
+    title: "Codewords",
+    subtitle: "5×5 Spymaster Grid",
+    image: "/assets/games/codenames-card-art.svg",
+    theme: "gm-codenames-card",
+    buttonStyle: "bg-[#38BDF8] text-[#042130]"
+  },
+  {
+    id: "gartic",
+    title: "Draw Chain",
+    subtitle: "Telephone Sketch",
+    image: "/assets/games/gartic-card-art.svg",
+    theme: "gm-gartic-card",
+    buttonStyle: "bg-[#F472B6] text-[#280620]"
+  },
+  {
+    id: "mindsync",
+    title: "Mind Sync",
+    subtitle: "Spectrum Dial",
+    image: "/assets/games/mindsync-card-art.svg",
+    theme: "gm-mindsync-card",
+    buttonStyle: "bg-[#FDE047] text-[#0F172A]"
+  },
+  {
+    id: "coup",
+    title: "Court Bluff",
+    subtitle: "Claim, Block & Coup",
+    image: "/assets/games/coup-card-art.svg",
+    theme: "gm-coup-card",
+    buttonStyle: "bg-[#FB7185] text-white"
+  },
+  {
+    id: "callbreak",
+    title: "Callbreak",
+    subtitle: "♠ Trump Trick-Take",
+    image: "/assets/games/callbreak-card-art.svg",
+    theme: "gm-callbreak-card",
+    buttonStyle: "bg-[#60A5FA] text-[#020617]"
+  },
+  {
+    id: "rummy",
+    title: "Gin Rummy",
+    subtitle: "Melds & Knock/Gin",
+    image: "/assets/games/rummy-card-art.svg",
+    theme: "gm-rummy-card",
+    buttonStyle: "bg-[#34D399] text-[#022C22]"
+  },
+  {
+    id: "categories",
+    title: "Categories",
+    subtitle: "Name Place Animal",
+    image: "/assets/games/categories-card-art.svg",
+    theme: "gm-categories-card",
+    buttonStyle: "bg-[#FBBF24] text-[#271406]"
+  },
+  {
+    id: "group4",
+    title: "Group 4",
+    subtitle: "4×4 Word Links",
+    image: "/assets/games/group4-card-art.svg",
+    theme: "gm-group4-card",
+    buttonStyle: "bg-[#A78BFA] text-[#170B2B]"
   }
 ];
 
@@ -287,7 +351,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#F472B6",
     folderGradient: "from-[#501046]/90 via-[#2D0E4E]/90 to-[#180A2E]/95",
     borderClass: "border-[#F472B6]/40",
-    gameIds: ["imposter", "spyfall", "werewolf", "mafia"]
+    gameIds: ["imposter", "spyfall", "werewolf", "mafia", "codenames"]
   },
   {
     id: "cards",
@@ -297,7 +361,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#19E58B",
     folderGradient: "from-[#0A4738]/90 via-[#15294A]/90 to-[#120B2B]/95",
     borderClass: "border-[#19E58B]/40",
-    gameIds: ["uno", "poker", "bluff", "teenpatti", "blackjack"]
+    gameIds: ["uno", "poker", "bluff", "teenpatti", "blackjack", "coup", "callbreak", "rummy"]
   },
   {
     id: "duels",
@@ -317,7 +381,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#38BDF8",
     folderGradient: "from-[#0D3C66]/90 via-[#241657]/90 to-[#160A2D]/95",
     borderClass: "border-[#38BDF8]/40",
-    gameIds: ["ludo", "snakes", "scribble", "dominoes"]
+    gameIds: ["ludo", "snakes", "scribble", "dominoes", "gartic", "mindsync"]
   },
   {
     id: "word",
@@ -327,7 +391,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#BD83FF",
     folderGradient: "from-[#3F136B]/90 via-[#22124D]/90 to-[#130829]/95",
     borderClass: "border-[#BD83FF]/40",
-    gameIds: ["wordle", "crossword", "crossplay"]
+    gameIds: ["wordle", "crossword", "crossplay", "categories", "group4"]
   }
 ];
 

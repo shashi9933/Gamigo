@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0%" stop-color="#047857"/>
+      <stop offset="55%" stop-color="#064E3B"/>
+      <stop offset="100%" stop-color="#022C22"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Emerald Table Oval Rim -->
+  <ellipse cx="200" cy="196" rx="168" ry="68" fill="#065F46" stroke="#34D399" stroke-width="4" opacity="0.75"/>
+  <!-- Pure Run Fan: 4H 5H 6H -->
+  <g transform="translate(132,148) rotate(-18)">
+    <rect x="-42" y="-62" width="84" height="124" rx="11" fill="#FFF" stroke="#A7F3D0" stroke-width="2.5"/>
+    <text x="-28" y="-36" fill="#E11D48" font-family="Arial, sans-serif" font-weight="900" font-size="22">4♥</text>
+  </g>
+  <g transform="translate(200,136)">
+    <rect x="-42" y="-62" width="84" height="124" rx="11" fill="#FFF" stroke="#FDE047" stroke-width="3.5" filter="url(#glow)"/>
+    <text x="-28" y="-36" fill="#E11D48" font-family="Arial, sans-serif" font-weight="900" font-size="22">5♥</text>
+    <path d="M0,-8 C-16,-24 -32,-6 -16,12 L0,28 L16,12 C32,-6 16,-24 0,-8 Z" fill="#E11D48"/>
+  </g>
+  <g transform="translate(268,148) rotate(18)">
+    <rect x="-42" y="-62" width="84" height="124" rx="11" fill="#FFF" stroke="#A7F3D0" stroke-width="2.5"/>
+    <text x="-28" y="-36" fill="#E11D48" font-family="Arial, sans-serif" font-weight="900" font-size="22">6♥</text>
+  </g>
+  <!-- Golden GIN Pill -->
+  <g transform="translate(200,238)">
+    <rect x="-64" y="-18" width="128" height="36" rx="18" fill="#F59E0B" stroke="#FEF9C3" stroke-width="2.5" filter="url(#glow)"/>
+    <text x="0" y="6" text-anchor="middle" fill="#1E293B" font-family="Arial, sans-serif" font-weight="900" font-size="18" letter-spacing="3">GIN!</text>
+  </g>
+</svg>

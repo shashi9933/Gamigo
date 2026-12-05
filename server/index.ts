@@ -477,6 +477,16 @@ export class ArcadeRoom extends Server<Env> {
       this.pushContentHistory(room, "spyfall", String(ms.secretLocationId));
     } else if (game === "crossword" && ms.puzzle?.id) {
       this.pushContentHistory(room, "crossword", String(ms.puzzle.id));
+    } else if (game === "codenames" && Array.isArray(ms.cards)) {
+      for (const c of ms.cards.slice(0, 25)) {
+        if (c?.word) this.pushContentHistory(room, "codenames", String(c.word));
+      }
+    } else if (game === "mindsync" && ms.spectrum?.left && ms.spectrum?.right) {
+      this.pushContentHistory(room, "mindsync", `${ms.spectrum.left}|${ms.spectrum.right}`);
+    } else if (game === "categories" && ms.letter) {
+      this.pushContentHistory(room, "categories", String(ms.letter));
+    } else if (game === "group4" && ms.puzzle?.id) {
+      this.pushContentHistory(room, "group4", String(ms.puzzle.id));
     }
   }
 

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#9F1239"/>
+      <stop offset="55%" stop-color="#4C0519"/>
+      <stop offset="100%" stop-color="#19020B"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#92400E"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Velvet Purple Duke Card Left -->
+  <g transform="translate(135,148) rotate(-14)">
+    <rect x="-54" y="-76" width="108" height="152" rx="14" fill="#581C87" stroke="#E9D5FF" stroke-width="3" filter="url(#glow)"/>
+    <rect x="-44" y="-66" width="88" height="132" rx="10" fill="#3B0764" stroke="#C084FC" stroke-width="1.5"/>
+    <path d="M-24,8 L-18,-20 L0,-6 L18,-20 L24,8 Z" fill="url(#gold)"/>
+  </g>
+  <!-- Crimson Assassin Card Right -->
+  <g transform="translate(265,148) rotate(14)">
+    <rect x="-54" y="-76" width="108" height="152" rx="14" fill="#881337" stroke="#FDA4AF" stroke-width="3" filter="url(#glow)"/>
+    <rect x="-44" y="-66" width="88" height="132" rx="10" fill="#4C0519" stroke="#FB7185" stroke-width="1.5"/>
+    <path d="M0,-32 L8,16 L0,26 L-8,16 Z" fill="#F8FAFC"/>
+    <rect x="-18" y="8" width="36" height="6" rx="3" fill="url(#gold)"/>
+  </g>
+  <!-- Hero Royal Crown & Stacked Gold Coins -->
+  <g transform="translate(200,118)">
+    <path d="M-46,24 L-54,-22 L-22,2 L0,-34 L22,2 L54,-22 L46,24 Z" fill="url(#gold)" stroke="#FFFBEB" stroke-width="3" filter="url(#glow)"/>
+    <rect x="-46" y="24" width="92" height="14" rx="5" fill="#B45309" stroke="#FDE047" stroke-width="2"/>
+  </g>
+  <!-- Gold Coin Stack -->
+  <g transform="translate(200,226)">
+    <ellipse cx="0" cy="22" rx="36" ry="12" fill="#92400E" stroke="#FDE047" stroke-width="2"/>
+    <ellipse cx="0" cy="11" rx="36" ry="12" fill="#B45309" stroke="#FDE047" stroke-width="2"/>
+    <ellipse cx="0" cy="0" rx="36" ry="12" fill="url(#gold)" stroke="#FFFBEB" stroke-width="2.5" filter="url(#glow)"/>
+  </g>
+</svg>

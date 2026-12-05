@@ -26,6 +26,14 @@ import type { BattleshipConfig, BattleshipPublicState } from "./games/battleship
 import type { MancalaConfig, MancalaPublicState } from "./games/mancala/types";
 import type { CarromConfig, CarromPublicState } from "./games/carrom/types";
 import type { DominoConfig, DominoPublicState } from "./games/dominoes/types";
+import type { CodenamesConfig, CodenamesPublicState } from "./games/codenames/types";
+import type { GarticConfig, GarticPublicState } from "./games/gartic/types";
+import type { MindSyncConfig, MindSyncPublicState } from "./games/mindsync/types";
+import type { CoupConfig, CoupPublicState } from "./games/coup/types";
+import type { CallbreakConfig, CallbreakPublicState } from "./games/callbreak/types";
+import type { RummyConfig, RummyPublicState } from "./games/rummy/types";
+import type { CategoriesConfig, CategoriesPublicState } from "./games/categories/types";
+import type { Group4Config, Group4PublicState } from "./games/group4/types";
 
 export interface GameConfigs {
   wordle: WordleConfig;
@@ -54,6 +62,14 @@ export interface GameConfigs {
   mancala: MancalaConfig;
   carrom: CarromConfig;
   dominoes: DominoConfig;
+  codenames: CodenamesConfig;
+  gartic: GarticConfig;
+  mindsync: MindSyncConfig;
+  coup: CoupConfig;
+  callbreak: CallbreakConfig;
+  rummy: RummyConfig;
+  categories: CategoriesConfig;
+  group4: Group4Config;
 }
 
 export type PublicGameState =
@@ -82,7 +98,15 @@ export type PublicGameState =
   | { game: "battleship"; state: BattleshipPublicState }
   | { game: "mancala"; state: MancalaPublicState }
   | { game: "carrom"; state: CarromPublicState }
-  | { game: "dominoes"; state: DominoPublicState };
+  | { game: "dominoes"; state: DominoPublicState }
+  | { game: "codenames"; state: CodenamesPublicState }
+  | { game: "gartic"; state: GarticPublicState }
+  | { game: "mindsync"; state: MindSyncPublicState }
+  | { game: "coup"; state: CoupPublicState }
+  | { game: "callbreak"; state: CallbreakPublicState }
+  | { game: "rummy"; state: RummyPublicState }
+  | { game: "categories"; state: CategoriesPublicState }
+  | { game: "group4"; state: Group4PublicState };
 
 export interface ChatMessage {
   id: string;
@@ -262,7 +286,15 @@ export const GAME_ID_SCHEMA = v.picklist([
   "battleship",
   "mancala",
   "carrom",
-  "dominoes"
+  "dominoes",
+  "codenames",
+  "gartic",
+  "mindsync",
+  "coup",
+  "callbreak",
+  "rummy",
+  "categories",
+  "group4"
 ]);
 
 export const ClientMessageSchema = v.variant("type", [

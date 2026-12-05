@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#7E22CE"/>
+      <stop offset="55%" stop-color="#3B0764"/>
+      <stop offset="100%" stop-color="#140426"/>
+    </radialGradient>
+    <linearGradient id="brush" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Rainbow Draw Trail -->
+  <path d="M55,215 C115,95 190,235 255,105 C295,40 345,140 365,115" fill="none" stroke="#38BDF8" stroke-width="10" stroke-linecap="round" opacity="0.5" filter="url(#glow)"/>
+  <path d="M55,215 C115,95 190,235 255,105 C295,40 345,140 365,115" fill="none" stroke="#F472B6" stroke-width="4" stroke-linecap="round"/>
+  <!-- Sketchbook Card Left -->
+  <g transform="translate(122,148) rotate(-10)">
+    <rect x="-56" y="-68" width="112" height="136" rx="14" fill="#F8FAFC" stroke="#C084FC" stroke-width="3" filter="url(#glow)"/>
+    <circle cx="0" cy="-12" r="24" fill="none" stroke="#8B5CF6" stroke-width="5"/>
+    <path d="M-22,26 Q0,6 22,26" fill="none" stroke="#EC4899" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="-10" cy="-16" r="4" fill="#0F172A"/>
+    <circle cx="10" cy="-16" r="4" fill="#0F172A"/>
+  </g>
+  <!-- Speech Guess Bubble Right -->
+  <g transform="translate(274,142) rotate(8)">
+    <rect x="-60" y="-44" width="120" height="82" rx="18" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="3" filter="url(#glow)"/>
+    <polygon points="-16,38 -28,58 6,38" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="2"/>
+    <text x="0" y="6" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="900" font-size="24">?!?</text>
+  </g>
+  <!-- Hero Neon Paintbrush -->
+  <g transform="translate(205,155) rotate(-32)">
+    <rect x="-10" y="-76" width="20" height="110" rx="9" fill="url(#brush)" stroke="#FEF9C3" stroke-width="2" filter="url(#glow)"/>
+    <rect x="-12" y="28" width="24" height="14" rx="4" fill="#E2E8F0"/>
+    <path d="M-11,42 C-16,66 -4,82 0,86 C8,80 18,64 11,42 Z" fill="#EC4899" stroke="#FBCFE8" stroke-width="2"/>
+  </g>
+</svg>

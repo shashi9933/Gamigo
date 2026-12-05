@@ -53,7 +53,15 @@ const GAME_SPECIFIC_ASSETS: Partial<Record<GameId, string[]>> = {
   battleship: ["/assets/games/battleship-card-art.svg"],
   mancala: ["/assets/games/mancala-card-art.svg"],
   carrom: ["/assets/games/carrom-card-art.svg"],
-  dominoes: ["/assets/games/dominoes-card-art.svg"]
+  dominoes: ["/assets/games/dominoes-card-art.svg"],
+  codenames: ["/assets/games/codenames-card-art.svg"],
+  gartic: ["/assets/games/gartic-card-art.svg"],
+  mindsync: ["/assets/games/mindsync-card-art.svg"],
+  coup: ["/assets/games/coup-card-art.svg"],
+  callbreak: ["/assets/games/callbreak-card-art.svg"],
+  rummy: ["/assets/games/rummy-card-art.svg"],
+  categories: ["/assets/games/categories-card-art.svg"],
+  group4: ["/assets/games/group4-card-art.svg"]
 };
 
 const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
@@ -82,7 +90,15 @@ const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
   battleship: () => import("../boards/BattleshipBoard"),
   mancala: () => import("../boards/MancalaBoard"),
   carrom: () => import("../boards/CarromBoard"),
-  dominoes: () => import("../boards/DominoesBoard")
+  dominoes: () => import("../boards/DominoesBoard"),
+  codenames: () => import("../boards/CodenamesBoard"),
+  gartic: () => import("../boards/GarticBoard"),
+  mindsync: () => import("../boards/MindSyncBoard"),
+  coup: () => import("../boards/CoupBoard"),
+  callbreak: () => import("../boards/CallbreakBoard"),
+  rummy: () => import("../boards/RummyBoard"),
+  categories: () => import("../boards/CategoriesBoard"),
+  group4: () => import("../boards/Group4Board")
 };
 
 function preloadImageUrl(url: string): Promise<void> {

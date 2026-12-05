@@ -239,7 +239,15 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   battleship: "cyber-cyan",
   mancala: "sunset-rose",
   carrom: "frosted-pearl",
-  dominoes: "violet-lounge"
+  dominoes: "violet-lounge",
+  codenames: "cyber-cyan",
+  gartic: "sky-dream",
+  mindsync: "cyber-cyan",
+  coup: "sunset-rose",
+  callbreak: "emerald-jade",
+  rummy: "emerald-jade",
+  categories: "cyber-cyan",
+  group4: "violet-lounge"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

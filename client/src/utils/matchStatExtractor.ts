@@ -289,6 +289,77 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       highlight = `${pts} domino pts`;
       break;
     }
+    case "codenames": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      gameScore = won ? 140 : 40;
+      highlight = s.winnerTeam ? `${s.winnerTeam.toUpperCase()} Spy Squad` : "Completed";
+      break;
+    }
+    case "gartic": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = pts * 20;
+      highlight = `${pts} chain pts`;
+      break;
+    }
+    case "mindsync": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = pts * 15;
+      highlight = `${pts} sync pts`;
+      break;
+    }
+    case "coup": {
+      const s = gs.state;
+      winnerIds = s.winnerId ? [s.winnerId] : [];
+      won = winnerIds.includes(me.id);
+      const coins = s.coins[me.id] ?? 0;
+      gameScore = (won ? 120 : 30) + coins * 5;
+      highlight = `${coins} court coins`;
+      break;
+    }
+    case "callbreak": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = Math.max(0, Math.round(pts * 20));
+      highlight = `${pts} Callbreak pts`;
+      break;
+    }
+    case "rummy": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = (won ? 120 : 30) + pts;
+      highlight = `${pts} rummy pts`;
+      break;
+    }
+    case "categories": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const pts = s.scores[me.id] ?? 0;
+      gameScore = pts;
+      highlight = `${pts} pts across ${s.maxRounds} letters`;
+      break;
+    }
+    case "group4": {
+      const s = gs.state;
+      winnerIds = s.winnerIds;
+      won = winnerIds.includes(me.id);
+      const prog = s.leaderboard.find((e) => e.playerId === me.id);
+      gameScore = prog?.score ?? 0;
+      highlight = `${prog?.solvedCount ?? 0}/4 groups solved`;
+      break;
+    }
   }
 
   const winnerNames = winnerIds

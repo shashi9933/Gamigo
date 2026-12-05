@@ -25,6 +25,14 @@ import { battleshipModule, defaultBattleshipConfig } from "./battleship/engine";
 import { mancalaModule, defaultMancalaConfig } from "./mancala/engine";
 import { carromModule, defaultCarromConfig } from "./carrom/engine";
 import { dominoesModule, defaultDominoConfig } from "./dominoes/engine";
+import { codenamesModule, defaultCodenamesConfig } from "./codenames/engine";
+import { garticModule, defaultGarticConfig } from "./gartic/engine";
+import { mindSyncModule, defaultMindSyncConfig } from "./mindsync/engine";
+import { coupModule, defaultCoupConfig } from "./coup/engine";
+import { callbreakModule, defaultCallbreakConfig } from "./callbreak/engine";
+import { rummyModule, defaultRummyConfig } from "./rummy/engine";
+import { categoriesModule, defaultCategoriesConfig } from "./categories/engine";
+import { group4Module, defaultGroup4Config } from "./group4/engine";
 import type { GameConfigs } from "../protocol";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,7 +62,15 @@ export const GAME_REGISTRY: Record<GameId, GameModule<any, any, any, any>> = {
   battleship: battleshipModule,
   mancala: mancalaModule,
   carrom: carromModule,
-  dominoes: dominoesModule
+  dominoes: dominoesModule,
+  codenames: codenamesModule,
+  gartic: garticModule,
+  mindsync: mindSyncModule,
+  coup: coupModule,
+  callbreak: callbreakModule,
+  rummy: rummyModule,
+  categories: categoriesModule,
+  group4: group4Module
 };
 
 export function createDefaultGameConfigs(): GameConfigs {
@@ -84,6 +100,14 @@ export function createDefaultGameConfigs(): GameConfigs {
     battleship: { ...defaultBattleshipConfig },
     mancala: { ...defaultMancalaConfig },
     carrom: { ...defaultCarromConfig },
-    dominoes: { ...defaultDominoConfig }
+    dominoes: { ...defaultDominoConfig },
+    codenames: { ...defaultCodenamesConfig },
+    gartic: { ...defaultGarticConfig },
+    mindsync: { ...defaultMindSyncConfig },
+    coup: { ...defaultCoupConfig },
+    callbreak: { ...defaultCallbreakConfig },
+    rummy: { ...defaultRummyConfig },
+    categories: { ...defaultCategoriesConfig },
+    group4: { ...defaultGroup4Config }
   };
 }

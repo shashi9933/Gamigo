@@ -110,10 +110,25 @@ export const DEFAULT_CHANNELS: CommunityChannelDef[] = [
 ];
 
 export function channelForGame(game: GameId): CommunityChannelId {
-  if (game === "imposter" || game === "mafia" || game === "werewolf" || game === "spyfall") {
+  if (
+    game === "imposter" ||
+    game === "mafia" ||
+    game === "werewolf" ||
+    game === "spyfall" ||
+    game === "codenames"
+  ) {
     return "deduction";
   }
-  if (game === "uno" || game === "poker" || game === "bluff" || game === "teenpatti" || game === "blackjack") {
+  if (
+    game === "uno" ||
+    game === "poker" ||
+    game === "bluff" ||
+    game === "teenpatti" ||
+    game === "blackjack" ||
+    game === "coup" ||
+    game === "callbreak" ||
+    game === "rummy"
+  ) {
     return "cards";
   }
   if (
@@ -135,9 +150,13 @@ export function channelForGame(game: GameId): CommunityChannelId {
     game === "snakes" ||
     game === "scribble" ||
     game === "dominoes" ||
+    game === "gartic" ||
+    game === "mindsync" ||
     game === "wordle" ||
     game === "crossword" ||
-    game === "crossplay"
+    game === "crossplay" ||
+    game === "categories" ||
+    game === "group4"
   ) {
     return "party";
   }

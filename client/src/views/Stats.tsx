@@ -62,7 +62,15 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   battleship: { title: "Battleship", emoji: "🚢", accent: "#38BDF8" },
   mancala: { title: "Mancala", emoji: "🪨", accent: "#FBBF24" },
   carrom: { title: "Carrom Striker", emoji: "🎯", accent: "#F59E0B" },
-  dominoes: { title: "Dominoes", emoji: "🁣", accent: "#94A3B8" }
+  dominoes: { title: "Dominoes", emoji: "🁣", accent: "#94A3B8" },
+  codenames: { title: "Codewords", emoji: "🕵️", accent: "#38BDF8" },
+  gartic: { title: "Draw Chain", emoji: "🎨", accent: "#F472B6" },
+  mindsync: { title: "Mind Sync", emoji: "🧠", accent: "#22D3EE" },
+  coup: { title: "Court Bluff", emoji: "👑", accent: "#FB7185" },
+  callbreak: { title: "Callbreak", emoji: "♠️", accent: "#60A5FA" },
+  rummy: { title: "Gin Rummy", emoji: "🃏", accent: "#34D399" },
+  categories: { title: "Categories", emoji: "🔤", accent: "#FBBF24" },
+  group4: { title: "Group 4", emoji: "🟦", accent: "#A78BFA" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

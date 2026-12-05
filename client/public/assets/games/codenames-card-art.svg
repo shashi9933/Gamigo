@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="beamL" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#F43F5E" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamR" x1="1" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <polygon points="20,0 160,0 220,280 70,280" fill="url(#beamL)"/>
+  <polygon points="380,0 240,0 330,280 180,280" fill="url(#beamR)"/>
+  <!-- Spymaster Key Grid Background -->
+  <g transform="translate(200,192) scale(1,0.58) rotate(-18)" opacity="0.5">
+    <rect x="-120" y="-90" width="240" height="180" rx="16" fill="#0F172A" stroke="#475569" stroke-width="3"/>
+    <rect x="-102" y="-72" width="42" height="32" rx="6" fill="#EF4444"/>
+    <rect x="-50" y="-72" width="42" height="32" rx="6" fill="#38BDF8"/>
+    <rect x="2" y="-72" width="42" height="32" rx="6" fill="#E2C799"/>
+    <rect x="54" y="-72" width="42" height="32" rx="6" fill="#EF4444"/>
+    <rect x="-102" y="-30" width="42" height="32" rx="6" fill="#38BDF8"/>
+    <rect x="-50" y="-30" width="42" height="32" rx="6" fill="#1E293B" stroke="#F43F5E" stroke-width="2"/>
+    <rect x="2" y="-30" width="42" height="32" rx="6" fill="#38BDF8"/>
+    <rect x="54" y="-30" width="42" height="32" rx="6" fill="#E2C799"/>
+    <rect x="-102" y="12" width="42" height="32" rx="6" fill="#EF4444"/>
+    <rect x="-50" y="12" width="42" height="32" rx="6" fill="#E2C799"/>
+    <rect x="2" y="12" width="42" height="32" rx="6" fill="#EF4444"/>
+    <rect x="54" y="12" width="42" height="32" rx="6" fill="#38BDF8"/>
+  </g>
+  <!-- Red Agent Card -->
+  <g transform="translate(115,138) rotate(-12)">
+    <rect x="-54" y="-72" width="108" height="144" rx="14" fill="#9F1239" stroke="#FDA4AF" stroke-width="3" filter="url(#glow)"/>
+    <rect x="-44" y="-60" width="88" height="120" rx="10" fill="#BE123C"/>
+    <circle cx="0" cy="-12" r="24" fill="#FFE4E6" opacity="0.22"/>
+    <path d="M-24,18 L24,18 L18,-2 C12,-14 -12,-14 -18,-2 Z" fill="#FFF1F2"/>
+    <rect x="-32" y="34" width="64" height="14" rx="5" fill="#4C0519"/>
+  </g>
+  <!-- Blue Agent Card -->
+  <g transform="translate(285,138) rotate(12)">
+    <rect x="-54" y="-72" width="108" height="144" rx="14" fill="#075985" stroke="#7DD3FC" stroke-width="3" filter="url(#glow)"/>
+    <rect x="-44" y="-60" width="88" height="120" rx="10" fill="#0284C7"/>
+    <circle cx="0" cy="-12" r="24" fill="#E0F2FE" opacity="0.24"/>
+    <circle cx="0" cy="-16" r="14" fill="#F0F9FF"/>
+    <path d="M-24,20 C-22,2 22,2 24,20 Z" fill="#F0F9FF"/>
+    <rect x="-32" y="34" width="64" height="14" rx="5" fill="#0C4A6E"/>
+  </g>
+  <!-- Center Spy Glasses Emblem -->
+  <g transform="translate(200,130)">
+    <circle cx="0" cy="0" r="36" fill="#0F172A" stroke="#FDE047" stroke-width="3" filter="url(#glow)"/>
+    <rect x="-22" y="-7" width="18" height="12" rx="4" fill="#38BDF8"/>
+    <rect x="4" y="-7" width="18" height="12" rx="4" fill="#F43F5E"/>
+    <line x1="-4" y1="-2" x2="4" y2="-2" stroke="#FDE047" stroke-width="3"/>
+  </g>
+</svg>

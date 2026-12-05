@@ -1148,7 +1148,9 @@ export function Home({
                   createGameChoice === "othello" ||
                   createGameChoice === "battleship" ||
                   createGameChoice === "mancala" ||
-                  createGameChoice === "carrom"
+                  createGameChoice === "carrom" ||
+                  createGameChoice === "rummy" ||
+                  createGameChoice === "group4"
                     ? 1
                     : createGameChoice === "werewolf" ||
                         createGameChoice === "mafia"

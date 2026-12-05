@@ -731,5 +731,206 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
       pillBg: "rgba(148, 163, 184, 0.2)",
       pillText: "#E2E8F0"
     }
+  },
+  codenames: {
+    id: "codenames",
+    title: "Codewords",
+    emoji: "🕵️",
+    playersBadge: "2–10 Players",
+    tagline: "Red vs Blue Spymasters give one-word clues to reveal secret agents!",
+    image: "/assets/games/codenames-card-art.svg",
+    objective: "Reveal all of your team's colored Agent cards before the other team.",
+    howToPlay: [
+      "Spymasters see the secret color key and give a one-word clue plus target count.",
+      "Operatives tap word tiles on the 5×5 grid matching the clue.",
+      "You get up to Clue Count + 1 guesses per turn."
+    ],
+    specialRules: [
+      "Touching the dark Assassin card ends the game immediately in defeat!",
+      "Hitting a neutral bystander or rival card ends your turn."
+    ],
+    howToWin: "Uncover all Red or Blue agents without hitting the Assassin.",
+    theme: {
+      accentHex: "#38BDF8",
+      headerBg: "linear-gradient(135deg, rgba(159,18,57,0.45), rgba(7,89,133,0.5))",
+      borderColor: "rgba(56, 189, 248, 0.55)",
+      pillBg: "rgba(56, 189, 248, 0.2)",
+      pillText: "#E0F2FE"
+    }
+  },
+  gartic: {
+    id: "gartic",
+    title: "Draw Chain",
+    emoji: "🎨",
+    playersBadge: "2–10 Players",
+    tagline: "Telephone Pictionary: Write prompts, draw them blind, and guess the chaos!",
+    image: "/assets/games/gartic-card-art.svg",
+    objective: "Complete funny drawing chains and earn votes during the storybook reveal.",
+    howToPlay: [
+      "Write a wacky prompt to kick off your sketchbook.",
+      "Draw the prompt passed to you, then pass your doodle onward.",
+      "Guess what the previous artist drew, then watch the full reveal!"
+    ],
+    specialRules: [
+      "Everyone votes for their favorite album chain during the reveal finale."
+    ],
+    howToWin: "Earn the most votes and participation points across the reveal.",
+    theme: {
+      accentHex: "#F472B6",
+      headerBg: "linear-gradient(135deg, rgba(126,34,206,0.45), rgba(14,165,233,0.35))",
+      borderColor: "rgba(244, 114, 182, 0.55)",
+      pillBg: "rgba(244, 114, 182, 0.2)",
+      pillText: "#FCE7F3"
+    }
+  },
+  mindsync: {
+    id: "mindsync",
+    title: "Mind Sync",
+    emoji: "🧠",
+    playersBadge: "2–12 Players",
+    tagline: "Tune the spectrum dial to match the Psychic's hidden bullseye!",
+    image: "/assets/games/mindsync-card-art.svg",
+    objective: "Score bullseye points by reading your friend's clue along the spectrum.",
+    howToPlay: [
+      "The Psychic sees the hidden target wedge between two opposite concepts.",
+      "They give one clue matching that exact position on the dial.",
+      "Players slide and lock the needle before the reveal!"
+    ],
+    specialRules: [
+      "Center bullseye pays +4 pts, outer rings pay +3 / +2 / +1 pts."
+    ],
+    howToWin: "Highest total score after all rotating Psychic rounds wins.",
+    theme: {
+      accentHex: "#22D3EE",
+      headerBg: "linear-gradient(135deg, rgba(14,116,144,0.45), rgba(30,27,75,0.5))",
+      borderColor: "rgba(34, 211, 238, 0.55)",
+      pillBg: "rgba(34, 211, 238, 0.2)",
+      pillText: "#CFFAFE"
+    }
+  },
+  coup: {
+    id: "coup",
+    title: "Court Bluff",
+    emoji: "👑",
+    playersBadge: "2–6 Players",
+    tagline: "Claim secret Court roles, steal coins, challenge bluffs & launch Coups!",
+    image: "/assets/games/coup-card-art.svg",
+    objective: "Be the last player with at least one unrevealed Court influence card.",
+    howToPlay: [
+      "Take Income (+1), Foreign Aid (+2), or claim Duke/Captain/Assassin/Ambassador powers.",
+      "Anyone can Challenge a claimed role — if you lied, lose an influence card!",
+      "Pay 7 coins to launch an unblockable Coup."
+    ],
+    specialRules: [
+      "Starting a turn with 10+ coins forces an immediate Coup."
+    ],
+    howToWin: "Eliminate every rival's two hidden Court cards.",
+    theme: {
+      accentHex: "#FB7185",
+      headerBg: "linear-gradient(135deg, rgba(159,18,57,0.45), rgba(88,28,135,0.5))",
+      borderColor: "rgba(251, 113, 133, 0.55)",
+      pillBg: "rgba(251, 113, 133, 0.2)",
+      pillText: "#FFE4E6"
+    }
+  },
+  callbreak: {
+    id: "callbreak",
+    title: "Callbreak",
+    emoji: "♠️",
+    playersBadge: "2–4 Players",
+    tagline: "Predict your exact tricks and dominate with Spades trump!",
+    image: "/assets/games/callbreak-card-art.svg",
+    objective: "Meet or slightly exceed your trick bid across all rounds.",
+    howToPlay: [
+      "Bid 1–8 tricks before playing 13 tricks per round.",
+      "Must follow lead suit with a higher card if able; Spades trump beats other suits.",
+      "Score +Bid (and +0.1 per extra trick) if you make your bid, or -Bid if you fall short."
+    ],
+    specialRules: [
+      "Over-winning does not hurt, just adds 0.1 per overtrick."
+    ],
+    howToWin: "Finish with the highest cumulative score after 3 or 5 rounds.",
+    theme: {
+      accentHex: "#60A5FA",
+      headerBg: "linear-gradient(135deg, rgba(29,78,216,0.45), rgba(15,23,42,0.5))",
+      borderColor: "rgba(96, 165, 250, 0.55)",
+      pillBg: "rgba(96, 165, 250, 0.2)",
+      pillText: "#DBEAFE"
+    }
+  },
+  rummy: {
+    id: "rummy",
+    title: "Gin Rummy",
+    emoji: "🃏",
+    playersBadge: "2–4 Players",
+    tagline: "Draw, form Sets & Runs, cut deadwood and knock or declare GIN!",
+    image: "/assets/games/rummy-card-art.svg",
+    objective: "Form Sets (3+ same rank) and Runs (3+ suited sequence) to reach target points.",
+    howToPlay: [
+      "Draw 1 card from the Stock pile or face-up Discard pile.",
+      "Discard 1 card to end your turn — or Knock when deadwood is 10 or less.",
+      "Zero deadwood triggers GIN (+25 bonus)!"
+    ],
+    specialRules: [
+      "Beware the Undercut (+25 to defender if an opponent ties or beats your deadwood on Knock)."
+    ],
+    howToWin: "Reach 50 or 100 cumulative points first.",
+    theme: {
+      accentHex: "#34D399",
+      headerBg: "linear-gradient(135deg, rgba(4,120,87,0.45), rgba(6,78,59,0.5))",
+      borderColor: "rgba(52, 211, 153, 0.55)",
+      pillBg: "rgba(52, 211, 153, 0.2)",
+      pillText: "#D1FAE5"
+    }
+  },
+  categories: {
+    id: "categories",
+    title: "Categories",
+    emoji: "🔤",
+    playersBadge: "1–10 Players",
+    tagline: "Name Place Animal Thing! Race the letter wheel and score unique answers.",
+    image: "/assets/games/categories-card-art.svg",
+    objective: "Fill all 4 categories starting with the target letter faster than rivals.",
+    howToPlay: [
+      "Spin a fresh letter and enter a Name, Place, Animal, and Thing.",
+      "Unique valid words score +10 pts; shared words score +5 pts.",
+      "Review and tap any answer during dispute review before advancing."
+    ],
+    specialRules: [
+      "Letters never repeat within a match!"
+    ],
+    howToWin: "Collect the highest score after 3 or 5 letter rounds.",
+    theme: {
+      accentHex: "#FBBF24",
+      headerBg: "linear-gradient(135deg, rgba(217,119,6,0.45), rgba(120,53,15,0.5))",
+      borderColor: "rgba(251, 191, 36, 0.55)",
+      pillBg: "rgba(251, 191, 36, 0.2)",
+      pillText: "#FEF3C7"
+    }
+  },
+  group4: {
+    id: "group4",
+    title: "Group 4",
+    emoji: "🟦",
+    playersBadge: "1–10 Players",
+    tagline: "Find the 4 hidden connections linking a 16-word puzzle grid!",
+    image: "/assets/games/group4-card-art.svg",
+    objective: "Group all 16 words into 4 secret categories before 4 mistakes.",
+    howToPlay: [
+      "Tap 4 words that share a hidden theme or wordplay link.",
+      "Hit Submit — if 3 of 4 match, you get a 'One away!' hint.",
+      "Solve all 4 groups with leftover lives for maximum bonus points!"
+    ],
+    specialRules: [
+      "Players race simultaneously on the same puzzle grid!"
+    ],
+    howToWin: "Highest solve score with fewest mistakes wins.",
+    theme: {
+      accentHex: "#A78BFA",
+      headerBg: "linear-gradient(135deg, rgba(79,70,229,0.45), rgba(30,27,75,0.5))",
+      borderColor: "rgba(167, 139, 250, 0.55)",
+      pillBg: "rgba(167, 139, 250, 0.2)",
+      pillText: "#EDE9FE"
+    }
   }
 };

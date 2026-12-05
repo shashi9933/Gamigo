@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#09071A"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- 4x4 Word Grid -->
+  <g transform="translate(200,152)">
+    <!-- Row 1 Solved Amber Bar -->
+    <rect x="-148" y="-92" width="296" height="42" rx="10" fill="#F59E0B" stroke="#FEF9C3" stroke-width="2.5" filter="url(#glow)"/>
+    <text x="0" y="-65" text-anchor="middle" fill="#1E293B" font-family="Arial, sans-serif" font-weight="900" font-size="16" letter-spacing="2">CITRUS FRUITS</text>
+    <!-- Row 2 Solved Emerald Bar -->
+    <rect x="-148" y="-42" width="296" height="42" rx="10" fill="#10B981" stroke="#A7F3D0" stroke-width="2.5"/>
+    <text x="0" y="-15" text-anchor="middle" fill="#022C22" font-family="Arial, sans-serif" font-weight="900" font-size="16" letter-spacing="2">CHESS PIECES</text>
+    <!-- Row 3 Individual Tiles -->
+    <rect x="-148" y="10" width="68" height="36" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="2.5"/>
+    <rect x="-72" y="10" width="68" height="36" rx="8" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="2.5" filter="url(#glow)"/>
+    <rect x="4" y="10" width="68" height="36" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+    <rect x="80" y="10" width="68" height="36" rx="8" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="2.5" filter="url(#glow)"/>
+    <!-- Row 4 Individual Tiles -->
+    <rect x="-148" y="56" width="68" height="36" rx="8" fill="#8B5CF6" stroke="#E9D5FF" stroke-width="2.5" filter="url(#glow)"/>
+    <rect x="-72" y="56" width="68" height="36" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+    <rect x="4" y="56" width="68" height="36" rx="8" fill="#8B5CF6" stroke="#E9D5FF" stroke-width="2.5" filter="url(#glow)"/>
+    <rect x="80" y="56" width="68" height="36" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+  </g>
+</svg>

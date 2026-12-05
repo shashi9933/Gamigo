@@ -254,6 +254,62 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
+.gm-codenames-card {
+  background: linear-gradient(180deg, #9f1239 0%, #075985 55%, #090d16 100%);
+  box-shadow:
+    0 12px 26px rgba(56, 189, 248, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-gartic-card {
+  background: linear-gradient(180deg, #7e22ce 0%, #3b0764 55%, #140426 100%);
+  box-shadow:
+    0 12px 26px rgba(192, 132, 252, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-mindsync-card {
+  background: linear-gradient(180deg, #0e7490 0%, #1e1b4b 55%, #09071a 100%);
+  box-shadow:
+    0 12px 26px rgba(34, 211, 238, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-coup-card {
+  background: linear-gradient(180deg, #9f1239 0%, #4c0519 55%, #19020b 100%);
+  box-shadow:
+    0 12px 26px rgba(225, 29, 72, 0.36),
+    inset 0 1px 1px rgba(253, 224, 71, 0.32);
+}
+
+.gm-callbreak-card {
+  background: linear-gradient(180deg, #1d4ed8 0%, #0f172a 55%, #020617 100%);
+  box-shadow:
+    0 12px 26px rgba(29, 78, 216, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-rummy-card {
+  background: linear-gradient(180deg, #047857 0%, #064e3b 55%, #022c22 100%);
+  box-shadow:
+    0 12px 26px rgba(16, 185, 129, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-categories-card {
+  background: linear-gradient(180deg, #d97706 0%, #78350f 55%, #1e0b04 100%);
+  box-shadow:
+    0 12px 26px rgba(217, 119, 6, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.gm-group4-card {
+  background: linear-gradient(180deg, #4f46e5 0%, #1e1b4b 55%, #09071a 100%);
+  box-shadow:
+    0 12px 26px rgba(79, 70, 229, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
 .gm-requests-card {
   background: linear-gradient(160deg, rgba(111, 44, 189, 0.68) 0%, rgba(52, 20, 91, 0.9) 100%);
   border: 1px solid rgba(189, 131, 255, 0.28);

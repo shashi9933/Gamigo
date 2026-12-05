@@ -24,7 +24,15 @@ export type GameId =
   | "battleship"
   | "mancala"
   | "carrom"
-  | "dominoes";
+  | "dominoes"
+  | "codenames"
+  | "gartic"
+  | "mindsync"
+  | "coup"
+  | "callbreak"
+  | "rummy"
+  | "categories"
+  | "group4";
 
 export interface Player {
   id: string;

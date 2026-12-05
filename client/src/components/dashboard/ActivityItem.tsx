@@ -33,7 +33,15 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   battleship: { img: "/assets/games/battleship-card-art.svg", label: "Battleship" },
   mancala: { img: "/assets/games/mancala-card-art.svg", label: "Mancala" },
   carrom: { img: "/assets/games/carrom-card-art.svg", label: "Carrom Striker" },
-  dominoes: { img: "/assets/games/dominoes-card-art.svg", label: "Dominoes" }
+  dominoes: { img: "/assets/games/dominoes-card-art.svg", label: "Dominoes" },
+  codenames: { img: "/assets/games/codenames-card-art.svg", label: "Codewords" },
+  gartic: { img: "/assets/games/gartic-card-art.svg", label: "Draw Chain" },
+  mindsync: { img: "/assets/games/mindsync-card-art.svg", label: "Mind Sync" },
+  coup: { img: "/assets/games/coup-card-art.svg", label: "Court Bluff" },
+  callbreak: { img: "/assets/games/callbreak-card-art.svg", label: "Callbreak" },
+  rummy: { img: "/assets/games/rummy-card-art.svg", label: "Gin Rummy" },
+  categories: { img: "/assets/games/categories-card-art.svg", label: "Categories" },
+  group4: { img: "/assets/games/group4-card-art.svg", label: "Group 4" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

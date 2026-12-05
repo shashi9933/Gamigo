@@ -98,7 +98,15 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "battleship", title: "Battleship", icon: "🚢", subtitle: "2 Players · Hidden 8×8 naval fleet duel" },
   { id: "mancala", title: "Mancala", icon: "🪨", subtitle: "2 Players · Sow Kalah stones & capture" },
   { id: "carrom", title: "Carrom Striker", icon: "🎯", subtitle: "2 Players · Pocket physics & Red Queen" },
-  { id: "dominoes", title: "Dominoes", icon: "🁣", subtitle: "2–4 Players · Draw & Block pip chain" }
+  { id: "dominoes", title: "Dominoes", icon: "🁣", subtitle: "2–4 Players · Draw & Block pip chain" },
+  { id: "codenames", title: "Codewords", icon: "🕵️", subtitle: "2–10 Players · 5×5 Spymaster Grid" },
+  { id: "gartic", title: "Draw Chain", icon: "🎨", subtitle: "2–10 Players · Telephone Sketching" },
+  { id: "mindsync", title: "Mind Sync", icon: "🧠", subtitle: "2–12 Players · Spectrum Dial" },
+  { id: "coup", title: "Court Bluff", icon: "👑", subtitle: "2–6 Players · Claim, Block & Coup" },
+  { id: "callbreak", title: "Callbreak", icon: "♠️", subtitle: "2–4 Players · Spades Trump Tricks" },
+  { id: "rummy", title: "Gin Rummy", icon: "🃏", subtitle: "2–4 Players · Melds & Knock/Gin" },
+  { id: "categories", title: "Categories", icon: "🔤", subtitle: "1–10 Players · Name Place Animal Thing" },
+  { id: "group4", title: "Group 4", icon: "🟦", subtitle: "1–10 Players · 4×4 Word Links" }
 ];
 
 const GAME_PRESETS: Record<
@@ -364,6 +372,36 @@ const GAME_PRESETS: Record<
   dominoes: [
     { id: "draw", label: "Draw Dominoes", timer: 30, patch: { allowDraw: true } },
     { id: "block", label: "Block Dominoes", timer: 30, patch: { allowDraw: false } }
+  ],
+  codenames: [
+    { id: "classic", label: "Classic 5×5", timer: 60, patch: { mode: "classic" } }
+  ],
+  gartic: [
+    { id: "fast3", label: "Quick 3-Step Chain", timer: 60, patch: { totalSteps: 3 } },
+    { id: "full4", label: "4-Step Chain", timer: 60, patch: { totalSteps: 4 } }
+  ],
+  mindsync: [
+    { id: "4rounds", label: "4 Rounds", timer: 30, patch: { rounds: 4 } },
+    { id: "6rounds", label: "6 Rounds", timer: 30, patch: { rounds: 6 } }
+  ],
+  coup: [
+    { id: "std", label: "Classic (2 Coins)", timer: 30, patch: { startingCoins: 2 } },
+    { id: "rich", label: "Fast Start (3 Coins)", timer: 30, patch: { startingCoins: 3 } }
+  ],
+  callbreak: [
+    { id: "short3", label: "3 Rounds", timer: 30, patch: { rounds: 3 } },
+    { id: "full5", label: "5 Rounds", timer: 30, patch: { rounds: 5 } }
+  ],
+  rummy: [
+    { id: "fast50", label: "Sprint (50 Pts)", timer: 30, patch: { targetPoints: 50 } },
+    { id: "classic100", label: "Classic (100 Pts)", timer: 30, patch: { targetPoints: 100 } }
+  ],
+  categories: [
+    { id: "quick3", label: "3 Letters", timer: 60, patch: { rounds: 3 } },
+    { id: "long5", label: "5 Letters", timer: 60, patch: { rounds: 5 } }
+  ],
+  group4: [
+    { id: "standard", label: "4×4 Connections", timer: 60, patch: { mode: "standard" } }
   ]
 };
 
