@@ -33,6 +33,7 @@ import { callbreakModule, defaultCallbreakConfig } from "./callbreak/engine";
 import { rummyModule, defaultRummyConfig } from "./rummy/engine";
 import { categoriesModule, defaultCategoriesConfig } from "./categories/engine";
 import { group4Module, defaultGroup4Config } from "./group4/engine";
+import { pocketTanksModule, defaultPocketTanksConfig } from "./pocket-tanks/engine";
 import type { GameConfigs } from "../protocol";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,7 +71,8 @@ export const GAME_REGISTRY: Record<GameId, GameModule<any, any, any, any>> = {
   callbreak: callbreakModule,
   rummy: rummyModule,
   categories: categoriesModule,
-  group4: group4Module
+  group4: group4Module,
+  "pocket-tanks": pocketTanksModule
 };
 
 export function createDefaultGameConfigs(): GameConfigs {
@@ -108,6 +110,7 @@ export function createDefaultGameConfigs(): GameConfigs {
     callbreak: { ...defaultCallbreakConfig },
     rummy: { ...defaultRummyConfig },
     categories: { ...defaultCategoriesConfig },
-    group4: { ...defaultGroup4Config }
+    group4: { ...defaultGroup4Config },
+    "pocket-tanks": { ...defaultPocketTanksConfig }
   };
 }

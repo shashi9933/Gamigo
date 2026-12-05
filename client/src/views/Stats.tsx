@@ -70,7 +70,8 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   callbreak: { title: "Callbreak", emoji: "♠️", accent: "#60A5FA" },
   rummy: { title: "Gin Rummy", emoji: "🃏", accent: "#34D399" },
   categories: { title: "Categories", emoji: "🔤", accent: "#FBBF24" },
-  group4: { title: "Group 4", emoji: "🟦", accent: "#A78BFA" }
+  group4: { title: "Group 4", emoji: "🟦", accent: "#A78BFA" },
+  "pocket-tanks": { title: "Tank Blitz", emoji: "🚀", accent: "#38BDF8" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

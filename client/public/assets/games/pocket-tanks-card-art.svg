@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="75%">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="50%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <!-- Ballistic Neon Arc -->
+  <path d="M96,192 Q205,28 308,144" fill="none" stroke="#FDE047" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round" filter="url(#glow)"/>
+  <!-- Rolling Silhouette Hills -->
+  <path d="M0,224 Q90,192 178,228 T315,172 L400,196 L400,300 L0,300 Z" fill="url(#hill)" stroke="#38BDF8" stroke-width="3"/>
+  <!-- Explosion Burst Right -->
+  <g transform="translate(310,144)">
+    <circle cx="0" cy="0" r="34" fill="#F97316" opacity="0.45" filter="url(#glow)"/>
+    <polygon points="0,-32 9,-10 32,-12 14,4 24,28 0,14 -24,28 -14,4 -32,-12 -9,-10" fill="#FDE047" stroke="#EF4444" stroke-width="2.5" filter="url(#glow)"/>
+  </g>
+  <!-- Hero Cyan Tank Left -->
+  <g transform="translate(92,196)">
+    <line x1="6" y1="-12" x2="40" y2="-32" stroke="#E0F2FE" stroke-width="7" stroke-linecap="round"/>
+    <rect x="-26" y="-12" width="52" height="16" rx="6" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="2" filter="url(#glow)"/>
+    <rect x="-14" y="-22" width="28" height="12" rx="5" fill="#38BDF8" stroke="#FFF" stroke-width="1.5"/>
+    <rect x="-32" y="2" width="64" height="12" rx="6" fill="#0F172A" stroke="#7DD3FC" stroke-width="2"/>
+    <circle cx="-18" cy="8" r="3.5" fill="#7DD3FC"/>
+    <circle cx="0" cy="8" r="3.5" fill="#7DD3FC"/>
+    <circle cx="18" cy="8" r="3.5" fill="#7DD3FC"/>
+  </g>
+  <!-- Rival Crimson Tank Right -->
+  <g transform="translate(312,174)">
+    <line x1="-6" y1="-12" x2="-38" y2="-28" stroke="#FFE4E6" stroke-width="7" stroke-linecap="round"/>
+    <rect x="-24" y="-12" width="48" height="15" rx="6" fill="#E11D48" stroke="#FDA4AF" stroke-width="2"/>
+    <rect x="-13" y="-21" width="26" height="11" rx="5" fill="#F43F5E" stroke="#FFF" stroke-width="1.5"/>
+    <rect x="-30" y="1" width="60" height="11" rx="5" fill="#0F172A" stroke="#FDA4AF" stroke-width="2"/>
+  </g>
+</svg>

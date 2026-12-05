@@ -106,7 +106,8 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "callbreak", title: "Callbreak", icon: "♠️", subtitle: "2–4 Players · Spades Trump Tricks" },
   { id: "rummy", title: "Gin Rummy", icon: "🃏", subtitle: "2–4 Players · Melds & Knock/Gin" },
   { id: "categories", title: "Categories", icon: "🔤", subtitle: "1–10 Players · Name Place Animal Thing" },
-  { id: "group4", title: "Group 4", icon: "🟦", subtitle: "1–10 Players · 4×4 Word Links" }
+  { id: "group4", title: "Group 4", icon: "🟦", subtitle: "1–10 Players · 4×4 Word Links" },
+  { id: "pocket-tanks", title: "Tank Blitz", icon: "🚀", subtitle: "2 Players · Ballistic artillery & destructible hills" }
 ];
 
 const GAME_PRESETS: Record<
@@ -402,6 +403,10 @@ const GAME_PRESETS: Record<
   ],
   group4: [
     { id: "standard", label: "4×4 Connections", timer: 60, patch: { mode: "standard" } }
+  ],
+  "pocket-tanks": [
+    { id: "blitz5", label: "5-Volley Draft", timer: 30, patch: { rounds: 5, draftEnabled: true } },
+    { id: "quick3", label: "3-Volley Express", timer: 30, patch: { rounds: 3, draftEnabled: false } }
   ]
 };
 

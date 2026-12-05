@@ -153,6 +153,9 @@ const CategoriesBoard = lazy(() =>
 const Group4Board = lazy(() =>
   import("./boards/Group4Board").then((m) => ({ default: m.Group4Board }))
 );
+const PocketTanksBoard = lazy(() =>
+  import("./boards/PocketTanksBoard").then((m) => ({ default: m.PocketTanksBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -1405,6 +1408,21 @@ export function App() {
           />
         ) : snapshot.gameState.game === "group4" ? (
           <Group4Board
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "pocket-tanks" ? (
+          <PocketTanksBoard
             state={snapshot.gameState.state}
             players={snapshot.players}
             viewerId={snapshot.viewerId}

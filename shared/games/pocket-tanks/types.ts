@@ -1,0 +1,117 @@
+export const POCKET_TERRAIN_WIDTH = 800;
+export const POCKET_TERRAIN_HEIGHT = 420;
+export const MAX_MOVES_PER_MATCH = 4;
+
+export type PocketWeaponId =
+  | "single_shot"
+  | "three_shot"
+  | "five_shot"
+  | "big_bertha"
+  | "sniper"
+  | "bouncer"
+  | "digger"
+  | "dirt_mover"
+  | "dirt_ball"
+  | "napalm"
+  | "air_strike"
+  | "hopper"
+  | "laser_beam"
+  | "pineapple";
+
+export interface PocketWeaponDef {
+  id: PocketWeaponId;
+  name: string;
+  shortDesc: string;
+  damage: number;
+  radius: number;
+  color: string;
+  badge: string;
+}
+
+export interface PocketTanksConfig {
+  rounds: 3 | 5;
+  draftEnabled: boolean;
+}
+
+export type PocketTanksPhase = "draft" | "aim" | "match_over";
+
+export interface PocketShotImpact {
+  x: number;
+  y: number;
+  radius: number;
+  mode: "crater" | "dirt";
+  heightDelta?: number;
+  color: string;
+  damageByPlayer: Record<string, number>;
+}
+
+export interface PocketShotReplay {
+  seq: number;
+  shooterId: string;
+  weaponId: PocketWeaponId;
+  angle: number; // 0..180 deg
+  power: number; // 10..100
+  wind: number; // -35..35
+  startX: number;
+  startY: number;
+  tankXsBefore: Record<string, number>;
+  lastHitTotalDamage: number;
+  impacts: PocketShotImpact[];
+}
+
+export interface PocketTanksMasterState {
+  phase: PocketTanksPhase;
+  config: PocketTanksConfig;
+  playerOrder: [string, string];
+  currentTurnIndex: 0 | 1;
+  volleyNumber: number; // 1..totalVolleys
+  totalVolleys: number; // e.g., 5 volleys * 2 = 10 shots
+  shotsTaken: Record<string, number>;
+  movesRemaining: Record<string, number>;
+  terrain: number[]; // length POCKET_TERRAIN_WIDTH (800), values y from top
+  tankX: Record<string, number>;
+  wind: number;
+  draftPool: PocketWeaponId[];
+  arsenals: Record<string, PocketWeaponId[]>;
+  scores: Record<string, number>;
+  lastAngle: Record<string, number>;
+  lastPower: Record<string, number>;
+  shotSeq: number;
+  lastShotReplay: PocketShotReplay | null;
+  winnerIds: string[];
+  lastEvent: string;
+}
+
+export interface PocketTanksPublicState {
+  game: "pocket-tanks";
+  phase: PocketTanksPhase;
+  config: PocketTanksConfig;
+  playerOrder: [string, string];
+  currentTurnId: string | null;
+  volleyNumber: number;
+  totalVolleys: number;
+  movesRemaining: Record<string, number>;
+  terrain: number[];
+  tankX: Record<string, number>;
+  tankY: Record<string, number>;
+  wind: number;
+  draftPool: PocketWeaponId[];
+  myArsenal: PocketWeaponId[];
+  arsenalCounts: Record<string, number>;
+  scores: Record<string, number>;
+  myLastAngle: number;
+  myLastPower: number;
+  lastShotReplay: PocketShotReplay | null;
+  winnerIds: string[];
+  lastEvent: string;
+}
+
+export type PocketTanksAction =
+  | { type: "pick_weapon"; weaponId: PocketWeaponId }
+  | { type: "MOVE"; direction: -1 | 1 }
+  | {
+      type: "FIRE";
+      weaponId: PocketWeaponId;
+      angle: number;
+      power: number;
+    };

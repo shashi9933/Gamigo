@@ -247,7 +247,8 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   callbreak: "emerald-jade",
   rummy: "emerald-jade",
   categories: "cyber-cyan",
-  group4: "violet-lounge"
+  group4: "violet-lounge",
+  "pocket-tanks": "cyber-cyan"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

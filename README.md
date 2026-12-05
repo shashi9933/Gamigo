@@ -1,6 +1,37 @@
-# Gamigo
+# Gamito Arcade Hub (`Gamigo`)
 
-A lightweight, zero-ops, mobile-first multiplayer arcade platform for **UNO**, **Poker**, and **Wordle** — built as a single TypeScript repository deployed to a single **Cloudflare Worker** using **SQLite-backed Durable Objects** (`PartyServer`) and a **React + Vite PWA** client.
+A zero-ops, mobile-first real-time multiplayer social arcade featuring **35 games** across 5 collections, **AI bots**, **Community Channels & Player Clubs**, **Live LFG Room Cards**, and **Voice Chat** — built as a single TypeScript repository deployed to **Cloudflare Workers** using **SQLite-backed Durable Objects** (`PartyServer`) and a **React 19 + Vite 8 PWA** client.
+
+---
+
+## 35 Games Live Across 5 Collections
+
+| Collection | Games |
+| --- | --- |
+| **Social Deduction (5)** | **Imposter** (Words / Question / Image modes), **Spyfall**, **Werewolf**, **Mafia**, **Codewords** (5×5 Spymaster grid) |
+| **Card & Bluff Tables (8)** | **UNO**, **Poker** (`NLHE` / `PLHE` / `FLHE` / `PLO` / `Short Deck`), **Bluff (Cheat)**, **Teen Patti**, **Blackjack 21**, **Court Bluff** (*Coup*), **Callbreak**, **Gin Rummy** |
+| **1v1 Strategy (11)** | **Chess Blitz** (`chess.js`), **Checkers**, **Othello**, **Battleship**, **Mancala**, **Carrom Striker**, **Tank Blitz** (*Pocket Artillery*), **Connect 4**, **Tic-Tac-Toe** (`Classic` & `Ultimate`), **Dots & Boxes**, **RPS Showdown** |
+| **Board & Party (6)** | **Ludo**, **Snakes & Ladders**, **Scribble**, **Dominoes**, **Draw Chain** (*Gartic Phone*), **Mind Sync** (*Wavelength*) |
+| **Word & Puzzle (5)** | **Wordle Party** (`4–7` letters), **Crossword** (`5×5` / `7×7` / `9×9`), **NYT Crossplay**, **Categories** (*Name Place Animal Thing*), **Group 4** (*Connections*) |
+
+---
+
+## Key Platform Features
+
+### Multiplayer Rooms & Solo AI Bots
+- **Zero-Friction Guest Play**: 6-character room codes, shareable URLs (`?room=CODE`), QR invites, WhatsApp invite sharing, and `localStorage` guest profiles with custom avatars & career stats.
+- **Switch Games Seated**: Switch between all **35 games** inside the same lobby while tracking session scores, career XP, streaks, coins, and global leaderboards.
+- **Bots & Turn Resilience**: Play Solo vs AI Bots in 1 tap from the home sheet, add bots to any seat, automatic AI takeover on disconnect, spectator queue, kick/host-transfer controls, and configurable timers (`10s / 15s / 30s / 60s / Unlimited`).
+- **Voice & Reactions**: WebRTC peer voice chat toggles, floating emoji reactions, in-room chat drawer, synthesized Web Audio SFX, Vibration haptics, and 6 board arena themes (**Violet Lounge**, **Sky Dream**, **Cyber Cyan**, **Emerald Jade**, **Sunset Rose**, **Frosted Pearl**).
+
+### Community Lounge, LFG & Player Clubs
+- **Public Category Channels**: `#general-lounge`, `#social-deduction`, `#card-tables`, `#1v1-arena`, and `#party-word`.
+- **Interactive LFG Room Cards**: Publish open tables into channels with **Auto-Join** or **Request & Accept** seat approval, requester win/streak previews, and live full/closed status sync.
+- **Looking for Game (LFG) Status**: Solo players mark themselves Ready to Play by category so waiting hosts can send one-click room invites.
+- **Persistent Clubs / Squads**: Create open or approval-gated clubs with member rosters and pending request approvals.
+
+### Anti-Repeat Content Engine
+- Rooms track played words, locations, crosswords, Codenames grids, Mind Sync spectrums, Categories letters, and Group 4 puzzles via `usedContentHistory` (`_exclude`) so content does not repeat back-to-back within a session.
 
 ---
 
@@ -9,12 +40,12 @@ A lightweight, zero-ops, mobile-first multiplayer arcade platform for **UNO**, *
 - **Single-Deploy Cloudflare Worker (`wrangler.jsonc`)**:
   - Serves the compiled React PWA (`dist/client`) directly via Workers Static Assets (`ASSETS` binding) with zero CORS overhead.
   - Routes `/parties/*` and `/api/*` through `server/index.ts` first (`run_worker_first`).
-- **Real-Time Rooms (`PartyServer` + `PartySocket`)**:
-  - `ArcadeRoom` extends `Server` (`partyserver`) with **WebSocket Hibernation** (`hibernate: true`), embedded **SQLite** persistence (`room_state`), and **Durable Object Alarms** (`onAlarm`) for authoritative turn timers and AI bot turns.
-  - Client reconnects automatically via `PartySocket` and requests a full `state_sync` on `visibilitychange`.
+- **Real-Time Rooms & Social Hub (`PartyServer`)**:
+  - `ArcadeRoom` extends `Server` (`partyserver`) with **WebSocket Hibernation** (`hibernate: true`), embedded **SQLite** persistence (`room_state`), and **Durable Object Alarms** (`onAlarm`) for authoritative turn timers and bot pacing.
+  - Hub Durable Object manages public room directories, friend signals (`room_invite`, `join_request`, `join_accepted`), global leaderboards, channels, LFG statuses, and clubs.
 - **Per-Player State Projection (`GameModule`)**:
-  - Every game implements a pure TypeScript `GameModule` contract (`init`, `validateAction`, `applyAction`, `onTimeout`, `sanitizeForPlayer`) in `shared/engine.ts`.
-  - The room server holds authoritative `MasterState` and projects hidden information (private hands, decks, secret words) per `viewerId` before sending updates.
+  - Every game implements the pure TypeScript `GameModule` contract (`init`, `validateAction`, `applyAction`, `onTimeout`, `sanitizeForPlayer`, `getBotAction`) in `shared/engine.ts`.
+  - The authoritative server holds `MasterState` and projects hidden cards, Spymaster keys, secret words, or roles per `viewerId`.
 
 ---
 
@@ -23,45 +54,10 @@ A lightweight, zero-ops, mobile-first multiplayer arcade platform for **UNO**, *
 | Layer | Technology |
 | --- | --- |
 | **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, `vite-plugin-pwa`, `lucide-react`, `qrcode.react` |
-| **Realtime Client** | `partysocket`, Web Audio API synthesized SFX, Vibration API haptics |
-| **Worker & Rooms** | Cloudflare Workers, `partyserver` (`ArcadeRoom` SQLite Durable Object), `valibot` |
-| **Poker Math** | `@pokertools/evaluator` + `crypto.getRandomValues()` Fisher-Yates shuffle |
+| **Realtime Client** | `partysocket`, WebRTC voice audio, Web Audio API SFX, Vibration API haptics |
+| **Worker & Rooms** | Cloudflare Workers, `partyserver` (`ArcadeRoom` + Hub SQLite Durable Objects), `valibot` |
+| **Game Engines** | `@pokertools/evaluator`, `chess.js`, Web Crypto RNG (`crypto.getRandomValues`) |
 | **Testing** | Vitest |
-
----
-
-## Features
-
-### Shared Lobby & Platform Shell
-- **Instant Guest Joining**: 6-character room codes, shareable URLs (`?room=CODE`), QR code invite modal, and `localStorage` guest profiles (nickname, emoji avatar, color).
-- **Room Switching Without Leaving**: Host can switch between **UNO**, **Poker**, and **Wordle** while keeping players seated and tracking a **Session Party Leaderboard**.
-- **Seat & Host Controls**: 2–10 seats, **Spectator Mode**, AI Bots (`+ Bot`), automatic bot takeover on disconnect, host pause/resume, kick, and host transfer.
-- **Turn Timers & Social Layer**: `10s / 15s / 30s / 60s / Unlimited` timers, collapsible chat drawer, preset banter chips, floating emoji reactions, and sound toggles.
-- **4 Mobile-First Themes**: **Obsidian Glass**, **Emerald Lounge**, **Clean Paper**, and **Colorblind Pro** (adds unique symbols on UNO cards and Wordle tiles).
-
-### UNO (`shared/games/uno/`)
-- Full 108-card deck (`0–9`, Skip, Reverse, Draw Two, Wild, Wild Draw Four) with automatic discard-to-draw reshuffling.
-- Official **2-player Reverse rule** (Reverse acts as Skip when 2 players remain).
-- Mandatory **`UNO!`** call & opponent **`CATCH!`** (`+2` penalty).
-- **Wild +4 Bluff Challenge** (`+4` to bluffer if caught, `+6` to failed challenger).
-- Toggleable house rules:
-  - **Stacking**: `off` | `standard` (`+2` on `+2`, `+4` on `+4`) | `chaos` (`+4` allowed on `+2`)
-  - **7-0 Rule**: `0` rotates all hands; `7` swaps hands with a chosen player
-  - **Jump-In**: Play an exact duplicate card out of turn
-  - **Draw Rule**: `draw_one` vs `draw_until_playable`
-  - **Chaos Cards**: `discard_all` (discard all of color) and `targeted_draw2`
-  - **Match Format**: Single round vs `200` / `500` point scoring, plus `5–10` starting hand size
-
-### Poker (`shared/games/poker/`)
-- **Variants**: Texas Hold'em (`nlhe`, `plhe`, `flhe`), Omaha (`plo`, exact 2 hole + 3 board cards), and Short Deck 6+ (`short_deck`, Flush > Full House and `A-6-7-8-9` wrap straight).
-- **Formats**: Cash Game (fixed blinds + rebuy/top-up) and Tournament Mode (blind escalation every N hands).
-- **Complete Table Rules**: Rotating Dealer, Small/Big Blinds (including **2-player Heads-Up rule** where Dealer = Small Blind and acts first pre-flop), Ante, UTG Straddle, minimum raise increments, multi-way **Side Pot splitting**, clockwise odd-chip distribution, **Run-It-Twice**, **Rabbit Hunting**, **Muck / Show Cards**, and **Time Bank**.
-- **Beginner Aids**: Live **Hand Strength Label** and Hand Rankings cheat-sheet drawer.
-
-### Wordle Multiplayer (`shared/games/wordle/`)
-- **Modes**: **Group Race**, **Battle Royale** (wrong-guess HP drain + round elimination), **Turn-Based Co-op**, and **Custom Word Setter** (rotating human setter + optional clue).
-- **Scoring & Dictionaries**: Exact two-pass duplicate-letter scoring, curated solutions + allowed guess sets for `4 / 5 / 6 / 7` letters.
-- **Customizations**: `4–8` rows, Best-of-N (`1 / 3 / 5`), **Hard Mode**, **Blind Mode** (disables keyboard color hints), letter-hidden opponent progress mini-grids, and spoiler-free emoji grid sharing.
 
 ---
 
@@ -69,45 +65,37 @@ A lightweight, zero-ops, mobile-first multiplayer arcade platform for **UNO**, *
 
 ```text
 Gamito/
-├── wrangler.jsonc                 # Cloudflare Worker + ArcadeRoom SQLite DO + static assets
+├── wrangler.jsonc                 # Cloudflare Worker, Durable Objects & static assets config
 ├── package.json                   # Scripts & dependencies
-├── tsconfig.json                  # TypeScript config with @shared/* and @client/* paths
+├── tsconfig.json                  # TypeScript config with @shared/* and @client/* aliases
 ├── vite.config.ts                 # Vite + React + Tailwind v4 + VitePWA
 ├── vitest.config.ts               # Vitest configuration
 ├── shared/
-│   ├── engine.ts                  # Universal GameModule, Player, RoomSettings interfaces
-│   ├── protocol.ts                # Shared WebSocket message types & Valibot schemas
-│   ├── random.ts                  # crypto.getRandomValues RNG & Fisher-Yates shuffle
+│   ├── engine.ts                  # GameId union (35 games) & GameModule interface
+│   ├── protocol.ts                # Shared WebSocket/HTTP schemas & Valibot validation
+│   ├── random.ts                  # Web Crypto RNG & Fisher-Yates shuffle
+│   ├── stats.ts                   # Career XP tiers, ranks & per-game telemetry types
 │   └── games/
-│       ├── registry.ts            # Game module registry & default configs
-│       ├── engines.test.ts        # Unit tests for Wordle, UNO, and Poker engines
-│       ├── wordle/                # Wordle engine, types, and 4/5/6/7-letter word lists
-│       ├── uno/                   # UNO engine and types
-│       └── poker/                 # Poker engine, evaluator (@pokertools/evaluator), and types
+│       ├── registry.ts            # Unified 35-game module registry & default configs
+│       ├── engines.test.ts        # Core & Crossword engine tests
+│       ├── phase1.test.ts         # Phase 1 games test suite
+│       ├── phase2.test.ts         # Phase 2 strategy/board games test suite
+│       ├── phase3.test.ts         # Phase 3 party/card/word games test suite
+│       ├── phase4.test.ts         # Phase 4 Tank Blitz physics & bot test suite
+│       └── <game>/                # Per-game isolated engine.ts, types.ts & dictionaries
 ├── server/
-│   └── index.ts                   # PartyServer Durable Object (ArcadeRoom) & Worker fetch handler
+│   ├── index.ts                   # ArcadeRoom DO, Hub DO, LFG/Clubs/Social APIs & Worker fetch
+│   └── hub.test.ts                # Server integration & social hub tests
 └── client/
     ├── index.html
-    ├── public/
-    │   ├── manifest.json          # PWA manifest
-    │   └── icon.svg
+    ├── public/assets/games/       # Custom spotlight & 3D SVG/JPG card posters for all 34 games
     └── src/
-        ├── App.tsx                # Root app shell & URL room sync
-        ├── main.tsx
-        ├── theme/themes.css       # 4 CSS-variable themes & animations
-        ├── hooks/useRoom.ts       # PartySocket connection & visibilitychange state sync
-        ├── utils/profile.ts       # Guest profile localStorage persistence
-        ├── utils/sound.ts         # Web Audio API synth & haptic feedback
-        ├── components/
-        │   ├── InviteModal.tsx    # QR code & 1-tap share modal
-        │   └── SocialLayer.tsx    # Top bar, theme/sound toggles, reactions, chat drawer
-        ├── views/
-        │   ├── Home.tsx           # Create / Join room & profile editor
-        │   └── Lobby.tsx          # Game picker, rules drawer, seat/bot manager, leaderboard
-        └── boards/
-            ├── WordleBoard.tsx
-            ├── UnoTable.tsx
-            └── PokerTable.tsx
+        ├── App.tsx                # App shell, lazy board switcher & room/profile state
+        ├── hooks/                 # useRoom (PartySocket), useVoiceChat, useDashboard
+        ├── services/              # Community Lounge, Friends, Stats & Audio controllers
+        ├── views/                 # Home (Hub & Lounge), Lobby, Stats, Friends, Profile
+        ├── components/dashboard/  # Collections, Recommended carousel, CommunityLounge, Modals
+        └── boards/                # 35 lazy-loaded interactive game boards
 ```
 
 ---
@@ -132,6 +120,8 @@ npm run dev:server
 npm run dev:client
 ```
 
+> Or build once (`npm run build`) and run `npm run dev:server` to serve the full production PWA + Worker directly on `http://127.0.0.1:8787`.
+
 ### Scripts
 
 | Command | Description |
@@ -139,13 +129,13 @@ npm run dev:client
 | `npm run dev:server` | Start local Cloudflare Worker & Durable Object dev server (`wrangler dev`) |
 | `npm run dev:client` | Start Vite dev server on `http://localhost:5173` |
 | `npm run typecheck` | Run TypeScript typechecking (`tsc --noEmit`) |
-| `npm test` | Run Vitest unit tests (`vitest run`) |
+| `npm test` | Run Vitest unit & engine test suites (`vitest run`) |
 | `npm run build` | Build production client bundle into `dist/client` (`vite build`) |
 | `npm run deploy` | Build client and deploy Worker + assets (`vite build && wrangler deploy`) |
 
 ---
 
-## Deployment (Cloudflare Workers Free Tier)
+## Deployment (Cloudflare Workers)
 
 ### Option A — CLI Deploy
 ```bash

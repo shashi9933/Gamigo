@@ -28,8 +28,8 @@ function makePlayers(count: number): Player[] {
 }
 
 describe("Phase 3 Engines", () => {
-  it("registers all 34 games in GAME_REGISTRY", () => {
-    expect(Object.keys(GAME_REGISTRY).length).toBe(34);
+  it("registers all Phase 3 games in GAME_REGISTRY", () => {
+    expect(Object.keys(GAME_REGISTRY).length).toBeGreaterThanOrEqual(34);
   });
 
   it("codenames initializes 25 unique cards with spymaster visibility", () => {

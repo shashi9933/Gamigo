@@ -34,7 +34,8 @@ export const ALL_GAME_IDS: GameId[] = [
   "callbreak",
   "rummy",
   "categories",
-  "group4"
+  "group4",
+  "pocket-tanks"
 ];
 
 export interface GameCareerStat {

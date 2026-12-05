@@ -141,7 +141,8 @@ export function channelForGame(game: GameId): CommunityChannelId {
     game === "othello" ||
     game === "battleship" ||
     game === "mancala" ||
-    game === "carrom"
+    game === "carrom" ||
+    game === "pocket-tanks"
   ) {
     return "duels";
   }

@@ -285,6 +285,14 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/group4-card-art.svg",
     theme: "gm-group4-card",
     buttonStyle: "bg-[#A78BFA] text-[#170B2B]"
+  },
+  {
+    id: "pocket-tanks",
+    title: "Tank Blitz",
+    subtitle: "Artillery 1v1 Duel",
+    image: "/assets/games/pocket-tanks-card-art.svg",
+    theme: "gm-pocket-tanks-card",
+    buttonStyle: "bg-[#38BDF8] text-[#020617]"
   }
 ];
 
@@ -371,7 +379,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#38BDF8",
     folderGradient: "from-[#1E3A8A]/90 via-[#31105E]/90 to-[#120B2B]/95",
     borderClass: "border-[#38BDF8]/40",
-    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom"]
+    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom", "pocket-tanks"]
   },
   {
     id: "party",

@@ -932,5 +932,30 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
       pillBg: "rgba(167, 139, 250, 0.2)",
       pillText: "#EDE9FE"
     }
+  },
+  "pocket-tanks": {
+    id: "pocket-tanks",
+    title: "Tank Blitz",
+    emoji: "🚀",
+    playersBadge: "2 Players (1v1)",
+    tagline: "Draft 5 signature weapons, dial in wind & arc, and blast destructible terrain!",
+    image: "/assets/games/pocket-tanks-card-art.svg",
+    objective: "Outscore your opponent over 5 rapid artillery volleys.",
+    howToPlay: [
+      "Alternate drafting 5 signature weapons from a randomized pool of 14 munitions.",
+      "Drag directly on the sky canvas to slingshot-aim or fine-tune Angle & Power sliders.",
+      "Tap ◀ Move / Move ▶ (up to 4 moves total) to climb ridges or dodge incoming arcs."
+    ],
+    specialRules: [
+      "Dirt Mound & Super Heap pile earth to bury or shield; Napalm flows across slopes; Sniper & Sky Laser ignore wind!"
+    ],
+    howToWin: "Deal the highest total splash and direct-hit damage across all volleys.",
+    theme: {
+      accentHex: "#38BDF8",
+      headerBg: "linear-gradient(135deg, rgba(14,165,233,0.45), rgba(30,27,75,0.5))",
+      borderColor: "rgba(56, 189, 248, 0.55)",
+      pillBg: "rgba(56, 189, 248, 0.2)",
+      pillText: "#E0F2FE"
+    }
   }
 };

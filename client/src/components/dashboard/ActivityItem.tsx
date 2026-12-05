@@ -41,7 +41,8 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   callbreak: { img: "/assets/games/callbreak-card-art.svg", label: "Callbreak" },
   rummy: { img: "/assets/games/rummy-card-art.svg", label: "Gin Rummy" },
   categories: { img: "/assets/games/categories-card-art.svg", label: "Categories" },
-  group4: { img: "/assets/games/group4-card-art.svg", label: "Group 4" }
+  group4: { img: "/assets/games/group4-card-art.svg", label: "Group 4" },
+  "pocket-tanks": { img: "/assets/games/pocket-tanks-card-art.svg", label: "Tank Blitz" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {
