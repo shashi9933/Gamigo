@@ -21,6 +21,7 @@ import {
 } from "./types";
 
 export const defaultPocketTanksConfig: PocketTanksConfig = {
+  mode: "classic",
   rounds: 5,
   draftEnabled: true,
   terrainPreset: "hills",
@@ -28,6 +29,34 @@ export const defaultPocketTanksConfig: PocketTanksConfig = {
   windMode: "dynamic",
   suddenDeath2x: true
 };
+
+const HEAVY_METAL_POOL: PocketWeaponId[] = [
+  "big_bertha",
+  "napalm",
+  "air_strike",
+  "jackhammer",
+  "roller",
+  "spider_mine",
+  "bouncer",
+  "dirt_ball",
+  "digger",
+  "pineapple"
+];
+
+const SNIPER_DUEL_POOL: PocketWeaponId[] = [
+  "sniper",
+  "laser_beam",
+  "heat_seeker",
+  "bouncer",
+  "air_strike",
+  "three_shot",
+  "single_shot",
+  "digger"
+];
+
+function gravityForMode(mode: PocketTanksConfig["mode"]): number {
+  return mode === "moon_low_g" ? 0.52 : 1;
+}
 
 function nextWind(mode: "dynamic" | "off" | "blind"): number {
   if (mode === "off") return 0;
@@ -91,19 +120,30 @@ export const pocketTanksModule: GameModule<
     const p1 = seated[0]!.id;
     const p2 = seated[1]!.id;
     const playerOrder: [string, string] = [p1, p2];
+    const mode = config?.mode ?? "classic";
     const normalizedConfig: Required<PocketTanksConfig> = {
+      mode,
       rounds: config?.rounds === 3 ? 3 : 5,
-      draftEnabled: config?.draftEnabled !== false,
-      terrainPreset: config?.terrainPreset ?? "hills",
+      draftEnabled: mode === "chaos_all_in" ? false : config?.draftEnabled !== false,
+      terrainPreset: config?.terrainPreset ?? (mode === "moon_low_g" ? "crater_moon" : "hills"),
       wallMode: config?.wallMode ?? "open",
-      windMode: config?.windMode ?? "dynamic",
+      windMode: config?.windMode ?? (mode === "sniper_duel" ? "off" : "dynamic"),
       suddenDeath2x: config?.suddenDeath2x !== false
     };
 
     const totalVolleys = normalizedConfig.rounds;
-    const shuffledWeapons = cryptoShuffle([...ALL_POCKET_WEAPON_IDS]);
+    const candidatePool =
+      mode === "heavy_metal"
+        ? HEAVY_METAL_POOL
+        : mode === "sniper_duel"
+          ? SNIPER_DUEL_POOL
+          : ALL_POCKET_WEAPON_IDS;
+    const shuffledWeapons = cryptoShuffle([...candidatePool]);
     const poolSize = totalVolleys * 2;
-    const selectedPool = shuffledWeapons.slice(0, poolSize);
+    const selectedPool = Array.from(
+      { length: poolSize },
+      (_, idx) => shuffledWeapons[idx % shuffledWeapons.length]!
+    );
 
     const terrain = generateProceduralTerrain(normalizedConfig.terrainPreset);
     const x1 = 104 + cryptoRandomInt(44);
@@ -314,6 +354,7 @@ export const pocketTanksModule: GameModule<
         state.config.suddenDeath2x && state.volleyNumber >= state.totalVolleys;
       const multiplier = isFinalVolley2x ? 2 : 1;
 
+      const gravityMult = gravityForMode(state.config?.mode);
       const terrainSnapshot = [...state.terrain];
       const sim = simulateWeaponShot({
         terrain: state.terrain,
@@ -326,6 +367,7 @@ export const pocketTanksModule: GameModule<
         startX,
         startY,
         wallMode: state.config.wallMode,
+        gravityMultiplier: gravityMult,
         multiplier,
         recordTrace: false
       });
@@ -382,6 +424,7 @@ export const pocketTanksModule: GameModule<
         power: effectivePower,
         wind: state.wind,
         wallMode: state.config.wallMode,
+        gravityMultiplier: gravityMult,
         multiplier,
         startX,
         startY,
@@ -545,7 +588,8 @@ export const pocketTanksModule: GameModule<
           wind: state.wind,
           startX,
           startY,
-          wallMode: state.config.wallMode
+          wallMode: state.config.wallMode,
+          gravityMultiplier: gravityForMode(state.config?.mode)
         });
         const impX = res.impacts[0]?.x ?? startX;
         const distPenalty = Math.abs(impX - targetX);

@@ -211,6 +211,7 @@ export type ClientMessage =
       avatarUrl?: string;
       color: string;
       spectator?: boolean;
+      preferredGame?: GameId;
     }
   | {
       type: "update_profile";
@@ -309,7 +310,8 @@ export const ClientMessageSchema = v.variant("type", [
     avatar: v.pipe(v.string(), v.minLength(1), v.maxLength(16)),
     avatarUrl: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(35_000))),
     color: v.pipe(v.string(), v.minLength(3), v.maxLength(24)),
-    spectator: v.optional(v.boolean())
+    spectator: v.optional(v.boolean()),
+    preferredGame: v.optional(GAME_ID_SCHEMA)
   }),
   v.object({
     type: v.literal("update_profile"),

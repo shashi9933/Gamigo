@@ -172,6 +172,12 @@ function getInitialRoomFromUrl(): string | null {
   return loadActiveRoomCode();
 }
 
+function getInitialGameFromUrl(): GameId | null {
+  if (typeof window === "undefined") return null;
+  const g = new URLSearchParams(window.location.search).get("game")?.trim();
+  return g ? (g as GameId) : null;
+}
+
 export function App() {
   const [profile, setProfile] = useState<GuestProfile>(() => {
     const p = loadProfile();
@@ -180,7 +186,7 @@ export function App() {
     return p;
   });
   const [roomCode, setRoomCode] = useState<string | null>(getInitialRoomFromUrl);
-  const [preferredGame, setPreferredGame] = useState<GameId | null>(null);
+  const [preferredGame, setPreferredGame] = useState<GameId | null>(getInitialGameFromUrl);
   const [soloBotsTarget, setSoloBotsTarget] = useState<number>(0);
   const soloBotsAddedRoomRef = useRef<string | null>(null);
   const [showInvite, setShowInvite] = useState(false);
@@ -220,7 +226,7 @@ export function App() {
     subscribeVoiceSignal,
     clearError,
     clearToast
-  } = useRoom(roomCode, profile);
+  } = useRoom(roomCode, profile, preferredGame);
 
   const isMidMatchNow = Boolean(roomCode && snapshot && snapshot.phase === "playing");
   useWakeLock(isMidMatchNow);
@@ -432,6 +438,8 @@ export function App() {
     setReconnectHint(null);
     const url = new URL(window.location.href);
     url.searchParams.set("room", upper);
+    if (initialGame) url.searchParams.set("game", initialGame);
+    else url.searchParams.delete("game");
     window.history.replaceState({}, "", url.toString());
   };
   joinRoomRef.current = joinRoom;
@@ -448,6 +456,7 @@ export function App() {
     setShowGameSettings(false);
     const url = new URL(window.location.href);
     url.searchParams.delete("room");
+    url.searchParams.delete("game");
     window.history.replaceState({}, "", url.toString());
   };
 

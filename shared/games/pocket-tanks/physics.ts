@@ -198,14 +198,28 @@ export function generateProceduralTerrain(preset: PocketTerrainPreset = "hills")
     const t = x / POCKET_TERRAIN_WIDTH;
     let y = 300;
     if (preset === "flatlands") {
-      y = 335 + Math.sin(t * Math.PI * 3 + p1) * 14 + Math.cos(t * Math.PI * 7 + p2) * 6;
+      y = 345 + Math.sin(t * Math.PI * 3 + p1) * 14 + Math.cos(t * Math.PI * 7 + p2) * 6;
     } else if (preset === "twin_peaks") {
-      const mountain = Math.exp(-Math.pow((t - 0.5) * 4.2, 2)) * 155;
-      const subPeak = Math.exp(-Math.pow((t - 0.34) * 7, 2)) * 65;
-      y = 335 - mountain - subPeak + Math.sin(t * Math.PI * 8 + p1) * 12;
+      const peakL = Math.exp(-Math.pow((t - 0.36) * 6.5, 2)) * 135;
+      const peakR = Math.exp(-Math.pow((t - 0.64) * 6.5, 2)) * 135;
+      y = 355 - peakL - peakR + Math.sin(t * Math.PI * 8 + p1) * 10;
     } else if (preset === "canyon") {
-      const pit = Math.exp(-Math.pow((t - 0.5) * 4.5, 2)) * 135;
-      y = 220 + pit + Math.sin(t * Math.PI * 5 + p1) * 18;
+      const pit = Math.exp(-Math.pow((t - 0.5) * 4.5, 2)) * 145;
+      y = 220 + pit + Math.sin(t * Math.PI * 5 + p1) * 16;
+    } else if (preset === "fortress") {
+      const leftBastion = t < 0.24 ? -55 : 0;
+      const rightBastion = t > 0.76 ? -55 : 0;
+      const centerSpire = Math.exp(-Math.pow((t - 0.5) * 9, 2)) * 175;
+      y = 335 + leftBastion + rightBastion - centerSpire + Math.sin(t * Math.PI * 6 + p1) * 8;
+    } else if (preset === "staircase") {
+      const stepIndex = Math.floor(t * 7);
+      const stepHeights = [330, 295, 255, 215, 255, 295, 330];
+      y = (stepHeights[stepIndex] ?? 300) + Math.sin(t * Math.PI * 12 + p1) * 5;
+    } else if (preset === "crater_moon") {
+      const c1 = Math.exp(-Math.pow((t - 0.3) * 11, 2)) * 45;
+      const c2 = Math.exp(-Math.pow((t - 0.52) * 9, 2)) * 68;
+      const c3 = Math.exp(-Math.pow((t - 0.72) * 12, 2)) * 42;
+      y = 305 + c1 + c2 + c3 + Math.sin(t * Math.PI * 4 + p1) * 18;
     } else {
       const ridgeBoost = Math.sin(t * Math.PI) * -42;
       y =
@@ -345,12 +359,14 @@ export function simulateWeaponShot(params: {
   startX: number;
   startY: number;
   wallMode?: PocketWallMode;
+  gravityMultiplier?: number;
   multiplier?: number;
   recordTrace?: boolean;
 }): ShotSimulationResult {
   const terrain = [...params.terrain];
   const weapon = POCKET_WEAPONS[params.weaponId];
   const wallMode = params.wallMode ?? "open";
+  const gravityMult = params.gravityMultiplier ?? 1;
   const multiplier = params.multiplier ?? 1;
   const rad = (params.angle * Math.PI) / 180;
   const oppId = Object.keys(params.tankX).find((id) => id !== params.shooterId);
@@ -365,13 +381,13 @@ export function simulateWeaponShot(params: {
   const windFactor =
     params.weaponId === "sniper" || params.weaponId === "laser_beam" ? 0 : 1.1;
   const gravityFactor =
-    params.weaponId === "sniper"
+    (params.weaponId === "sniper"
       ? 0.62
       : params.weaponId === "laser_beam"
         ? 0
         : params.weaponId === "big_bertha"
           ? 1.15
-          : 1;
+          : 1) * gravityMult;
 
   const shells: ActiveShell[] = [];
 

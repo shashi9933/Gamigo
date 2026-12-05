@@ -896,6 +896,9 @@ export class ArcadeRoom extends Server<Env> {
         room.joinRequests = (room.joinRequests ?? []).filter((r) => r.playerId !== cmd.playerId);
 
         const hasHumanHost = room.players.some((p) => p.isHost && !p.isBot);
+        if (!hasHumanHost && room.phase === "lobby" && room.players.length === 0 && cmd.preferredGame) {
+          room.selectedGame = cmd.preferredGame;
+        }
         const priorStat = room.sessionStats[cmd.playerId];
         const newPlayer: Player = {
           id: cmd.playerId,

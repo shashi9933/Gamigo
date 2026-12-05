@@ -405,8 +405,11 @@ const GAME_PRESETS: Record<
     { id: "standard", label: "4×4 Connections", timer: 60, patch: { mode: "standard" } }
   ],
   "pocket-tanks": [
-    { id: "blitz5", label: "5-Volley Draft", timer: 30, patch: { rounds: 5, draftEnabled: true } },
-    { id: "quick3", label: "3-Volley Express", timer: 30, patch: { rounds: 3, draftEnabled: false } }
+    { id: "blitz5", label: "Classic 5-Volley", timer: 30, patch: { mode: "classic", rounds: 5, draftEnabled: true } },
+    { id: "moon", label: "Moon Low-G", timer: 30, patch: { mode: "moon_low_g", terrainPreset: "crater_moon", rounds: 5, draftEnabled: true } },
+    { id: "heavy", label: "Heavy Metal", timer: 30, patch: { mode: "heavy_metal", terrainPreset: "fortress", rounds: 5, draftEnabled: true } },
+    { id: "sniper", label: "Sniper Duel", timer: 30, patch: { mode: "sniper_duel", terrainPreset: "canyon", windMode: "off", rounds: 3, draftEnabled: true } },
+    { id: "quick3", label: "All-In Express", timer: 30, patch: { mode: "chaos_all_in", rounds: 3, draftEnabled: false } }
   ]
 };
 
@@ -3433,7 +3436,28 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               {snapshot.selectedGame === "pocket-tanks" && (
                 <div className="space-y-2.5 rounded-2xl bg-black/20 p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">Terrain Preset</span>
+                    <span className="font-bold">Game Mode</span>
+                    <select
+                      disabled={!isHost}
+                      value={snapshot.gameConfigs["pocket-tanks"].mode ?? "classic"}
+                      onChange={(e) =>
+                        send({
+                          type: "update_game_config",
+                          game: "pocket-tanks",
+                          config: { mode: e.target.value as "classic" | "moon_low_g" | "heavy_metal" | "sniper_duel" | "chaos_all_in" }
+                        })
+                      }
+                      className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
+                    >
+                      <option value="classic">Classic Blitz</option>
+                      <option value="moon_low_g">Moon Low-Gravity</option>
+                      <option value="heavy_metal">Heavy Metal (Explosives)</option>
+                      <option value="sniper_duel">Long-Range Sniper</option>
+                      <option value="chaos_all_in">All-In Express (No Draft)</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Terrain Map</span>
                     <select
                       disabled={!isHost}
                       value={snapshot.gameConfigs["pocket-tanks"].terrainPreset ?? "hills"}
@@ -3441,7 +3465,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                         send({
                           type: "update_game_config",
                           game: "pocket-tanks",
-                          config: { terrainPreset: e.target.value as "hills" | "twin_peaks" | "canyon" | "flatlands" }
+                          config: { terrainPreset: e.target.value as "hills" | "twin_peaks" | "canyon" | "flatlands" | "fortress" | "staircase" | "crater_moon" }
                         })
                       }
                       className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
@@ -3449,6 +3473,9 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       <option value="hills">Rolling Hills</option>
                       <option value="twin_peaks">Twin Peaks</option>
                       <option value="canyon">Canyon Pit</option>
+                      <option value="fortress">Citadel Spire</option>
+                      <option value="staircase">Terraced Steps</option>
+                      <option value="crater_moon">Crater Moon</option>
                       <option value="flatlands">Flatlands</option>
                     </select>
                   </div>

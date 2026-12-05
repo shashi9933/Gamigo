@@ -274,6 +274,7 @@ export function PocketTanksBoard({
       power: replay.power,
       wind: replay.wind,
       wallMode: replay.wallMode,
+      gravityMultiplier: replay.gravityMultiplier ?? 1,
       multiplier: replay.multiplier,
       startX: replay.startX,
       startY: replay.startY,
@@ -642,9 +643,10 @@ export function PocketTanksBoard({
             // Tapered smooth trajectory spline (first 32% of arc)
             const isSniper = selW === "sniper";
             const isLaser = selW === "laser_beam";
+            const modeG = s.config?.mode === "moon_low_g" ? 0.52 : 1;
             const spd = isSniper ? curPower * 6.0 : isLaser ? 880 : curPower * 5.25;
             const wScale = isSniper || isLaser ? 0 : 1.1;
-            const gScale = isSniper ? 0.62 : isLaser ? 0 : 1;
+            const gScale = (isSniper ? 0.62 : isLaser ? 0 : 1) * modeG;
             const windNum = s.wind ?? ((s.windDirection ?? 0) * 10);
             let px = myX + Math.cos(rad) * 20;
             let py = myY - Math.sin(rad) * 20;
@@ -977,8 +979,17 @@ export function PocketTanksBoard({
           <div className="flex items-center gap-2">
             <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/60 px-3 py-1 text-center">
               <p className="text-[9px] font-black uppercase tracking-wider text-cyan-300">
-                Volley {state.volleyNumber}/{state.totalVolleys}
-                {isFinal2x ? " · ⚡ 2×" : ""}
+                {state.config?.mode === "moon_low_g"
+                  ? "🌙 Low-G"
+                  : state.config?.mode === "heavy_metal"
+                    ? "💥 Heavy"
+                    : state.config?.mode === "sniper_duel"
+                      ? "🎯 Sniper"
+                      : state.config?.mode === "chaos_all_in"
+                        ? "⚡ All-In"
+                        : "🚀 Classic"}{" "}
+                · V{state.volleyNumber}/{state.totalVolleys}
+                {isFinal2x ? " · 2×" : ""}
               </p>
               <p className="text-[11px] font-black text-white">
                 {state.wind === null

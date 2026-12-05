@@ -2,7 +2,20 @@ export const POCKET_TERRAIN_WIDTH = 800;
 export const POCKET_TERRAIN_HEIGHT = 450;
 export const MAX_MOVES_PER_MATCH = 8;
 
-export type PocketTerrainPreset = "hills" | "twin_peaks" | "canyon" | "flatlands";
+export type PocketTerrainPreset =
+  | "hills"
+  | "twin_peaks"
+  | "canyon"
+  | "flatlands"
+  | "fortress"
+  | "staircase"
+  | "crater_moon";
+export type PocketTanksMode =
+  | "classic"
+  | "moon_low_g"
+  | "heavy_metal"
+  | "sniper_duel"
+  | "chaos_all_in";
 export type PocketWallMode = "open" | "bouncy" | "wrap";
 export type PocketWindMode = "dynamic" | "off" | "blind";
 
@@ -37,6 +50,7 @@ export interface PocketWeaponDef {
 }
 
 export interface PocketTanksConfig {
+  mode?: PocketTanksMode;
   rounds: 3 | 5;
   draftEnabled: boolean;
   terrainPreset?: PocketTerrainPreset;
@@ -72,6 +86,7 @@ export interface PocketShotReplay {
   power: number; // 10..100
   wind: number; // -20..20
   wallMode: PocketWallMode;
+  gravityMultiplier?: number;
   multiplier: number; // 1 or 2 (Final Volley 2x)
   startX: number;
   startY: number;

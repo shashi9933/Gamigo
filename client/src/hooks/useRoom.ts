@@ -172,7 +172,11 @@ export function loadReconnectRoomHint(): ReconnectRoomHint | null {
   }
 }
 
-export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoomResult {
+export function useRoom(
+  roomCode: string | null,
+  profile: GuestProfile,
+  preferredGame: GameId | null = null
+): UseRoomResult {
   const initialCache = loadRoomCache(roomCode);
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(() => {
     if (initialCache?.snapshot) {
@@ -197,6 +201,8 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
   const socketRef = useRef<PartySocket | null>(null);
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  const preferredGameRef = useRef(preferredGame);
+  preferredGameRef.current = preferredGame;
 
   const snapshotRef = useRef<RoomSnapshot | null>(snapshot);
   snapshotRef.current = snapshot;
@@ -311,7 +317,8 @@ export function useRoom(roomCode: string | null, profile: GuestProfile): UseRoom
           name: p.name,
           avatar: p.avatar,
           avatarUrl: p.avatarUrl,
-          color: p.color
+          color: p.color,
+          ...(preferredGameRef.current ? { preferredGame: preferredGameRef.current } : {})
         } satisfies ClientMessage)
       );
       if (pendingQueueRef.current.length > 0) {

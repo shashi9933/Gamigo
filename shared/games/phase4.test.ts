@@ -35,11 +35,33 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     expect(GAME_REGISTRY["pocket-tanks"]).toBeDefined();
   });
 
-  it("supports all 4 terrain presets and crater/dirt terrain carving", () => {
-    for (const preset of ["hills", "twin_peaks", "canyon", "flatlands"] as const) {
+  it("supports all 7 terrain presets, game modes (moon_low_g, heavy_metal), and crater/dirt carving", () => {
+    for (const preset of [
+      "hills",
+      "twin_peaks",
+      "canyon",
+      "flatlands",
+      "fortress",
+      "staircase",
+      "crater_moon"
+    ] as const) {
       const terrain = generateProceduralTerrain(preset);
       expect(terrain).toHaveLength(POCKET_TERRAIN_WIDTH);
     }
+
+    const p2 = makePlayers(2);
+    const moon = pocketTanksModule.init(p2, {
+      ...defaultPocketTanksConfig,
+      mode: "moon_low_g"
+    });
+    expect(moon.config.mode).toBe("moon_low_g");
+
+    const chaos = pocketTanksModule.init(p2, {
+      ...defaultPocketTanksConfig,
+      mode: "chaos_all_in"
+    });
+    expect(chaos.phase).toBe("aim");
+    expect(chaos.arsenals["p1"]).toHaveLength(5);
     const terrain = generateProceduralTerrain("flatlands");
     const beforeY = terrain[400]!;
     applyTerrainMod(terrain, 400, 30, "crater");
