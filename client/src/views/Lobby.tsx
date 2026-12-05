@@ -1110,7 +1110,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               />
             </div>
 
-            <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="mb-3 flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setPickerFolder("all")}

@@ -228,11 +228,55 @@ export const RECOMMENDED_GAMES: {
   id: GameCardConfig["id"];
   badge: string;
 }[] = [
+  { id: "uno", badge: "MOST PLAYED" },
+  { id: "poker", badge: "MOST PLAYED" },
   { id: "imposter", badge: "HOT" },
-  { id: "werewolf", badge: "NEW" },
-  { id: "mafia", badge: "NEW" },
-  { id: "uno", badge: "TOP PICK" }
+  { id: "mafia", badge: "HOT" }
 ];
+
+const POPULAR_MOST_PLAYED_FALLBACK: GameCardConfig["id"][] = [
+  "uno",
+  "poker",
+  "chess",
+  "teenpatti",
+  "ludo",
+  "wordle"
+];
+
+/**
+ * Returns the 4 Recommended carousel entries:
+ * 2 Most Played games (ranked from stats, excluding imposter/mafia) + Imposter + Mafia.
+ */
+export function buildRecommendedGames(
+  playedByGame?: Record<string, number>
+): { game: GameCardConfig; badge: string }[] {
+  const byId = new Map(DASHBOARD_GAMES.map((g) => [g.id, g]));
+  const pinnedIds = new Set<GameCardConfig["id"]>(["imposter", "mafia"]);
+
+  const candidates = DASHBOARD_GAMES.filter((g) => !pinnedIds.has(g.id)).sort((a, b) => {
+    const playedDiff = (playedByGame?.[b.id] ?? 0) - (playedByGame?.[a.id] ?? 0);
+    if (playedDiff !== 0) return playedDiff;
+    const fbA = POPULAR_MOST_PLAYED_FALLBACK.indexOf(a.id);
+    const fbB = POPULAR_MOST_PLAYED_FALLBACK.indexOf(b.id);
+    if (fbA !== -1 || fbB !== -1) {
+      return (fbA === -1 ? 999 : fbA) - (fbB === -1 ? 999 : fbB);
+    }
+    return 0;
+  });
+
+  const topTwo = candidates.slice(0, 2).map((game) => ({
+    game,
+    badge: (playedByGame?.[game.id] ?? 0) > 0 ? "MOST PLAYED" : "POPULAR"
+  }));
+
+  const imposter = byId.get("imposter");
+  const mafia = byId.get("mafia");
+  const pinned: { game: GameCardConfig; badge: string }[] = [];
+  if (imposter) pinned.push({ game: imposter, badge: "HOT" });
+  if (mafia) pinned.push({ game: mafia, badge: "HOT" });
+
+  return [...topTwo, ...pinned];
+}
 
 export const GAME_COLLECTIONS: GameCollectionDef[] = [
   {

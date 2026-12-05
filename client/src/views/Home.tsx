@@ -38,11 +38,11 @@ import {
 import { DashboardHeader } from "../components/dashboard/DashboardHeader";
 import { DashboardHero } from "../components/dashboard/DashboardHero";
 import {
+  buildRecommendedGames,
   DASHBOARD_GAMES,
   GAME_COLLECTIONS,
   GameCarousel,
   getGamesByIds,
-  RECOMMENDED_GAMES,
   type GameCollectionId
 } from "../components/dashboard/GameCarousel";
 import { GameCard } from "../components/dashboard/GameCard";
@@ -127,6 +127,10 @@ export function Home({
   const winsByGame = Object.fromEntries(
     Object.entries(stats.perGame).map(([k, v]) => [k, v.wins])
   );
+  const playedByGame = Object.fromEntries(
+    Object.entries(stats.perGame).map(([k, v]) => [k, v.gamesPlayed])
+  );
+  const recommendedEntries = buildRecommendedGames(playedByGame);
 
   const {
     friends,
@@ -378,6 +382,7 @@ export function Home({
 
               <GameCarousel
                 winsByGame={winsByGame}
+                playedByGame={playedByGame}
                 onSelectGame={handleQuickGameClick}
                 onPreviewGame={(gid) => setPreviewGameId(gid)}
                 onSeeAll={() => setActiveTab("games")}
@@ -435,8 +440,8 @@ export function Home({
                 </button>
               </div>
 
-              {/* Folder Filter Tabs */}
-              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+              {/* Folder Filter Tabs — all visible without horizontal sliding */}
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setAllGamesFolder("all")}
@@ -473,22 +478,19 @@ export function Home({
                       Recommended
                     </h2>
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {RECOMMENDED_GAMES.map((rec) => {
-                      const game = DASHBOARD_GAMES.find((g) => g.id === rec.id);
-                      if (!game) return null;
-                      return (
+                  <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+                    {recommendedEntries.map(({ game, badge }) => (
+                      <div key={game.id} className="w-[164px] shrink-0 snap-start sm:w-[192px]">
                         <GameCard
-                          key={game.id}
                           {...game}
-                          badge={rec.badge}
+                          badge={badge}
                           wins={winsByGame[game.id] ?? 0}
                           fullWidth
                           onPlay={handleQuickGameClick}
                           onPreview={(gid) => setPreviewGameId(gid)}
                         />
-                      );
-                    })}
+                      </div>
+                    ))}
                   </div>
                 </section>
               )}
@@ -966,7 +968,7 @@ export function Home({
           />
         </div>
 
-        <div className="no-scrollbar mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="mb-2.5 flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setCreateFolder("all")}

@@ -1,8 +1,17 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight, FolderOpen, Search, Sparkles, X } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FolderOpen,
+  Search,
+  Sparkles,
+  X
+} from "lucide-react";
 import { GameCard, type GameCardConfig } from "./GameCard";
 import { SectionHeader } from "./SectionHeader";
 import {
+  buildRecommendedGames,
   DASHBOARD_GAMES,
   GAME_COLLECTIONS,
   getGamesByIds,
@@ -10,11 +19,12 @@ import {
   type GameCollectionId
 } from "./gameCollections";
 
-export { DASHBOARD_GAMES, GAME_COLLECTIONS, getGamesByIds, RECOMMENDED_GAMES };
+export { buildRecommendedGames, DASHBOARD_GAMES, GAME_COLLECTIONS, getGamesByIds, RECOMMENDED_GAMES };
 export type { GameCollectionId };
 
 interface GameCarouselProps {
   winsByGame?: Record<string, number>;
+  playedByGame?: Record<string, number>;
   onSelectGame: (game: GameCardConfig["id"]) => void;
   onPreviewGame?: (game: GameCardConfig["id"]) => void;
   onSeeAll: () => void;
@@ -22,17 +32,20 @@ interface GameCarouselProps {
 
 export function GameCarousel({
   winsByGame,
+  playedByGame,
   onSelectGame,
   onPreviewGame,
   onSeeAll
 }: GameCarouselProps) {
   const [selectedFolder, setSelectedFolder] = useState<GameCollectionId | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const recRailRef = useRef<HTMLDivElement | null>(null);
 
-  const recommendedEntries = RECOMMENDED_GAMES.map((rec) => {
-    const game = DASHBOARD_GAMES.find((g) => g.id === rec.id);
-    return game ? { game, badge: rec.badge } : null;
-  }).filter((item): item is { game: GameCardConfig; badge: string } => Boolean(item));
+  const recommendedEntries = buildRecommendedGames(playedByGame);
+
+  const slideRecommended = (dir: -1 | 1) => {
+    recRailRef.current?.scrollBy({ left: dir * 240, behavior: "smooth" });
+  };
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const searchResults = trimmedQuery
@@ -50,26 +63,50 @@ export function GameCarousel({
 
   return (
     <div className="space-y-4">
-      {/* Recommended Section */}
+      {/* Recommended Section (Slidable Carousel: 2 Most Played + Imposter + Mafia) */}
       <section className="mt-3.5 px-3">
-        <SectionHeader
-          icon={<Sparkles className="h-5 w-5 text-[#FFD43B]" />}
-          title="Recommended"
-          actionLabel="All Games"
-          onAction={onSeeAll}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <SectionHeader
+            icon={<Sparkles className="h-5 w-5 text-[#FFD43B]" />}
+            title="Recommended"
+            actionLabel="All Games"
+            onAction={onSeeAll}
+          />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => slideRecommended(-1)}
+              aria-label="Slide recommended left"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#230D40]/90 text-[#D8C9EA] hover:border-[#FFD43B] hover:text-white"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => slideRecommended(1)}
+              aria-label="Slide recommended right"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#230D40]/90 text-[#D8C9EA] hover:border-[#FFD43B] hover:text-white"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
 
-        <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:gap-2.5 sm:overflow-visible">
+        <div
+          ref={recRailRef}
+          className="no-scrollbar mt-2.5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"
+        >
           {recommendedEntries.map(({ game, badge }) => (
-            <GameCard
-              key={game.id}
-              {...game}
-              badge={badge}
-              wins={winsByGame?.[game.id] ?? 0}
-              onPlay={onSelectGame}
-              onPreview={onPreviewGame}
-              fullWidth={false}
-            />
+            <div key={game.id} className="w-[164px] shrink-0 snap-start sm:w-[192px]">
+              <GameCard
+                {...game}
+                badge={badge}
+                wins={winsByGame?.[game.id] ?? 0}
+                onPlay={onSelectGame}
+                onPreview={onPreviewGame}
+                fullWidth
+              />
+            </div>
           ))}
         </div>
       </section>
@@ -128,10 +165,12 @@ export function GameCarousel({
             )}
           </div>
         ) : (
-          <div className="no-scrollbar mt-2.5 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible">
-            {GAME_COLLECTIONS.map((col) => {
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {GAME_COLLECTIONS.map((col, colIdx) => {
               const games = getGamesByIds(col.gameIds);
               const active = selectedFolder === col.id;
+              const isLastOddMobile =
+                GAME_COLLECTIONS.length % 2 === 1 && colIdx === GAME_COLLECTIONS.length - 1;
               return (
                 <button
                   key={col.id}
@@ -139,7 +178,9 @@ export function GameCarousel({
                   onClick={() =>
                     setSelectedFolder((prev) => (prev === col.id ? null : col.id))
                   }
-                  className={`group relative flex min-w-[152px] shrink-0 flex-col justify-between overflow-hidden rounded-[22px] border bg-gradient-to-br p-3 text-left transition active:scale-[0.97] sm:min-w-0 ${col.folderGradient} ${
+                  className={`group relative flex min-h-[144px] flex-col justify-between overflow-hidden rounded-[24px] border bg-gradient-to-br p-4 text-left transition active:scale-[0.97] ${col.folderGradient} ${
+                    isLastOddMobile ? "col-span-2 sm:col-span-1" : ""
+                  } ${
                     active
                       ? "border-[#FFD43B] ring-2 ring-[#FFD43B]/55 shadow-xl"
                       : `${col.borderClass} hover:border-[#BD83FF]/70`
@@ -147,33 +188,33 @@ export function GameCarousel({
                 >
                   {/* Folder Tab Top & Stacked Preview Thumbnails */}
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex -space-x-2">
+                    <div className="flex -space-x-2.5">
                       {games.slice(0, 3).map((g, idx) => (
                         <img
                           key={g.id}
                           src={g.image}
                           alt={g.title}
                           style={{ zIndex: 10 - idx }}
-                          className="h-8 w-8 rounded-xl border border-white/40 object-cover shadow-md"
+                          className="h-11 w-11 rounded-2xl border-2 border-white/50 object-cover shadow-lg"
                         />
                       ))}
                     </div>
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-black text-[#FFD43B]">
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-black text-[#FFD43B]">
                       <span>{games.length}</span>
                       {active ? (
-                        <ChevronDown className="h-3 w-3" />
+                        <ChevronDown className="h-3.5 w-3.5" />
                       ) : (
-                        <ChevronRight className="h-3 w-3" />
+                        <ChevronRight className="h-3.5 w-3.5" />
                       )}
                     </span>
                   </div>
 
-                  <div className="mt-2.5">
-                    <p className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+                  <div className="mt-3">
+                    <p className="flex items-center gap-1.5 font-display text-[15px] font-bold leading-snug text-white sm:text-base">
                       <span>{col.emoji}</span>
                       <span className="truncate">{col.title}</span>
                     </p>
-                    <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#D8C9EA]">
+                    <p className="mt-1 line-clamp-2 text-xs font-medium text-[#D8C9EA]">
                       {col.subtitle}
                     </p>
                   </div>
