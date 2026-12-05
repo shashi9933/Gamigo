@@ -10,6 +10,7 @@ import {
   type TimedImpactEvent
 } from "@shared/games/pocket-tanks/physics";
 import {
+  MAX_MOVES_PER_MATCH,
   POCKET_TERRAIN_HEIGHT,
   POCKET_TERRAIN_WIDTH,
   type PocketShotReplay,
@@ -46,9 +47,13 @@ interface PocketTanksBoardProps {
 
 interface ArenaPalette {
   skyTop: string;
+  skyMid: string;
   skyBottom: string;
+  ridgeFar: string;
   terrainTop: string;
+  terrainMid: string;
   terrainBottom: string;
+  terrainCrust: string;
   terrainStroke: string;
   p1Tank: string;
   p2Tank: string;
@@ -56,56 +61,80 @@ interface ArenaPalette {
 
 const ARENA_PALETTES: Record<BoardThemeId, ArenaPalette> = {
   "cyber-cyan": {
-    skyTop: "#061529",
-    skyBottom: "#0E294B",
+    skyTop: "#030A18",
+    skyMid: "#081C38",
+    skyBottom: "#10325A",
+    ridgeFar: "#0B2444",
     terrainTop: "#1E3A5F",
-    terrainBottom: "#09111F",
+    terrainMid: "#11243E",
+    terrainBottom: "#060D1A",
+    terrainCrust: "#0284C7",
     terrainStroke: "#38BDF8",
     p1Tank: "#38BDF8",
-    p2Tank: "#F43F5E"
+    p2Tank: "#FB7185"
   },
   "violet-lounge": {
-    skyTop: "#140A29",
-    skyBottom: "#2A124E",
-    terrainTop: "#3B1E66",
-    terrainBottom: "#100621",
+    skyTop: "#0D061E",
+    skyMid: "#1F0D42",
+    skyBottom: "#351666",
+    ridgeFar: "#25104B",
+    terrainTop: "#442275",
+    terrainMid: "#261248",
+    terrainBottom: "#0C0519",
+    terrainCrust: "#9333EA",
     terrainStroke: "#C084FC",
     p1Tank: "#A78BFA",
     p2Tank: "#FDE047"
   },
   "emerald-jade": {
-    skyTop: "#041B15",
-    skyBottom: "#0B3B2E",
-    terrainTop: "#14532D",
-    terrainBottom: "#03120D",
-    terrainStroke: "#34D399",
+    skyTop: "#02110D",
+    skyMid: "#062A20",
+    skyBottom: "#0D4735",
+    ridgeFar: "#073427",
+    terrainTop: "#166534",
+    terrainMid: "#0B3B21",
+    terrainBottom: "#03120B",
+    terrainCrust: "#10B981",
+    terrainStroke: "#6EE7B7",
     p1Tank: "#34D399",
     p2Tank: "#FB923C"
   },
   "sunset-rose": {
-    skyTop: "#270A1D",
-    skyBottom: "#5B1830",
-    terrainTop: "#4C1D35",
-    terrainBottom: "#16060D",
-    terrainStroke: "#FB7185",
+    skyTop: "#1B0714",
+    skyMid: "#431227",
+    skyBottom: "#73203A",
+    ridgeFar: "#381022",
+    terrainTop: "#5D233D",
+    terrainMid: "#361224",
+    terrainBottom: "#13050C",
+    terrainCrust: "#E11D48",
+    terrainStroke: "#FDA4AF",
     p1Tank: "#FBBF24",
     p2Tank: "#38BDF8"
   },
   "sky-dream": {
-    skyTop: "#0C2340",
-    skyBottom: "#1D4E89",
-    terrainTop: "#275D8A",
-    terrainBottom: "#09182C",
-    terrainStroke: "#7DD3FC",
+    skyTop: "#091A32",
+    skyMid: "#143763",
+    skyBottom: "#245C96",
+    ridgeFar: "#153D6E",
+    terrainTop: "#28618E",
+    terrainMid: "#183C5B",
+    terrainBottom: "#071422",
+    terrainCrust: "#0EA5E9",
+    terrainStroke: "#BAE6FD",
     p1Tank: "#FDE047",
     p2Tank: "#FB7185"
   },
   "frosted-pearl": {
-    skyTop: "#1E293B",
+    skyTop: "#0F172A",
+    skyMid: "#1E293B",
     skyBottom: "#334155",
+    ridgeFar: "#243044",
     terrainTop: "#475569",
-    terrainBottom: "#0F172A",
-    terrainStroke: "#E2E8F0",
+    terrainMid: "#2B3544",
+    terrainBottom: "#090E1A",
+    terrainCrust: "#94A3B8",
+    terrainStroke: "#F1F5F9",
     p1Tank: "#38BDF8",
     p2Tank: "#F43F5E"
   }
@@ -116,6 +145,7 @@ interface Particle {
   y: number;
   vx: number;
   vy: number;
+  gravity: number;
   life: number;
   maxLife: number;
   color: string;
@@ -129,6 +159,15 @@ interface Shockwave {
   maxRadius: number;
   color: string;
   alpha: number;
+}
+
+interface FlashOrb {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  color: string;
 }
 
 interface FloatText {
@@ -150,6 +189,7 @@ interface AnimPlayback {
   tankXs: Record<string, number>;
   particles: Particle[];
   shockwaves: Shockwave[];
+  flashes: FlashOrb[];
   floats: FloatText[];
 }
 
@@ -173,13 +213,14 @@ export function PocketTanksBoard({
   const [angle, setAngle] = useState<number>(state.myLastAngle ?? 45);
   const [power, setPower] = useState<number>(state.myLastPower ?? 64);
   const [selectedWeapon, setSelectedWeapon] = useState<PocketWeaponId | null>(
-    state.myArsenal[0] ?? null
+    state.myArsenal?.[0] ?? null
   );
   const [isDraggingAim, setIsDraggingAim] = useState(false);
   const [replayingHighlight, setReplayingHighlight] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const displayTerrainRef = useRef<number[]>([...state.terrain]);
+  const displayTankXRef = useRef<Record<string, number>>({ ...state.tankX });
   const lastSeenSeqRef = useRef<number>(state.lastShotReplay?.seq ?? 0);
   const lastAimSentAtRef = useRef<number>(0);
 
@@ -194,6 +235,7 @@ export function PocketTanksBoard({
     tankXs: { ...state.tankX },
     particles: [],
     shockwaves: [],
+    flashes: [],
     floats: []
   });
 
@@ -211,8 +253,9 @@ export function PocketTanksBoard({
   const isHost = Boolean(me?.isHost);
   const isMyTurn = state.currentTurnId === viewerId;
   const activeWeaponId: PocketWeaponId | null = useMemo(() => {
-    if (selectedWeapon && state.myArsenal.includes(selectedWeapon)) return selectedWeapon;
-    return state.myArsenal[0] ?? null;
+    const arsenal = state.myArsenal ?? [];
+    if (selectedWeapon && arsenal.includes(selectedWeapon)) return selectedWeapon;
+    return arsenal[0] ?? null;
   }, [selectedWeapon, state.myArsenal]);
 
   useEffect(() => {
@@ -240,7 +283,7 @@ export function PocketTanksBoard({
     const maxPointStep = sim.points[sim.points.length - 1]?.step ?? 0;
     const maxImpactStep =
       sim.timedImpacts[sim.timedImpacts.length - 1]?.step ?? 0;
-    const maxStep = Math.max(maxPointStep, maxImpactStep) + 36;
+    const maxStep = Math.max(maxPointStep, maxImpactStep) + 42;
 
     playSound("dice_roll");
     triggerHaptic(10);
@@ -256,6 +299,7 @@ export function PocketTanksBoard({
       tankXs: { ...replay.tankXsBefore },
       particles: [],
       shockwaves: [],
+      flashes: [],
       floats: []
     };
   };
@@ -280,7 +324,7 @@ export function PocketTanksBoard({
     }
   }, [state.phase]);
 
-  // Keyboard Tank Movement & Aiming (A/D or Left/Right move, Up/Down adjust angle)
+  // Keyboard Movement & Aim
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isMyTurn || state.phase !== "aim") return;
@@ -300,10 +344,10 @@ export function PocketTanksBoard({
         }
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setAngle((a) => Math.min(180, a + 2));
+        setAngle((a) => Math.min(180, a + 1));
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setAngle((a) => Math.max(0, a - 2));
+        setAngle((a) => Math.max(0, a - 1));
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -313,16 +357,16 @@ export function PocketTanksBoard({
   const pushThrottledAim = (nextAngle: number, nextPower: number) => {
     if (!isMyTurn || state.phase !== "aim") return;
     const now = Date.now();
-    if (now - lastAimSentAtRef.current < 180) return;
+    if (now - lastAimSentAtRef.current < 160) return;
     lastAimSentAtRef.current = now;
     sendGameAction({ type: "AIM", angle: nextAngle, power: nextPower });
   };
 
-  // 60fps requestAnimationFrame Canvas Loop
+  // 60fps Canvas Render Loop
   useEffect(() => {
     let rafId = 0;
 
-    const renderFrame = () => {
+    const renderFrame = (timeMs: number) => {
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext("2d");
@@ -332,8 +376,38 @@ export function PocketTanksBoard({
           const anim = animRef.current;
           const terr = displayTerrainRef.current;
 
+          // Smooth tank position interpolation + tread dust
+          s.playerOrder.forEach((pid) => {
+            const targetX = anim.active
+              ? (anim.tankXs[pid] ?? s.tankX[pid] ?? 120)
+              : (s.tankX[pid] ?? 120);
+            const prevX = displayTankXRef.current[pid] ?? targetX;
+            const delta = targetX - prevX;
+            if (Math.abs(delta) > 0.35) {
+              const stepX = prevX + delta * 0.14;
+              displayTankXRef.current[pid] = stepX;
+              if (Math.random() < 0.45) {
+                const gy = terr[Math.max(0, Math.min(POCKET_TERRAIN_WIDTH - 1, Math.round(stepX)))] ?? 320;
+                anim.particles.push({
+                  x: stepX - Math.sign(delta) * 14,
+                  y: gy - 2,
+                  vx: -Math.sign(delta) * (0.4 + Math.random() * 1.1),
+                  vy: -0.4 - Math.random() * 0.9,
+                  gravity: 0.03,
+                  life: 18,
+                  maxLife: 18,
+                  color: "rgba(203, 213, 225, 0.55)",
+                  size: 2.5 + Math.random() * 2.5
+                });
+              }
+            } else {
+              displayTankXRef.current[pid] = targetX;
+            }
+          });
+
+          // Weighty 1.35x shot replay stepping
           if (anim.active) {
-            anim.step += 2.25;
+            anim.step += 1.4;
             anim.timedImpacts.forEach((evt, idx) => {
               if (!anim.firedImpacts.has(idx) && anim.step >= evt.step) {
                 anim.firedImpacts.add(idx);
@@ -352,37 +426,65 @@ export function PocketTanksBoard({
                     terr[x] = Math.max(76, Math.round((terr[x] ?? 320) - lift));
                   }
                 }
-                anim.shake = Math.min(9, anim.shake + (imp.radius > 34 ? 7 : 4));
+                anim.shake = Math.min(11, anim.shake + (imp.radius > 34 ? 8.5 : 4.5));
+                anim.flashes.push({
+                  x: imp.x,
+                  y: imp.y,
+                  radius: imp.radius * 0.9,
+                  life: 12,
+                  maxLife: 12,
+                  color: imp.mode === "dirt" ? "#FBBF24" : "#FFFBEB"
+                });
                 anim.shockwaves.push({
                   x: imp.x,
                   y: imp.y,
-                  radius: 4,
-                  maxRadius: imp.radius * 1.45,
+                  radius: 6,
+                  maxRadius: imp.radius * 1.65,
                   color: imp.color,
                   alpha: 1
                 });
-                const burstCount = imp.mode === "dirt" ? 12 : 18;
-                for (let k = 0; k < burstCount; k++) {
-                  const a = (Math.PI * 2 * k) / burstCount + Math.random() * 0.3;
-                  const spd = 1.4 + Math.random() * 4.4;
+                // Fireball embers
+                const emberCount = imp.mode === "dirt" ? 14 : 24;
+                for (let k = 0; k < emberCount; k++) {
+                  const a = (Math.PI * 2 * k) / emberCount + Math.random() * 0.35;
+                  const spd = 1.6 + Math.random() * 5.2;
                   anim.particles.push({
                     x: imp.x,
                     y: imp.y,
                     vx: Math.cos(a) * spd,
-                    vy: Math.sin(a) * spd - 1.5,
-                    life: 28,
-                    maxLife: 28,
-                    color: imp.mode === "dirt" ? "#D97706" : k % 2 === 0 ? imp.color : "#FFFBEB",
-                    size: 2.5 + Math.random() * 3
+                    vy: Math.sin(a) * spd - 1.8,
+                    gravity: 0.14,
+                    life: 30 + Math.floor(Math.random() * 14),
+                    maxLife: 44,
+                    color:
+                      imp.mode === "dirt"
+                        ? k % 2 === 0 ? "#D97706" : "#92400E"
+                        : k % 3 === 0 ? "#FFFBEB" : k % 2 === 0 ? imp.color : "#EF4444",
+                    size: 2.4 + Math.random() * 3.4
                   });
                 }
+                // Rising dark smoke clouds
+                for (let sm = 0; sm < 7; sm++) {
+                  anim.particles.push({
+                    x: imp.x + (Math.random() - 0.5) * 18,
+                    y: imp.y + (Math.random() - 0.5) * 10,
+                    vx: (Math.random() - 0.5) * 0.9,
+                    vy: -0.6 - Math.random() * 0.9,
+                    gravity: -0.01,
+                    life: 40,
+                    maxLife: 40,
+                    color: "rgba(30, 41, 59, 0.65)",
+                    size: 6 + Math.random() * 7
+                  });
+                }
+
                 const totalHit = Object.values(imp.damageByPlayer).reduce((a, b) => a + b, 0);
                 if (totalHit > 0) {
                   anim.floats.push({
                     x: imp.x,
-                    y: imp.y - 18,
+                    y: imp.y - 22,
                     text: `+${totalHit} DMG!`,
-                    life: 44,
+                    life: 52,
                     color: "#FDE047"
                   });
                   playSound("gavel");
@@ -405,30 +507,47 @@ export function PocketTanksBoard({
             const sx = (Math.random() - 0.5) * anim.shake;
             const sy = (Math.random() - 0.5) * anim.shake;
             ctx.translate(sx, sy);
-            anim.shake *= 0.85;
+            anim.shake *= 0.86;
           } else {
             anim.shake = 0;
           }
 
-          // 1. Sky
+          // 1. Sky Gradient + Subtle Stars + Far Mountain Parallax
           const sky = ctx.createLinearGradient(0, 0, 0, POCKET_TERRAIN_HEIGHT);
           sky.addColorStop(0, pal.skyTop);
+          sky.addColorStop(0.55, pal.skyMid);
           sky.addColorStop(1, pal.skyBottom);
           ctx.fillStyle = sky;
           ctx.fillRect(0, 0, POCKET_TERRAIN_WIDTH, POCKET_TERRAIN_HEIGHT);
 
-          // 2. Wind Dust
-          const windVal = s.wind ?? s.windDirection * 12;
-          ctx.fillStyle = "rgba(255,255,255,0.16)";
-          for (let i = 0; i < 18; i++) {
-            const sx = (i * 97 + Math.floor(windVal * 3)) % POCKET_TERRAIN_WIDTH;
-            const sy = (i * 53) % 190;
-            ctx.fillRect((sx + POCKET_TERRAIN_WIDTH) % POCKET_TERRAIN_WIDTH, sy, 2, 2);
+          // Twinkling stars
+          for (let i = 0; i < 28; i++) {
+            const sx = (i * 113 + 31) % POCKET_TERRAIN_WIDTH;
+            const sy = (i * 59 + 19) % 190;
+            const twinkle = 0.25 + 0.45 * Math.sin(timeMs * 0.002 + i * 1.7);
+            ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
+            ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.4, i % 4 === 0 ? 2 : 1.4);
           }
 
-          // 3. Terrain
+          // Distant Silhouette Ridge Layer
+          ctx.beginPath();
+          ctx.moveTo(0, POCKET_TERRAIN_HEIGHT);
+          for (let x = 0; x <= POCKET_TERRAIN_WIDTH; x += 20) {
+            const t = x / POCKET_TERRAIN_WIDTH;
+            const ry = 230 + Math.sin(t * 7.2) * 38 + Math.cos(t * 14.5) * 18;
+            ctx.lineTo(x, ry);
+          }
+          ctx.lineTo(POCKET_TERRAIN_WIDTH, POCKET_TERRAIN_HEIGHT);
+          ctx.closePath();
+          ctx.fillStyle = pal.ridgeFar;
+          ctx.globalAlpha = 0.55;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // 2. Layered Foreground Terrain Strata
           const terrGrad = ctx.createLinearGradient(0, 120, 0, POCKET_TERRAIN_HEIGHT);
           terrGrad.addColorStop(0, pal.terrainTop);
+          terrGrad.addColorStop(0.45, pal.terrainMid);
           terrGrad.addColorStop(1, pal.terrainBottom);
           ctx.beginPath();
           ctx.moveTo(0, POCKET_TERRAIN_HEIGHT);
@@ -440,6 +559,20 @@ export function PocketTanksBoard({
           ctx.fillStyle = terrGrad;
           ctx.fill();
 
+          // Crust ribbon under top edge (9px thick depth band)
+          ctx.beginPath();
+          for (let x = 0; x < POCKET_TERRAIN_WIDTH; x += 2) {
+            const y = (terr[x] ?? 320) + 4;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = pal.terrainCrust;
+          ctx.lineWidth = 7;
+          ctx.globalAlpha = 0.48;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+
+          // Top neon rim highlight
           ctx.beginPath();
           for (let x = 0; x < POCKET_TERRAIN_WIDTH; x += 2) {
             const y = terr[x] ?? 320;
@@ -447,54 +580,125 @@ export function PocketTanksBoard({
             else ctx.lineTo(x, y);
           }
           ctx.strokeStyle = pal.terrainStroke;
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 2.6;
           ctx.stroke();
 
-          // 4. Planted Spider Mines
+          // 3. Pulsing Spider Mines
           for (const mine of s.mines ?? []) {
             const my = terr[Math.max(0, Math.min(POCKET_TERRAIN_WIDTH - 1, Math.round(mine.x)))] ?? mine.y;
+            const pulse = 4 + Math.sin(timeMs * 0.008) * 1.4;
+            ctx.fillStyle = "rgba(232, 121, 249, 0.25)";
+            ctx.beginPath();
+            ctx.arc(mine.x, my - 4, pulse + 3, 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = "#E879F9";
             ctx.beginPath();
-            ctx.arc(mine.x, my - 3, 4.5, 0, Math.PI * 2);
+            ctx.arc(mine.x, my - 4, 4, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = "#FDF4FF";
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.4;
             ctx.stroke();
           }
 
-          // 5. Dotted Aim Arc (first 25% of flight path)
+          // 4. Protractor Reticle + Tapered Trajectory Spline (replaces flat dots)
           if (s.phase === "aim" && s.currentTurnId === vid && !anim.active) {
-            const myX = s.tankX[vid] ?? 120;
+            const myX = displayTankXRef.current[vid] ?? s.tankX[vid] ?? 120;
             const myY = (terr[Math.round(myX)] ?? 320) - 12;
             const rad = (curAngle * Math.PI) / 180;
+            const weapColor = selW ? (POCKET_WEAPONS[selW]?.color ?? "#38BDF8") : "#38BDF8";
+
+            // Tactical semicircular protractor dial
+            ctx.save();
+            ctx.translate(myX, myY);
+            ctx.beginPath();
+            ctx.arc(0, 0, 44, Math.PI, 0);
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            for (const degMark of [0, 30, 60, 90, 120, 150, 180]) {
+              const mr = (degMark * Math.PI) / 180;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(mr) * 39, -Math.sin(mr) * 39);
+              ctx.lineTo(Math.cos(mr) * 46, -Math.sin(mr) * 46);
+              ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            }
+
+            // Aim ray vector + power ring
+            const rayLen = 28 + (curPower / 100) * 30;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(rad) * 18, -Math.sin(rad) * 18);
+            ctx.lineTo(Math.cos(rad) * rayLen, -Math.sin(rad) * rayLen);
+            ctx.strokeStyle = weapColor;
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.75;
+            ctx.stroke();
+            ctx.restore();
+
+            // Tapered smooth trajectory spline (first 32% of arc)
             const isSniper = selW === "sniper";
             const isLaser = selW === "laser_beam";
             const spd = isSniper ? curPower * 6.0 : isLaser ? 880 : curPower * 5.25;
             const wScale = isSniper || isLaser ? 0 : 1.1;
             const gScale = isSniper ? 0.62 : isLaser ? 0 : 1;
             const windNum = s.wind ?? ((s.windDirection ?? 0) * 10);
-            let px = myX + Math.cos(rad) * 18;
-            let py = myY - Math.sin(rad) * 18;
+            let px = myX + Math.cos(rad) * 20;
+            let py = myY - Math.sin(rad) * 20;
             let vx = Math.cos(rad) * spd;
             let vy = -Math.sin(rad) * spd;
-            ctx.fillStyle = "rgba(253, 224, 71, 0.72)";
-            for (let step = 1; step <= 26; step++) {
+
+            const arcPts: { x: number; y: number }[] = [{ x: px, y: py }];
+            const maxPreviewSteps = isLaser ? 18 : 28;
+            for (let step = 1; step <= maxPreviewSteps; step++) {
               vx += windNum * wScale * DT;
               vy += GRAVITY * gScale * DT;
               px += vx * DT;
               py += vy * DT;
-              if (step % 2 === 0 && px >= 0 && px < POCKET_TERRAIN_WIDTH && py < POCKET_TERRAIN_HEIGHT) {
-                ctx.beginPath();
-                ctx.arc(px, py, Math.max(1.8, 3.6 - step * 0.06), 0, Math.PI * 2);
-                ctx.fill();
+              if (px >= 0 && px < POCKET_TERRAIN_WIDTH && py >= 0 && py < POCKET_TERRAIN_HEIGHT) {
+                arcPts.push({ x: px, y: py });
               }
+            }
+
+            if (arcPts.length > 1) {
+              for (let i = 1; i < arcPts.length; i++) {
+                const alpha = (1 - i / arcPts.length) * 0.78;
+                ctx.beginPath();
+                ctx.moveTo(arcPts[i - 1]!.x, arcPts[i - 1]!.y);
+                ctx.lineTo(arcPts[i]!.x, arcPts[i]!.y);
+                ctx.strokeStyle = weapColor;
+                ctx.globalAlpha = alpha;
+                ctx.lineWidth = Math.max(1.2, 3.2 - (i / arcPts.length) * 2);
+                ctx.lineCap = "round";
+                ctx.stroke();
+              }
+              const tip = arcPts[arcPts.length - 1]!;
+              ctx.globalAlpha = 0.8;
+              ctx.strokeStyle = weapColor;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.globalAlpha = 1;
             }
           }
 
-          // 6. Tanks + Live Barrel + Wind Flag
+          // 5. Detailed Slope-Tilted Tanks + Suspension Wheels + Wind Flag
           s.playerOrder.forEach((pid, idx) => {
-            const tx = anim.active ? (anim.tankXs[pid] ?? s.tankX[pid] ?? 120) : (s.tankX[pid] ?? 120);
-            const ty = terr[Math.max(0, Math.min(POCKET_TERRAIN_WIDTH - 1, Math.round(tx)))] ?? 320;
+            const tx = anim.active
+              ? (anim.tankXs[pid] ?? s.tankX[pid] ?? 120)
+              : (displayTankXRef.current[pid] ?? s.tankX[pid] ?? 120);
+            const rx = Math.max(8, Math.min(POCKET_TERRAIN_WIDTH - 9, Math.round(tx)));
+            const ty = terr[rx] ?? 320;
+            const slopeAngle = Math.atan2(
+              (terr[Math.min(POCKET_TERRAIN_WIDTH - 1, rx + 8)] ?? ty) -
+                (terr[Math.max(0, rx - 8)] ?? ty),
+              16
+            ) * 0.65;
+
             const bodyColor = idx === 0 ? pal.p1Tank : pal.p2Tank;
             const isTurn = s.phase === "aim" && s.currentTurnId === pid;
             const drawAngle =
@@ -506,80 +710,147 @@ export function PocketTanksBoard({
             ctx.save();
             ctx.translate(tx, ty);
 
+            // Turn Spotlight Aura
             if (isTurn) {
+              const pulseR = 26 + Math.sin(timeMs * 0.005) * 3;
               ctx.beginPath();
-              ctx.arc(0, -10, 26, 0, Math.PI * 2);
-              ctx.strokeStyle = "rgba(253, 224, 71, 0.45)";
-              ctx.lineWidth = 2;
+              ctx.arc(0, -10, pulseR, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(253, 224, 71, 0.5)";
+              ctx.lineWidth = 1.8;
               ctx.stroke();
             }
 
-            // Wind Flag mast on tank rear
-            ctx.strokeStyle = "#CBD5E1";
+            // Wind Pennant Flag
+            ctx.strokeStyle = "#94A3B8";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.moveTo(-14, -14);
-            ctx.lineTo(-14, -30);
+            ctx.moveTo(-13, -15);
+            ctx.lineTo(-13, -34);
             ctx.stroke();
-            if (s.windDirection !== 0) {
+            if ((s.windDirection ?? 0) !== 0) {
+              const wave = Math.sin(timeMs * 0.012 + idx) * 1.8;
               ctx.fillStyle = "#FDE047";
               ctx.beginPath();
-              ctx.moveTo(-14, -30);
-              ctx.lineTo(-14 + s.windDirection * 11, -26);
-              ctx.lineTo(-14, -22);
+              ctx.moveTo(-13, -34);
+              ctx.lineTo(-13 + (s.windDirection ?? 1) * 12, -30 + wave);
+              ctx.lineTo(-13, -25);
               ctx.closePath();
               ctx.fill();
             }
 
-            // Barrel
+            // Barrel stays true to world angle
+            const bx2 = Math.cos(barrelRad) * 26;
+            const by2 = -12 - Math.sin(barrelRad) * 26;
             ctx.beginPath();
             ctx.moveTo(0, -12);
-            ctx.lineTo(Math.cos(barrelRad) * 24, -12 - Math.sin(barrelRad) * 24);
-            ctx.strokeStyle = "#F8FAFC";
-            ctx.lineWidth = 5;
+            ctx.lineTo(bx2, by2);
+            ctx.strokeStyle = "#E2E8F0";
+            ctx.lineWidth = 5.5;
             ctx.lineCap = "round";
             ctx.stroke();
-
-            // Hull & Turret
+            // Muzzle tip cap
+            ctx.beginPath();
+            ctx.arc(bx2, by2, 3, 0, Math.PI * 2);
             ctx.fillStyle = bodyColor;
-            ctx.beginPath();
-            ctx.roundRect(-14, -14, 28, 10, 4);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(0, -14, 8, Math.PI, 0);
             ctx.fill();
 
-            // Treads
+            // Slope-tilted Hull & Treads
+            ctx.rotate(slopeAngle);
+            // Treads casing
             ctx.fillStyle = "#0F172A";
             ctx.strokeStyle = bodyColor;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(-18, -6, 36, 8, 4);
+            ctx.roundRect(-19, -7, 38, 9, 4.5);
             ctx.fill();
             ctx.stroke();
+
+            // 4 Bogie wheels
+            for (const wx of [-12, -4, 4, 12]) {
+              ctx.beginPath();
+              ctx.arc(wx, -2.5, 2.3, 0, Math.PI * 2);
+              ctx.fillStyle = "#CBD5E1";
+              ctx.fill();
+            }
+
+            // Armored Hull & Cupola Dome
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.roundRect(-15, -15, 30, 9, 4);
+            ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.28)";
+            ctx.fillRect(-11, -13.5, 22, 2.2);
+
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.arc(0, -15, 8.5, Math.PI, 0);
+            ctx.fill();
 
             ctx.restore();
           });
 
-          // 7. Active Shot Trail
+          // 6. Active Projectiles: Glowing Warhead + Ribbon Exhaust Trail
           if (anim.active) {
-            const visiblePts = anim.points.filter((pt) => pt.step <= anim.step && pt.step >= anim.step - 24);
-            for (const pt of visiblePts) {
-              const fade = 1 - (anim.step - pt.step) / 24;
-              ctx.globalAlpha = Math.max(0.15, fade);
-              ctx.fillStyle = pt.color;
+            const visiblePts = anim.points.filter(
+              (pt) => pt.step <= anim.step && pt.step >= anim.step - 28
+            );
+            if (visiblePts.length >= 2) {
+              for (let i = 1; i < visiblePts.length; i++) {
+                const pPrev = visiblePts[i - 1]!;
+                const pCur = visiblePts[i]!;
+                const progress = i / visiblePts.length;
+                ctx.beginPath();
+                ctx.moveTo(pPrev.x, pPrev.y);
+                ctx.lineTo(pCur.x, pCur.y);
+                ctx.strokeStyle = pCur.color;
+                ctx.globalAlpha = progress * 0.85;
+                ctx.lineWidth = Math.max(1.5, progress * 5.2);
+                ctx.lineCap = "round";
+                ctx.stroke();
+              }
+              const head = visiblePts[visiblePts.length - 1]!;
+              const neck = visiblePts[visiblePts.length - 2]!;
+              const heading = Math.atan2(head.y - neck.y, head.x - neck.x);
+
+              ctx.save();
+              ctx.globalAlpha = 1;
+              ctx.translate(head.x, head.y);
+              ctx.rotate(heading);
+              // Glow aura
+              ctx.fillStyle = head.color;
+              ctx.globalAlpha = 0.35;
               ctx.beginPath();
-              ctx.arc(pt.x, pt.y, fade > 0.85 ? 4.5 : 2.6, 0, Math.PI * 2);
+              ctx.arc(0, 0, 9, 0, Math.PI * 2);
               ctx.fill();
+              // Warhead teardrop
+              ctx.globalAlpha = 1;
+              ctx.fillStyle = "#FFFBEB";
+              ctx.beginPath();
+              ctx.ellipse(0, 0, 6, 3.2, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
             }
             ctx.globalAlpha = 1;
           }
 
-          // 8. Shockwaves, Particles, Damage Numbers
+          // 7. Flash Orbs, Shockwaves, Particles & Damage Floating Badges
+          anim.flashes = anim.flashes.filter((fl) => fl.life > 0);
+          for (const fl of anim.flashes) {
+            fl.life -= 1;
+            const t = fl.life / fl.maxLife;
+            ctx.save();
+            ctx.globalAlpha = t * 0.9;
+            ctx.fillStyle = fl.color;
+            ctx.beginPath();
+            ctx.arc(fl.x, fl.y, fl.radius * (1.2 - t * 0.4), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
           anim.shockwaves = anim.shockwaves.filter((sw) => sw.alpha > 0.05);
           for (const sw of anim.shockwaves) {
-            sw.radius += (sw.maxRadius - sw.radius) * 0.22;
-            sw.alpha *= 0.88;
+            sw.radius += (sw.maxRadius - sw.radius) * 0.2;
+            sw.alpha *= 0.89;
             ctx.save();
             ctx.globalAlpha = sw.alpha;
             ctx.strokeStyle = sw.color;
@@ -594,7 +865,7 @@ export function PocketTanksBoard({
           for (const p of anim.particles) {
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += 0.14;
+            p.vy += p.gravity;
             p.life -= 1;
             ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
             ctx.fillStyle = p.color;
@@ -606,11 +877,14 @@ export function PocketTanksBoard({
 
           anim.floats = anim.floats.filter((f) => f.life > 0);
           for (const f of anim.floats) {
-            f.y -= 0.7;
+            f.y -= 0.65;
             f.life -= 1;
-            ctx.globalAlpha = Math.min(1, f.life / 16);
-            ctx.font = "900 16px system-ui, sans-serif";
+            ctx.globalAlpha = Math.min(1, f.life / 18);
+            ctx.font = "900 18px system-ui, sans-serif";
             ctx.textAlign = "center";
+            ctx.strokeStyle = "#0F172A";
+            ctx.lineWidth = 4;
+            ctx.strokeText(f.text, f.x, f.y);
             ctx.fillStyle = f.color;
             ctx.fillText(f.text, f.x, f.y);
           }
@@ -630,7 +904,7 @@ export function PocketTanksBoard({
     const rect = canvasRef.current.getBoundingClientRect();
     const cx = ((e.clientX - rect.left) / rect.width) * POCKET_TERRAIN_WIDTH;
     const cy = ((e.clientY - rect.top) / rect.height) * POCKET_TERRAIN_HEIGHT;
-    const tx = state.tankX[viewerId] ?? 120;
+    const tx = displayTankXRef.current[viewerId] ?? state.tankX[viewerId] ?? 120;
     const ty = (displayTerrainRef.current[Math.round(tx)] ?? 320) - 12;
     const dx = cx - tx;
     const dy = ty - cy;
@@ -659,12 +933,12 @@ export function PocketTanksBoard({
   const accuracyPct = myShots > 0 ? Math.round((myHits / myShots) * 100) : 0;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#060E1E]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#040814]">
       <ArenaBackground theme={boardTheme} />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-2 px-2.5 py-1.5 sm:px-4">
-        {/* Top Scoreboard, Wind & Timer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-slate-900/90 px-3 py-2">
+      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-1.5 px-2 py-1.5 sm:px-4">
+        {/* Compact Command HUD Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/20 bg-slate-950/85 px-3 py-1.5 backdrop-blur">
           <div className="flex flex-wrap items-center gap-2">
             {state.playerOrder.map((pid, idx) => {
               const pl = players.find((p) => p.id === pid);
@@ -672,10 +946,10 @@ export function PocketTanksBoard({
               return (
                 <div
                   key={pid}
-                  className={`flex items-center gap-1.5 rounded-xl border px-2 py-1 ${
+                  className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 transition ${
                     isTurn
-                      ? "border-amber-400 bg-slate-800"
-                      : "border-white/15 bg-slate-950/70"
+                      ? "border-amber-400 bg-slate-800/95 shadow-[0_0_12px_rgba(251,191,36,0.25)]"
+                      : "border-white/10 bg-slate-900/75"
                   }`}
                 >
                   <GamePlayerAvatar
@@ -688,7 +962,7 @@ export function PocketTanksBoard({
                     size="sm"
                   />
                   <div className="leading-tight">
-                    <p className="text-[10px] font-black text-white">
+                    <p className="text-[11px] font-black text-white">
                       {pid === viewerId ? "You" : pl?.name ?? `P${idx + 1}`}
                     </p>
                     <p className="text-[10px] font-black text-amber-300">
@@ -701,8 +975,8 @@ export function PocketTanksBoard({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/70 px-2.5 py-1 text-center">
-              <p className="text-[9px] font-bold uppercase text-cyan-300">
+            <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/60 px-3 py-1 text-center">
+              <p className="text-[9px] font-black uppercase tracking-wider text-cyan-300">
                 Volley {state.volleyNumber}/{state.totalVolleys}
                 {isFinal2x ? " · ⚡ 2×" : ""}
               </p>
@@ -724,12 +998,12 @@ export function PocketTanksBoard({
           </div>
         </div>
 
-        {/* Status / Buried / Sudden Death Badges */}
-        <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-slate-900/75 px-3 py-1.5 text-center text-xs font-bold text-cyan-200">
+        {/* Status / Event Ticker */}
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-slate-950/70 px-3 py-1 text-center text-[11px] font-bold text-cyan-200">
           <span>{state.lastEvent}</span>
           {isBuried && (
             <span className="rounded-lg bg-amber-500/25 px-2 py-0.5 text-[10px] font-black text-amber-300">
-              ⚠ BURIED (-20% power · Move or Dig!)
+              ⚠ BURIED (-20% power · Drive or Dig!)
             </span>
           )}
           {isFinal2x && (
@@ -740,7 +1014,7 @@ export function PocketTanksBoard({
         </div>
 
         {/* Battlefield Canvas */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-cyan-400/30 bg-slate-950 shadow-2xl">
+        <div className="relative overflow-hidden rounded-2xl border border-cyan-400/30 bg-slate-950 shadow-[0_14px_40px_rgba(0,0,0,0.65)]">
           <canvas
             ref={canvasRef}
             width={POCKET_TERRAIN_WIDTH}
@@ -755,24 +1029,24 @@ export function PocketTanksBoard({
               if (isDraggingAim) updateAimFromPointer(e);
             }}
             onPointerUp={() => setIsDraggingAim(false)}
-            className="block aspect-[800/450] w-full touch-none select-none"
+            className="block aspect-[800/450] max-h-[54vh] w-full touch-none select-none object-contain"
           />
 
           {/* Snake Draft Overlay */}
           {state.phase === "draft" && (
-            <div className="absolute inset-0 flex flex-col justify-center bg-slate-950/88 p-3 backdrop-blur-sm">
+            <div className="absolute inset-0 flex flex-col justify-center bg-slate-950/90 p-3 backdrop-blur-md">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-sm font-black text-amber-300">
                   {isMyTurn
-                    ? `Snake Draft: Pick Weapon (${state.myArsenal.length}/${state.totalVolleys})`
+                    ? `Snake Draft: Pick Weapon (${(state.myArsenal ?? []).length}/${state.totalVolleys})`
                     : "Opponent is drafting a weapon..."}
                 </h3>
-                <span className="text-[11px] font-bold text-slate-300">
-                  {state.draftPool.length} remaining
+                <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-300">
+                  {state.draftPool.length} left
                 </span>
               </div>
-              <div className="grid max-h-[260px] grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
-                {state.draftPool.map((wId) => {
+              <div className="grid max-h-[260px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
+                {(state.draftPool ?? []).map((wId) => {
                   const w = POCKET_WEAPONS[wId];
                   if (!w) return null;
                   return (
@@ -787,8 +1061,8 @@ export function PocketTanksBoard({
                       }}
                       className={`flex items-start gap-2.5 rounded-xl border p-2 text-left transition ${
                         isMyTurn
-                          ? "cursor-pointer border-cyan-400/60 bg-slate-800/95 hover:border-amber-300 active:scale-95"
-                          : "cursor-default border-slate-700 bg-slate-900/80 opacity-65"
+                          ? "cursor-pointer border-cyan-400/50 bg-slate-800/95 hover:border-amber-300 active:scale-95"
+                          : "cursor-default border-slate-700 bg-slate-900/80 opacity-60"
                       }`}
                     >
                       <PocketWeaponIcon weaponId={wId} className="mt-0.5 h-8 w-8 shrink-0" />
@@ -797,7 +1071,7 @@ export function PocketTanksBoard({
                           <span className="truncate text-xs font-black text-white">{w.name}</span>
                           <span
                             style={{ backgroundColor: w.color }}
-                            className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black text-slate-950"
+                            className="shrink-0 rounded px-1.5 py-0.5 text-[8.5px] font-black text-slate-950"
                           >
                             {w.badge}
                           </span>
@@ -814,14 +1088,15 @@ export function PocketTanksBoard({
           )}
         </div>
 
-        {/* Bottom Controls */}
+        {/* Tactical Command Cockpit */}
         {state.phase === "aim" && (
-          <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-slate-900/90 p-2.5">
+          <div className="flex flex-col gap-2 rounded-2xl border border-cyan-400/20 bg-slate-950/90 p-2.5 shadow-2xl backdrop-blur">
+            {/* Arsenal Belt */}
             <div className="flex gap-1.5 overflow-x-auto pb-1">
-              {state.myArsenal.map((wId, idx) => {
+              {(state.myArsenal ?? []).map((wId, idx) => {
                 const w = POCKET_WEAPONS[wId];
                 if (!w) return null;
-                const selected = activeWeaponId === wId && state.myArsenal.indexOf(wId) === idx;
+                const selected = activeWeaponId === wId && (state.myArsenal ?? []).indexOf(wId) === idx;
                 return (
                   <button
                     key={`${wId}-${idx}`}
@@ -829,8 +1104,8 @@ export function PocketTanksBoard({
                     onClick={() => setSelectedWeapon(wId)}
                     className={`flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
                       selected
-                        ? "border-amber-300 bg-slate-800 ring-2 ring-amber-400/60"
-                        : "border-slate-700 bg-slate-950/80"
+                        ? "border-amber-300 bg-slate-800/95 ring-2 ring-amber-400/60"
+                        : "border-slate-700/80 bg-slate-900/85 hover:border-slate-500"
                     }`}
                   >
                     <PocketWeaponIcon weaponId={wId} className="h-7 w-7 shrink-0" />
@@ -845,10 +1120,12 @@ export function PocketTanksBoard({
               })}
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:items-center">
-              <div className="flex items-center gap-1.5 rounded-xl bg-slate-950/80 px-2.5 py-1.5">
-                <span className="w-12 text-[10px] font-black text-cyan-300">
-                  {angle}°
+            {/* 3-Pod Controls */}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-3 md:items-center">
+              {/* Angle Pod */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-900/90 px-2.5 py-1.5">
+                <span className="w-14 text-[10px] font-black text-cyan-300">
+                  ANG {angle}°
                 </span>
                 <button
                   type="button"
@@ -858,7 +1135,7 @@ export function PocketTanksBoard({
                     setAngle(next);
                     pushThrottledAim(next, power);
                   }}
-                  className="rounded bg-slate-800 px-2 py-0.5 text-xs font-black text-white"
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-xs font-black text-white active:scale-95"
                 >
                   ◀
                 </button>
@@ -883,15 +1160,16 @@ export function PocketTanksBoard({
                     setAngle(next);
                     pushThrottledAim(next, power);
                   }}
-                  className="rounded bg-slate-800 px-2 py-0.5 text-xs font-black text-white"
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-xs font-black text-white active:scale-95"
                 >
                   ▶
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-xl bg-slate-950/80 px-2.5 py-1.5">
-                <span className="w-12 text-[10px] font-black text-amber-300">
-                  {power}%
+              {/* Power Pod */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-900/90 px-2.5 py-1.5">
+                <span className="w-14 text-[10px] font-black text-amber-300">
+                  PWR {power}%
                 </span>
                 <button
                   type="button"
@@ -901,7 +1179,7 @@ export function PocketTanksBoard({
                     setPower(next);
                     pushThrottledAim(angle, next);
                   }}
-                  className="rounded bg-slate-800 px-2 py-0.5 text-xs font-black text-white"
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-xs font-black text-white active:scale-95"
                 >
                   −
                 </button>
@@ -926,12 +1204,13 @@ export function PocketTanksBoard({
                     setPower(next);
                     pushThrottledAim(angle, next);
                   }}
-                  className="rounded bg-slate-800 px-2 py-0.5 text-xs font-black text-white"
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-xs font-black text-white active:scale-95"
                 >
                   +
                 </button>
               </div>
 
+              {/* Smooth Tread Drive + Fire Pod */}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -941,12 +1220,12 @@ export function PocketTanksBoard({
                     sendGameAction({ type: "MOVE", direction: -1 });
                   }}
                   title="Drive tank left (or press A / Left Arrow)"
-                  className="rounded-xl border border-emerald-400/40 bg-emerald-950/80 px-2.5 py-2 text-xs font-black text-emerald-200 transition active:scale-95 disabled:opacity-35"
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-950/85 px-2.5 py-2 text-xs font-black text-emerald-200 transition active:scale-95 disabled:opacity-35"
                 >
                   ◀ Drive
                 </button>
-                <span className="min-w-[38px] text-center text-[10px] font-black text-emerald-300">
-                  ⛽ {myMovesLeft}/6
+                <span className="min-w-[40px] text-center text-[10px] font-black text-emerald-300">
+                  ⛽ {myMovesLeft}/{MAX_MOVES_PER_MATCH}
                 </span>
                 <button
                   type="button"
@@ -956,7 +1235,7 @@ export function PocketTanksBoard({
                     sendGameAction({ type: "MOVE", direction: 1 });
                   }}
                   title="Drive tank right (or press D / Right Arrow)"
-                  className="rounded-xl border border-emerald-400/40 bg-emerald-950/80 px-2.5 py-2 text-xs font-black text-emerald-200 transition active:scale-95 disabled:opacity-35"
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-950/85 px-2.5 py-2 text-xs font-black text-emerald-200 transition active:scale-95 disabled:opacity-35"
                 >
                   Drive ▶
                 </button>
@@ -973,19 +1252,16 @@ export function PocketTanksBoard({
                       power
                     });
                   }}
-                  className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 py-2 text-sm font-black uppercase tracking-wider text-slate-950 shadow-lg active:scale-95 disabled:opacity-40"
+                  className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 py-2 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_0_16px_rgba(249,115,22,0.45)] transition active:scale-95 disabled:opacity-40"
                 >
                   FIRE!
                 </button>
               </div>
             </div>
-            <p className="text-center text-[10px] font-bold text-slate-400">
-              Drag sky to aim · Use ◀ Drive ▶ or Arrow/A-D keys ({myMovesLeft} fuel) · Walls: {(state.config?.wallMode ?? "open").toUpperCase()}
-            </p>
           </div>
         )}
 
-        {/* Match Summary Strip + Replay Best Shot */}
+        {/* Post-Match Highlights */}
         {state.phase === "match_over" && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-slate-900/90 px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">

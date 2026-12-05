@@ -370,6 +370,31 @@ export function App() {
     void preloadGameAssets(snapshot.selectedGame, urls);
   }, [snapshot?.selectedGame, snapshot?.players.length]);
 
+  const inGameOrientationFlag = Boolean(
+    snapshot && snapshot.phase !== "lobby" && snapshot.gameState
+  );
+  const selectedGameForOrientation = snapshot?.selectedGame ?? null;
+
+  useEffect(() => {
+    if (!inGameOrientationFlag || !selectedGameForOrientation) {
+      if (orientationPref === "auto") {
+        void applyScreenOrientation("auto", false);
+      }
+      return;
+    }
+    const wantLandscape = prefersLandscapeForGame(
+      selectedGameForOrientation,
+      orientationPref
+    );
+    if (wantLandscape) {
+      void applyScreenOrientation("landscape", false);
+    } else if (orientationPref === "portrait") {
+      void applyScreenOrientation("portrait", false);
+    } else {
+      void applyScreenOrientation("auto", false);
+    }
+  }, [inGameOrientationFlag, selectedGameForOrientation, orientationPref]);
+
   const handleSelectBoardTheme = useCallback(
     (game: GameId, id: BoardThemeId) => {
       if (!isHostForTheme) return;
@@ -716,23 +741,6 @@ export function App() {
   const activeGame = snapshot.selectedGame;
   const isLandscapeMode =
     inGameView && prefersLandscapeForGame(activeGame, orientationPref);
-
-  useEffect(() => {
-    if (!inGameView) {
-      if (orientationPref === "auto") {
-        void applyScreenOrientation("auto", false);
-      }
-      return;
-    }
-    const wantLandscape = prefersLandscapeForGame(activeGame, orientationPref);
-    if (wantLandscape) {
-      void applyScreenOrientation("landscape", false);
-    } else if (orientationPref === "portrait") {
-      void applyScreenOrientation("portrait", false);
-    } else {
-      void applyScreenOrientation("auto", false);
-    }
-  }, [inGameView, activeGame, orientationPref]);
 
   const currentBoardThemeId: BoardThemeId =
     (snapshot.roomBoardThemes?.[activeGame] as BoardThemeId | undefined) ??

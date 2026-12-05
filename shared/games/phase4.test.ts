@@ -87,8 +87,8 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       pocketTanksModule.validateAction(s, "p2", { type: "MOVE", direction: -1 })
     ).toBeTruthy();
 
-    // 6-Fuel limit check
-    for (let i = 0; i < 6; i++) {
+    // 8-Fuel limit check
+    for (let i = 0; i < 8; i++) {
       s = pocketTanksModule.applyAction(s, "p1", { type: "MOVE", direction: 1 });
     }
     expect(

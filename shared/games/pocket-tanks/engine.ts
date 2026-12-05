@@ -186,7 +186,7 @@ export const pocketTanksModule: GameModule<
         return "Invalid move direction.";
       }
       const curX = state.tankX[playerId] ?? 120;
-      const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * 36));
+      const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * 18));
       const slopeRise = Math.abs(getTerrainY(state.terrain, nextX) - getTerrainY(state.terrain, curX));
       if (slopeRise > 72) {
         return "Terrain cliff is too steep to climb!";
@@ -257,7 +257,7 @@ export const pocketTanksModule: GameModule<
       const oppX = state.tankX[oppId] ?? 680;
       let candidate = Math.max(
         26,
-        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * 36)
+        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * 18)
       );
       if (Math.abs(candidate - oppX) < 34) {
         candidate = currentX;
