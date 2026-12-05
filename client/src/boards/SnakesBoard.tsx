@@ -261,22 +261,20 @@ const SnakesStaticLayer = memo(function SnakesStaticLayer({
                   style={{
                     color: alt && !isStart ? boardTheme.snakeTileText : "#FFFFFF"
                   }}
-                  className={`font-display font-black leading-none ${
-                    side >= 11
-                      ? "text-[8.5px]"
-                      : side === 10
-                        ? "text-[10.5px]"
-                        : "text-[12.5px]"
-                  }`}
+                  className={`font-display font-black leading-none ${side >= 11
+                    ? "text-[8.5px]"
+                    : side === 10
+                      ? "text-[10.5px]"
+                      : "text-[12.5px]"
+                    }`}
                 >
                   {sq}
                 </span>
               )}
               {pwr && (
                 <span
-                  className={`absolute bottom-0 right-0.5 leading-none ${
-                    side >= 10 ? "text-[8px]" : "text-[10px]"
-                  }`}
+                  className={`absolute bottom-0 right-0.5 leading-none ${side >= 10 ? "text-[8px]" : "text-[10px]"
+                    }`}
                 >
                   {pwr === "boost" ? "⚡" : "🛡"}
                 </span>
@@ -596,9 +594,9 @@ export function SnakesBoard({
       move.from >= 1
         ? squareToPct(move.from, curSide)
         : (() => {
-            const [sx, sy] = squareToPct(1, curSide);
-            return [sx, Math.min(98, sy + 4)] as [number, number];
-          })();
+          const [sx, sy] = squareToPct(1, curSide);
+          return [sx, Math.min(98, sy + 4)] as [number, number];
+        })();
 
     const initial: Record<string, SnakesAnimOverride> = {
       [move.playerId]: {
@@ -630,36 +628,36 @@ export function SnakesBoard({
     // Build single continuous rAF timeline (hops + boost + jump glide) — zero per-step React re-renders
     type TimelineSeg =
       | {
-          kind: "hop";
-          startMs: number;
-          endMs: number;
-          x0: number;
-          y0: number;
-          x1: number;
-          y1: number;
-          targetSq: number;
-          onEnter?: () => void;
-        }
+        kind: "hop";
+        startMs: number;
+        endMs: number;
+        x0: number;
+        y0: number;
+        x1: number;
+        y1: number;
+        targetSq: number;
+        onEnter?: () => void;
+      }
       | {
-          kind: "pause";
-          startMs: number;
-          endMs: number;
-          x: number;
-          y: number;
-          onEnter?: () => void;
-        }
+        kind: "pause";
+        startMs: number;
+        endMs: number;
+        x: number;
+        y: number;
+        onEnter?: () => void;
+      }
       | {
-          kind: "glide";
-          startMs: number;
-          endMs: number;
-          jumpKind: "ladder" | "snake";
-          snakeIdx: number;
-          x0: number;
-          y0: number;
-          x1: number;
-          y1: number;
-          onEnter?: () => void;
-        };
+        kind: "glide";
+        startMs: number;
+        endMs: number;
+        jumpKind: "ladder" | "snake";
+        snakeIdx: number;
+        x0: number;
+        y0: number;
+        x1: number;
+        y1: number;
+        onEnter?: () => void;
+      };
 
     const segments: TimelineSeg[] = [];
     let tCursor = 0;
@@ -1074,9 +1072,8 @@ export function SnakesBoard({
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className={`gm-board-contain relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] transition-[background-color,border-color] duration-300 ${
-            boardShake ? "gm-board-shake" : ""
-          }`}
+          className={`gm-board-contain relative shrink-0 overflow-hidden rounded-[24px] border-2 p-[5px] transition-[background-color,border-color] duration-300 ${boardShake ? "gm-board-shake" : ""
+            }`}
         >
           {animBanner && (
             <div className="pointer-events-none absolute left-1/2 top-2.5 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#FFD43B]/70 bg-[#170B2B]/92 px-3.5 py-1 text-[11px] font-extrabold text-[#FFD43B] shadow-lg">
@@ -1152,8 +1149,8 @@ export function SnakesBoard({
             const sameSquare = ov?.active
               ? []
               : onBoardPlayers.filter(
-                  (o) => !o.ov?.active && o.visualPosition === visualPosition
-                );
+                (o) => !o.ov?.active && o.visualPosition === visualPosition
+              );
             const idx = sameSquare.findIndex((o) => o.sp.playerId === sp.playerId);
             const dx = sameSquare.length > 1 && idx >= 0 ? ((idx % 2) - 0.5) * 3.1 : 0;
             const dy =
@@ -1235,36 +1232,33 @@ export function SnakesBoard({
                     ? `0 0 16px ${goti.fill}55, inset 0 1px 1px rgba(255,255,255,0.22)`
                     : "inset 0 1px 1px rgba(255,255,255,0.1)"
                 }}
-                className={`relative flex flex-col items-center rounded-[14px] border-[1.5px] bg-[#29104E]/80 px-1 py-1.5 text-center transition-[opacity,transform,box-shadow] duration-500 ease-out ${
-                  isTurn
-                    ? "scale-[1.03] opacity-100"
-                    : isOffline
-                      ? "opacity-35 grayscale"
-                      : "opacity-55"
-                }`}
+                className={`relative flex flex-col items-center rounded-[14px] border-[1.5px] bg-[#29104E]/80 px-1 py-1.5 text-center transition-[opacity,transform,box-shadow] duration-500 ease-out ${isTurn
+                  ? "scale-[1.03] opacity-100"
+                  : isOffline
+                    ? "opacity-35 grayscale"
+                    : "opacity-55"
+                  }`}
               >
                 <div className="relative">
                   <img
                     src={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl)}
                     alt={displayName}
                     style={{ borderColor: isSpeaking ? "#19E58B" : goti.fill }}
-                    className={`h-9 w-9 rounded-full border-2 object-cover shadow transition-shadow ${
-                      isSpeaking
-                        ? "ring-2 ring-[#19E58B] shadow-[0_0_12px_rgba(25,229,139,0.85)]"
-                        : isWinner || isTurn
-                          ? "ring-2 ring-[#FFD43B]/80"
-                          : ""
-                    }`}
+                    className={`h-9 w-9 rounded-full border-2 object-cover shadow transition-shadow ${isSpeaking
+                      ? "ring-2 ring-[#19E58B] shadow-[0_0_12px_rgba(25,229,139,0.85)]"
+                      : isWinner || isTurn
+                        ? "ring-2 ring-[#FFD43B]/80"
+                        : ""
+                      }`}
                   />
                   {voiceState && (
                     <span
-                      className={`absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#170B2B] ${
-                        voiceState === "muted"
-                          ? "bg-[#FF304D] text-white"
-                          : isSpeaking
-                            ? "animate-pulse bg-[#19E58B] text-[#052918]"
-                            : "bg-[#19E58B]/85 text-[#052918]"
-                      }`}
+                      className={`absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#170B2B] ${voiceState === "muted"
+                        ? "bg-[#FF304D] text-white"
+                        : isSpeaking
+                          ? "animate-pulse bg-[#19E58B] text-[#052918]"
+                          : "bg-[#19E58B]/85 text-[#052918]"
+                        }`}
                     >
                       {voiceState === "muted" ? (
                         <MicOff className="h-2.5 w-2.5" />

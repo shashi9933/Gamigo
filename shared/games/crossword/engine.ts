@@ -260,7 +260,8 @@ export const crosswordModule: GameModule<
     };
     const activePlayers = players.filter((p) => !p.isSpectator);
     const playerOrder = activePlayers.map((p) => p.id);
-    return createRoundMasterState(merged, playerOrder, 1, []);
+    const seedExclude = (config as { _exclude?: string[] })?._exclude ?? [];
+    return createRoundMasterState(merged, playerOrder, 1, seedExclude);
   },
 
   validateAction(state, playerId, action): string | null {

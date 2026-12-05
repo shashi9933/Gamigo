@@ -152,7 +152,17 @@ export const scribbleModule: GameModule<
     const playerOrder = active.map((p) => p.id);
     const scores: Record<string, number> = {};
     for (const pid of playerOrder) scores[pid] = 0;
-    return startTurn(playerOrder, config, 1, 0, 0, scores, []);
+    const seedUsed = ((config as { _exclude?: string[] })?._exclude ?? []).map((w) =>
+      w.toLowerCase()
+    );
+    const cleanConfig: ScribbleConfig = {
+      rounds: config.rounds,
+      wordCategory: config.wordCategory,
+      wordDifficulty: config.wordDifficulty,
+      hintsEnabled: config.hintsEnabled,
+      customWordAllowed: config.customWordAllowed
+    };
+    return startTurn(playerOrder, cleanConfig, 1, 0, 0, scores, seedUsed);
   },
 
   validateAction(state, playerId, action): string | null {

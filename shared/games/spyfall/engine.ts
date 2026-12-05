@@ -170,8 +170,16 @@ export const spyfallModule: GameModule<
     const customLocationNames: Record<string, string> = {};
     for (const c of customDefs) customLocationNames[c.id] = c.name;
 
+    const excludeSet = new Set(
+      ((config as { _exclude?: string[] })?._exclude ?? []).map((x) => x.toLowerCase())
+    );
     const allLocations = customDefs.length > 0 ? [...customDefs, ...packLocations.slice(0, Math.max(4, 12 - customDefs.length))] : packLocations;
-    const chosenLocation = customDefs.length > 0 && cryptoRandomInt(2) === 0 ? pickRandom(customDefs) : pickRandom(allLocations);
+    const freshCustom = customDefs.filter((l) => !excludeSet.has(l.id.toLowerCase()));
+    const freshAll = allLocations.filter((l) => !excludeSet.has(l.id.toLowerCase()));
+    const chosenLocation =
+      customDefs.length > 0 && cryptoRandomInt(2) === 0
+        ? pickRandom(freshCustom.length > 0 ? freshCustom : customDefs)
+        : pickRandom(freshAll.length > 0 ? freshAll : allLocations);
     const rolesPool = shuffle(chosenLocation.roles);
 
     const locationRoles: Record<string, string> = {};

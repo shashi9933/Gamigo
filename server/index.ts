@@ -86,6 +86,8 @@ interface PersistedRoomState {
   joinRequests?: RoomJoinRequest[];
   approvedPlayerIds?: string[];
   roomBoardThemes?: Partial<Record<GameId, string>>;
+  /** Rolling per-game history of used secret words/locations/puzzles so rematches don't repeat */
+  usedContentHistory?: Partial<Record<GameId, string[]>>;
   matchStatsRecorded: boolean;
   /** Tracks timestamp when a player's socket closed (e.g. mobile minimize) before marking offline */
   backgroundedAt: Record<string, number>;
@@ -144,6 +146,7 @@ export class ArcadeRoom extends Server<Env> {
           this.state.joinRequests = this.state.joinRequests ?? [];
           this.state.approvedPlayerIds = this.state.approvedPlayerIds ?? [];
           this.state.roomBoardThemes = this.state.roomBoardThemes ?? {};
+          this.state.usedContentHistory = this.state.usedContentHistory ?? {};
         }
       } catch {
         this.state = null;
@@ -167,6 +170,7 @@ export class ArcadeRoom extends Server<Env> {
         joinRequests: [],
         approvedPlayerIds: [],
         roomBoardThemes: {},
+        usedContentHistory: {},
         matchStatsRecorded: false,
         backgroundedAt: {}
       };
@@ -437,6 +441,56 @@ export class ArcadeRoom extends Server<Env> {
       roomCode: room.roomCode,
       game: room.selectedGame
     };
+  }
+
+  private pushContentHistory(room: PersistedRoomState, game: GameId, key?: string | null): void {
+    if (!key) return;
+    const cleanKey = key.trim();
+    if (!cleanKey) return;
+    const prev = room.usedContentHistory?.[game] ?? [];
+    if (prev[prev.length - 1] === cleanKey) return;
+    const deduped = prev.filter((x) => x !== cleanKey);
+    room.usedContentHistory = {
+      ...(room.usedContentHistory ?? {}),
+      [game]: [...deduped, cleanKey].slice(-80)
+    };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private recordMasterStateContent(room: PersistedRoomState, game: GameId, ms: any): void {
+    if (!ms || typeof ms !== "object") return;
+    if (game === "imposter") {
+      if (ms.secretWord && ms.secretWord !== "QUESTION_MODE") {
+        this.pushContentHistory(room, "imposter", String(ms.secretWord));
+      }
+      if (ms.crewQuestion) {
+        this.pushContentHistory(room, "imposter", String(ms.crewQuestion));
+      }
+      if (ms.secretImageId) {
+        this.pushContentHistory(room, "imposter", String(ms.secretImageId));
+      }
+    } else if (game === "wordle" && ms.secretWord) {
+      this.pushContentHistory(room, "wordle", String(ms.secretWord));
+    } else if (game === "scribble" && ms.secretWord) {
+      this.pushContentHistory(room, "scribble", String(ms.secretWord));
+    } else if (game === "spyfall" && ms.secretLocationId) {
+      this.pushContentHistory(room, "spyfall", String(ms.secretLocationId));
+    } else if (game === "crossword" && ms.puzzle?.id) {
+      this.pushContentHistory(room, "crossword", String(ms.puzzle.id));
+    }
+  }
+
+  private initGameWithNoRepeat(
+    room: PersistedRoomState,
+    game: GameId,
+    seated: Player[]
+  ): unknown {
+    const mod = GAME_REGISTRY[game];
+    const exclude = room.usedContentHistory?.[game] ?? [];
+    const cfg = room.gameConfigs[game] as unknown as Record<string, unknown>;
+    const ms = mod.init(seated, { ...cfg, _exclude: exclude } as never);
+    this.recordMasterStateContent(room, game, ms);
+    return ms;
   }
 
   private broadcastSync(includeMedia = false): void {
@@ -726,6 +780,7 @@ export class ArcadeRoom extends Server<Env> {
           const botAction = mod.getBotAction?.(room.gameMasterState, pid);
           if (botAction && mod.validateAction(room.gameMasterState, pid, botAction) === null) {
             room.gameMasterState = mod.applyAction(room.gameMasterState, pid, botAction);
+            this.recordMasterStateContent(room, room.selectedGame, room.gameMasterState);
             mutated = true;
             break; // Execute 1 bot move per alarm tick so players can watch
           }
@@ -1101,6 +1156,7 @@ export class ArcadeRoom extends Server<Env> {
         return;
       }
       room.gameMasterState = mod.applyAction(room.gameMasterState, senderId, cmd.action);
+      this.recordMasterStateContent(room, room.selectedGame, room.gameMasterState);
       this.maybeRecordMatchStats();
       await this.scheduleNextAlarm();
 
@@ -1353,7 +1409,7 @@ export class ArcadeRoom extends Server<Env> {
         if (seated.length >= mod.minPlayers && seated.length <= mod.maxPlayers) {
           room.phase = "playing";
           room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
-          room.gameMasterState = mod.init(seated, room.gameConfigs[cmd.game]);
+          room.gameMasterState = this.initGameWithNoRepeat(room, cmd.game, seated);
           this.pushSystemChat(`Host switched to ${cmd.game.toUpperCase()} — match started!`);
           await this.scheduleNextAlarm();
         } else {
@@ -1394,7 +1450,7 @@ export class ArcadeRoom extends Server<Env> {
         room.wagers = [];
         room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
         room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
-        room.gameMasterState = mod.init(seated, room.gameConfigs[room.selectedGame]);
+        room.gameMasterState = this.initGameWithNoRepeat(room, room.selectedGame, seated);
         this.pushSystemChat(
           cmd.type === "rematch"
             ? `Rematch started (${room.selectedGame.toUpperCase()})!`

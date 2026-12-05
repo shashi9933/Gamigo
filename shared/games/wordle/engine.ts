@@ -304,14 +304,26 @@ export const wordleModule: GameModule<
     const botIds = active.filter((p) => p.isBot).map((p) => p.id);
     const roundPlayers = createRoundPlayers(null, playerOrder);
 
+    const seedUsedWords = ((config as { _exclude?: string[] })?._exclude ?? []).map((w) =>
+      w.toUpperCase()
+    );
+    const cleanConfig: WordleConfig = {
+      mode: config.mode,
+      wordLength: config.wordLength,
+      maxGuesses: config.maxGuesses,
+      bestOf: config.bestOf,
+      hardMode: config.hardMode,
+      blindMode: config.blindMode
+    };
+
     if (config.mode === "custom_setter") {
       const setter = pickNextSetterId(playerOrder, botIds, 0);
       if (setter.setterId) {
         return {
           phase: "awaiting_word",
-          config: { ...config },
+          config: cleanConfig,
           roundNumber: 1,
-          usedWords: [],
+          usedWords: seedUsedWords,
           secretWord: "",
           setterId: setter.setterId,
           setterIndex: setter.setterIndex,
@@ -329,12 +341,12 @@ export const wordleModule: GameModule<
       }
     }
 
-    const secretWord = pickSolution(config.wordLength);
+    const secretWord = pickSolution(config.wordLength, seedUsedWords);
     return {
       phase: "playing",
-      config: { ...config },
+      config: cleanConfig,
       roundNumber: 1,
-      usedWords: [secretWord],
+      usedWords: [...seedUsedWords, secretWord],
       secretWord,
       setterId: null,
       setterIndex: 0,

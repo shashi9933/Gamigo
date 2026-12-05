@@ -222,6 +222,11 @@ export const imposterModule: GameModule<
     const imposterCount = Math.max(1, Math.min(config.imposterCount, maxAllowedImposters));
     const imposterIds = shuffle(order).slice(0, imposterCount);
 
+    const rawExclude = ((config as { _exclude?: string[] })?._exclude ?? []).map((x) =>
+      x.toUpperCase()
+    );
+    const excludeSet = new Set(rawExclude);
+
     let categoryLabel = "General";
     let secretWord = "PIZZA";
     let crewQuestion = "";
@@ -235,7 +240,9 @@ export const imposterModule: GameModule<
         config.category === "all"
           ? IMPOSTER_QUESTION_BANK
           : IMPOSTER_QUESTION_BANK.filter((q) => q.category === config.category);
-      const picked = pickRandom(pool.length > 0 ? pool : IMPOSTER_QUESTION_BANK);
+      const basePool = pool.length > 0 ? pool : IMPOSTER_QUESTION_BANK;
+      const freshPool = basePool.filter((q) => !excludeSet.has(q.crewQuestion.toUpperCase()));
+      const picked = pickRandom(freshPool.length > 0 ? freshPool : basePool);
       categoryLabel = IMPOSTER_CATEGORY_LABELS[picked.category];
       crewQuestion = picked.crewQuestion;
       imposterQuestion = picked.imposterQuestion;
@@ -246,7 +253,9 @@ export const imposterModule: GameModule<
         config.category === "all"
           ? IMPOSTER_IMAGE_BANK
           : IMPOSTER_IMAGE_BANK.filter((img) => img.category === config.category);
-      const picked = pickRandom(pool.length > 0 ? pool : IMPOSTER_IMAGE_BANK);
+      const basePool = pool.length > 0 ? pool : IMPOSTER_IMAGE_BANK;
+      const freshPool = basePool.filter((img) => !excludeSet.has(img.id.toUpperCase()) && !excludeSet.has(img.word.toUpperCase()));
+      const picked = pickRandom(freshPool.length > 0 ? freshPool : basePool);
       categoryLabel = IMPOSTER_CATEGORY_LABELS[picked.category];
       secretWord = picked.word;
       secretImageId = picked.id;
@@ -259,7 +268,8 @@ export const imposterModule: GameModule<
         .slice(0, 24);
       if (cleanedCustom.length > 0) {
         categoryLabel = "Custom Pack";
-        secretWord = pickRandom(cleanedCustom).toUpperCase();
+        const freshCustom = cleanedCustom.filter((w) => !excludeSet.has(w.toUpperCase()));
+        secretWord = pickRandom(freshCustom.length > 0 ? freshCustom : cleanedCustom).toUpperCase();
         botClueHints = ["Classic", "Iconic", "Famous", "Bold", "Unique"];
       } else {
         let pool = IMPOSTER_WORD_BANK.filter(
@@ -273,7 +283,8 @@ export const imposterModule: GameModule<
           );
         }
         if (pool.length === 0) pool = IMPOSTER_WORD_BANK;
-        const picked = pickRandom(pool);
+        const freshPool = pool.filter((w) => !excludeSet.has(w.word.toUpperCase()));
+        const picked = pickRandom(freshPool.length > 0 ? freshPool : pool);
         categoryLabel = IMPOSTER_CATEGORY_LABELS[picked.category];
         secretWord = picked.word;
         botClueHints = picked.clues;

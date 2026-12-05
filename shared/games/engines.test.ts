@@ -6,6 +6,7 @@ import {
   validateHardMode,
   wordleModule
 } from "./wordle/engine";
+import { getSolutionPool, isValidGuessWord } from "./wordle/words";
 import { buildUnoDeck, defaultUnoConfig, unoModule } from "./uno/engine";
 import {
   computeSidePots,
@@ -910,5 +911,44 @@ describe("Mafia Engine (4-20 Players)", () => {
     });
     expect(Object.values(spyState.customLocationNames)).toContain("College Canteen");
     expect(Object.values(spyState.customLocationNames)).toContain("Terrace Party");
+  });
+
+  it("accepts genuine H-Z English words in Wordle, keeps proper nouns out of solutions, and avoids repeats across engines", () => {
+    for (const w of [
+      "HEART", "HOUSE", "LIGHT", "MANGO", "OCEAN", "PIZZA", "QUEEN",
+      "SMILE", "TIGER", "WATER", "WORLD", "YOUTH", "ZEBRA", "JUMPS", "LOVED", "KICKS", "KNIFE"
+    ]) {
+      expect(isValidGuessWord(w, 5)).toBe(true);
+    }
+    expect(isValidGuessWord("QWRTY", 5)).toBe(false);
+
+    const sol5 = getSolutionPool(5);
+    expect(sol5.length).toBeGreaterThanOrEqual(400);
+    expect(sol5).not.toContain("BILLY");
+    expect(sol5).not.toContain("TEXAS");
+
+    // Wordle honors _exclude
+    const allButOne = sol5.slice(1);
+    const wState = wordleModule.init(makePlayers(2), {
+      ...defaultWordleConfig,
+      wordLength: 5,
+      _exclude: allButOne
+    } as never);
+    expect(wState.secretWord).toBe(sol5[0]);
+
+    // Imposter honors _exclude for custom words
+    const impState = imposterModule.init(makePlayers(4), {
+      ...defaultImposterConfig,
+      customWords: ["Samosa", "Chai"],
+      _exclude: ["SAMOSA"]
+    } as never);
+    expect(impState.secretWord).toBe("CHAI");
+
+    // Scribble pre-populates usedWords from _exclude
+    const scrState = scribbleModule.init(makePlayers(2), {
+      ...defaultScribbleConfig,
+      _exclude: ["cat", "dog", "fish"]
+    } as never);
+    expect(scrState.wordChoices.some((w) => ["cat", "dog", "fish"].includes(w))).toBe(false);
   });
 });
