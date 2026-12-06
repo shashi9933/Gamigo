@@ -135,10 +135,10 @@ export function Connect4Board({
       </div>
 
       {/* Interactive 7x6 Glossy Rack */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-2">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2 py-1">
         <div
-          style={{ width: "min(94vw, 430px)" }}
-          className="rounded-[24px] border-2 border-[#60A5FA]/50 bg-gradient-to-b from-[#2563EB] via-[#1D4ED8] to-[#1E3A8A] p-2.5 shadow-[0_18px_42px_rgba(0,0,0,0.75),inset_0_2px_3px_rgba(255,255,255,0.45)]"
+          style={{ width: "min(94vw, 430px, calc((100dvh - 225px) * 1.15))" }}
+          className="rounded-[24px] border-2 border-[#60A5FA]/50 bg-gradient-to-b from-[#2563EB] via-[#1D4ED8] to-[#1E3A8A] p-2 shadow-[0_18px_42px_rgba(0,0,0,0.75),inset_0_2px_3px_rgba(255,255,255,0.45)]"
         >
           <div className="grid grid-cols-7 gap-1.5">
             {state.board.map((row, rIdx) =>

@@ -1066,8 +1066,8 @@ export function SnakesBoard({
       <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 pb-1 pt-1">
         <div
           style={{
-            width: "min(96vw, 540px, 51dvh)",
-            height: "min(104vw, 560px, 52dvh)",
+            width: "min(96vw, 540px, calc(100dvh - 220px))",
+            height: "min(104vw, 560px, calc(100dvh - 215px))",
             backgroundColor: boardTheme.boardFrameBg,
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow

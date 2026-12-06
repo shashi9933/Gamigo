@@ -35,12 +35,7 @@ import {
   postChannelMessage,
   type LfgPlayer
 } from "../services/communityService";
-import {
-  BOARD_THEMES,
-  DEFAULT_GAME_BOARD_THEMES,
-  type BoardThemeId
-} from "../utils/boardThemes";
-import { loadProfile, saveProfile } from "../utils/profile";
+import { loadProfile } from "../utils/profile";
 import { preloadGameAssets } from "../utils/assetPreloader";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import {
@@ -472,9 +467,6 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const inRoomIds = new Set(snapshot.players.map((p) => p.id));
   const invitableFriends = friends.filter((f) => !inRoomIds.has(f.id));
   const pendingJoinReqs = snapshot.joinRequests ?? [];
-  const activeRoomThemeId =
-    (snapshot.roomBoardThemes?.[snapshot.selectedGame] as BoardThemeId | undefined) ??
-    DEFAULT_GAME_BOARD_THEMES[snapshot.selectedGame];
 
   const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
   const isHost = Boolean(me?.isHost);
@@ -618,9 +610,9 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
         </section>
 
         {/* Colorful Interactive Room Controls & Joined Players */}
-        <section className="rounded-[26px] border border-[#BD83FF]/30 bg-gradient-to-br from-[#2B1050] via-[#200B3D] to-[#15072A] p-3.5 shadow-xl">
+        <section className="min-w-0 overflow-hidden rounded-[26px] border border-[#BD83FF]/30 bg-gradient-to-br from-[#2B1050] via-[#200B3D] to-[#15072A] p-3.5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-extrabold">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-extrabold sm:gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#942EFF]/35 px-2.5 py-1 text-white">
                 <Users className="h-3.5 w-3.5 text-[#FFD43B]" />
                 <span>
@@ -782,10 +774,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                       window.setTimeout(() => setChannelPostNotice(null), 3200);
                     });
                   }}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#942EFF] to-[#EC4899] px-3 py-2 text-xs font-black text-white shadow active:scale-95"
+                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#942EFF] to-[#EC4899] px-3 py-2 text-xs font-black text-white shadow active:scale-95"
                 >
-                  <Megaphone className="h-3.5 w-3.5" />
-                  <span>
+                  <Megaphone className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
                     Post Table to #{channelForGame(snapshot.selectedGame)} Lounge
                   </span>
                 </button>
@@ -848,62 +840,6 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                   </div>
                 </div>
               )}
-            </div>
-          )}
-
-          {isHost ? (
-            <div className="mt-2.5 border-t border-white/10 pt-2">
-              <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Room Theme for All ({snapshot.selectedGame.toUpperCase()})
-              </p>
-              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-                {BOARD_THEMES.map((bt) => {
-                  const active = bt.id === activeRoomThemeId;
-                  return (
-                    <button
-                      key={bt.id}
-                      type="button"
-                      onClick={() => {
-                        const prof = loadProfile();
-                        saveProfile({
-                          ...prof,
-                          boardThemes: {
-                            ...prof.boardThemes,
-                            [snapshot.selectedGame]: bt.id
-                          }
-                        });
-                        send({
-                          type: "set_room_theme",
-                          game: snapshot.selectedGame,
-                          boardThemeId: bt.id
-                        });
-                      }}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-95 ${active
-                          ? "border-[#FFD43B] bg-[#942EFF]/40 text-white"
-                          : "border-white/15 bg-black/25 text-[#D8C9EA] hover:bg-white/10"
-                        }`}
-                    >
-                      <span className="flex -space-x-1">
-                        {bt.previewSwatch.slice(0, 2).map((hex, i) => (
-                          <span
-                            key={i}
-                            style={{ backgroundColor: hex }}
-                            className="h-2.5 w-2.5 rounded-full border border-white/70"
-                          />
-                        ))}
-                      </span>
-                      <span>{bt.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-semibold text-[var(--text-muted)]">
-              <span>Room Theme (Set by Host)</span>
-              <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-bold text-white">
-                {BOARD_THEMES.find((bt) => bt.id === activeRoomThemeId)?.name ?? activeRoomThemeId}
-              </span>
             </div>
           )}
 

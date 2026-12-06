@@ -140,8 +140,8 @@ export function MancalaBoard({
       </div>
 
       {/* Kalah Wood Board */}
-      <div className="relative z-10 mx-auto my-2 flex w-full max-w-[440px] flex-col items-center px-3">
-        <div className="grid w-full grid-cols-[54px_1fr_54px] gap-2 rounded-[28px] border-[4px] border-amber-400/60 bg-gradient-to-b from-[#92400E] to-[#5C2607] p-3 shadow-[0_14px_34px_rgba(0,0,0,0.7)]">
+      <div className="relative z-10 mx-auto my-1 flex w-full max-w-[440px] flex-col items-center px-2">
+        <div className="grid w-full grid-cols-[46px_1fr_46px] gap-1.5 rounded-[24px] border-[4px] border-amber-400/60 bg-gradient-to-b from-[#92400E] to-[#5C2607] p-2 shadow-[0_14px_34px_rgba(0,0,0,0.7)] sm:grid-cols-[54px_1fr_54px] sm:gap-2 sm:p-3">
           {/* Left Store (Opponent) */}
           <div className="flex flex-col items-center justify-between rounded-2xl border border-amber-500/35 bg-[#3A1905] py-2 shadow-inner">
             <span className="text-[10px] font-black text-amber-300/80">OPP</span>

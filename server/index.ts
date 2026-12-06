@@ -116,7 +116,7 @@ function defaultSettings(): RoomSettings {
     turnTimerSeconds: 60,
     allowSpectators: true,
     autoBotOnDisconnect: true,
-    isPublic: true
+    isPublic: false
   };
 }
 

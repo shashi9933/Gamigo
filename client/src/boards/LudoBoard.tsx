@@ -1268,7 +1268,7 @@ export function LudoBoard({
       <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-1.5 py-0.5">
         <div
           style={{
-            width: "min(96vw, 540px, 52dvh)",
+            width: "min(96vw, 540px, calc(100dvh - 220px))",
             backgroundColor: boardTheme.boardFrameBg,
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow

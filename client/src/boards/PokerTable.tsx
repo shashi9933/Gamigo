@@ -133,7 +133,7 @@ export function PokerTable({
   const boardTheme = getBoardTheme(boardThemeId);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
       {meHost && (
@@ -149,8 +149,8 @@ export function PokerTable({
       )}
 
       {/* Center Horizontal Oval Poker Table + Equal-Spaced Player Seats */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-9 sm:pt-10">
-        <div className="poker-3d-stage relative mx-auto min-h-[192px] w-full max-w-[1140px] flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1 pt-8 sm:pt-9">
+        <div className="poker-3d-stage relative mx-auto min-h-[155px] w-full max-w-[1140px] flex-1">
           <Poker3DTable
             state={state}
             viewerId={viewerId}

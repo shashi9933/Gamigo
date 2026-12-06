@@ -5,7 +5,6 @@ import {
   MessageCircle,
   Mic,
   MicOff,
-  Palette,
   Pause,
   PhoneCall,
   PhoneOff,
@@ -30,7 +29,6 @@ import type {
 } from "@shared/protocol";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { useFriends } from "../hooks/useFriends";
-import { THEME_OPTIONS, type ThemeId } from "../utils/profile";
 import { SOUND_EMOTES } from "../utils/soundEmotes";
 
 const PRESET_BANTER = ["Nice move!", "Hurry up 👀", "GG!", "Bluffing! 🤨", "No way!"];
@@ -38,10 +36,8 @@ const PRESET_BANTER = ["Nice move!", "Hurry up 👀", "GG!", "Bluffing! 🤨", "
 interface TopBarProps {
   snapshot: RoomSnapshot;
   connected: boolean;
-  theme: ThemeId;
   soundEnabled: boolean;
   voiceActive?: boolean;
-  onChangeTheme: (t: ThemeId) => void;
   onToggleSound: () => void;
   onOpenInvite: () => void;
   onOpenSettings?: () => void;
@@ -54,10 +50,8 @@ interface TopBarProps {
 export function TopBar({
   snapshot,
   connected,
-  theme,
   soundEnabled,
   voiceActive = false,
-  onChangeTheme,
   onToggleSound,
   onOpenInvite,
   onOpenSettings,
@@ -67,7 +61,6 @@ export function TopBar({
   onLeaveRoom
 }: TopBarProps) {
   const [now, setNow] = useState(Date.now());
-  const [showThemes, setShowThemes] = useState(false);
 
   const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
   const isHost = Boolean(me?.isHost);
@@ -145,37 +138,6 @@ export function TopBar({
             <Play className="h-4 w-4" />
           </button>
         )}
-
-        <div className="relative">
-          <button
-            onClick={() => setShowThemes((v) => !v)}
-            className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-white/10"
-            title="Switch theme"
-          >
-            <Palette className="h-4 w-4" />
-          </button>
-          {showThemes && (
-            <div className="glass-panel absolute right-0 top-10 z-50 w-44 rounded-2xl p-1.5 shadow-2xl">
-              {THEME_OPTIONS.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => {
-                    onChangeTheme(t.id);
-                    setShowThemes(false);
-                  }}
-                  className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold ${
-                    theme === t.id
-                      ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                      : "hover:bg-white/10"
-                  }`}
-                >
-                  <span>{t.badge}</span>
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
         <button
           onClick={onToggleSound}

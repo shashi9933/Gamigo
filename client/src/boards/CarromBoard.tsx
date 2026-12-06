@@ -200,7 +200,10 @@ export function CarromBoard({
       </div>
 
       {/* Carrom Wooden Board */}
-      <div className="relative z-10 mx-auto my-2 flex w-full max-w-[390px] flex-col items-center px-3">
+      <div
+        style={{ width: "min(94vw, 390px, calc(100dvh - 230px))" }}
+        className="relative z-10 mx-auto my-1 flex flex-col items-center px-2"
+      >
         <div className="w-full rounded-[26px] border-[6px] border-[#5C2B10] bg-[#3E1C09] p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.75)]">
           <svg
             ref={svgRef}

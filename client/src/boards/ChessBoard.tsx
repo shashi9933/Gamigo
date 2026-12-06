@@ -203,7 +203,10 @@ export function ChessBoard({
       </div>
 
       {/* 8x8 Chess Board */}
-      <div className="relative z-10 mx-auto my-2 flex w-full max-w-[400px] flex-col items-center px-3">
+      <div
+        style={{ width: "min(94vw, 400px, calc(100dvh - 225px))" }}
+        className="relative z-10 mx-auto my-1 flex flex-col items-center px-2"
+      >
         <div className="w-full overflow-hidden rounded-2xl border-[4px] border-indigo-400/60 bg-[#1E1B4B] p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
           <div className="grid grid-cols-8 overflow-hidden rounded-xl border border-black/40">
             {displayRows.map((r) =>

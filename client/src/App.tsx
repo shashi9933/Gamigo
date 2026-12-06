@@ -16,8 +16,7 @@ import {
   loadProfile,
   saveProfile,
   uploadAvatarUrlIfNeeded,
-  type GuestProfile,
-  type ThemeId
+  type GuestProfile
 } from "./utils/profile";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./utils/boardThemes";
 import { hasSeenGameRules, markGameRulesSeen } from "./utils/gameRules";
@@ -50,6 +49,7 @@ import { ChatDrawer, FloatingReactions, TopBar } from "./components/SocialLayer"
 import { GameHeader } from "./components/gameplay/shared/GameHeader";
 import { RoomInfoBar } from "./components/gameplay/shared/RoomInfoBar";
 import { SoundEmoteDock } from "./components/gameplay/shared/SoundEmoteDock";
+import { BoardThemePicker } from "./components/gameplay/shared/BoardThemePicker";
 import { GameSettingsDrawer } from "./components/gameplay/shared/GameSettingsDrawer";
 import { SpectatorBar } from "./components/gameplay/shared/SpectatorBar";
 import { GameRulesModal } from "./components/common/GameRulesModal";
@@ -763,20 +763,11 @@ export function App() {
     profile.boardThemes?.[activeGame] ??
     DEFAULT_GAME_BOARD_THEMES[activeGame];
 
-  const isFullStageActive =
-    inGameView &&
-    (activeGame === "pocket-tanks" ||
-      activeGame === "callbreak" ||
-      activeGame === "blackjack" ||
-      activeGame === "teenpatti" ||
-      activeGame === "rummy" ||
-      activeGame === "bluff");
-
   return (
     <div
       data-landscape-max={isLandscapeMode ? "true" : "false"}
       className={
-        isFullStageActive
+        inGameView
           ? "game-screen flex h-dvh flex-col overflow-hidden"
           : "game-screen flex flex-col overflow-x-hidden overflow-y-auto"
       }
@@ -856,16 +847,12 @@ export function App() {
               setShowGameRules(true);
             }}
             rightExtra={
-              <SoundEmoteDock
-                send={send}
-                unreadChat={unreadChat}
-                onOpenChat={openChatDrawer}
-                voice={voice}
-                boardThemeId={currentBoardThemeId}
-                onChangeBoardTheme={handleSelectActiveBoardTheme}
-                canEditTheme={isHost}
-                size="mini"
+              <BoardThemePicker
+                currentThemeId={currentBoardThemeId}
+                onSelectTheme={handleSelectActiveBoardTheme}
+                compact
                 placement="top"
+                canEdit={isHost}
               />
             }
           />
@@ -875,7 +862,9 @@ export function App() {
             activeGame !== "blackjack" &&
             activeGame !== "teenpatti" &&
             activeGame !== "rummy" &&
-            activeGame !== "bluff" && (
+            activeGame !== "bluff" &&
+            activeGame !== "uno" &&
+            activeGame !== "poker" && (
             <RoomInfoBar
               roomCode={snapshot.roomCode}
               seatedCount={seatedCount}
@@ -897,10 +886,8 @@ export function App() {
         <TopBar
           snapshot={snapshot}
           connected={connected}
-          theme={profile.theme}
           soundEnabled={profile.soundEnabled}
           voiceActive={voice.inVoice || voicePeerIds.length > 0}
-          onChangeTheme={(theme: ThemeId) => updateProfile({ ...profile, theme })}
           onToggleSound={() =>
             updateProfile({ ...profile, soundEnabled: !profile.soundEnabled })
           }
@@ -951,7 +938,7 @@ export function App() {
       )}
 
       {voice.inVoice && !showChat && (
-        <div className="fixed bottom-20 right-3 z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-slate-950/95 px-2.5 py-1.5 text-xs font-bold text-emerald-200 shadow-2xl">
+        <div className="fixed bottom-16 right-3 z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-slate-950/95 px-2.5 py-1.5 text-xs font-bold text-emerald-200 shadow-2xl">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
           <button
             type="button"
@@ -1556,6 +1543,18 @@ export function App() {
       )}
 
       <FloatingReactions reactions={reactions} />
+
+      {!showChat && (
+        <SoundEmoteDock
+          send={send}
+          unreadChat={unreadChat}
+          onOpenChat={openChatDrawer}
+          voice={voice}
+          size="compact"
+          placement="bottom"
+          floatingBottomRight
+        />
+      )}
 
       {appUpdateReady && (
         <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2">

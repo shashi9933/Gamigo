@@ -129,10 +129,10 @@ export function DotsBoard({
       </div>
 
       {/* Interactive SVG Dots & Edges */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-2">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2 py-1">
         <div
-          style={{ width: "min(90vw, 370px)" }}
-          className="aspect-square rounded-[26px] border-2 border-[#BD83FF]/45 bg-[#190933]/94 p-4 shadow-2xl"
+          style={{ width: "min(90vw, 370px, calc(100dvh - 230px))" }}
+          className="aspect-square rounded-[26px] border-2 border-[#BD83FF]/45 bg-[#190933]/94 p-3 shadow-2xl"
         >
           <svg viewBox="-8 -8 116 116" className="h-full w-full overflow-visible">
             {/* Claimed Boxes */}

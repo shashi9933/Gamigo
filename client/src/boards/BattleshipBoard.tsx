@@ -120,7 +120,10 @@ export function BattleshipBoard({
       </div>
 
       {/* Main Content */}
-      <div className="relative z-10 mx-auto my-2 flex w-full max-w-[420px] flex-col items-center gap-2.5 px-3">
+      <div
+        style={{ width: "min(94vw, 420px, calc(100dvh - 240px))" }}
+        className="relative z-10 mx-auto my-1 flex flex-col items-center gap-2 px-2"
+      >
         {state.phase === "setup" ? (
           <div className="w-full rounded-2xl border border-sky-400/45 bg-slate-900/95 p-3 shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
