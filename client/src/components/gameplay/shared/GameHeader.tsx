@@ -114,7 +114,7 @@ export function GameHeader({
                 <button
                   type="button"
                   onClick={() => setShowOrientationMenu((v) => !v)}
-                  className={`flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 ${
+                  className={`hidden h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 sm:flex ${
                     isLandscapeMode
                       ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200"
                       : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
@@ -126,7 +126,7 @@ export function GameHeader({
                   ) : (
                     <Monitor className="h-3.5 w-3.5 text-cyan-300" />
                   )}
-                  <span className="hidden sm:inline capitalize">{orientationPref}</span>
+                  <span className="capitalize">{orientationPref}</span>
                 </button>
               )}
 
@@ -161,7 +161,7 @@ export function GameHeader({
               <button
                 type="button"
                 onClick={() => void toggleLandscapeFullscreen()}
-                className={`flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-extrabold transition active:scale-90 ${
+                className={`flex h-8 w-8 items-center justify-center gap-1 rounded-full border text-[11px] font-extrabold transition active:scale-90 sm:h-9 sm:w-auto sm:px-2.5 ${
                   isFullscreen
                     ? "border-[#19E58B]/60 bg-[#19E58B]/20 text-[#19E58B]"
                     : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
@@ -229,13 +229,45 @@ export function GameHeader({
                   className="fixed inset-0 z-40"
                   aria-hidden="true"
                 />
-                <div className="glass-panel absolute right-0 top-10 z-50 w-44 rounded-2xl border border-white/15 bg-[#1C0B36] p-2 shadow-2xl">
+                <div className="glass-panel absolute right-0 top-10 z-50 w-48 rounded-2xl border border-white/15 bg-[#1C0B36] p-2 shadow-2xl">
                 <div className="mb-1.5 flex items-center justify-between rounded-xl bg-white/5 px-2.5 py-1.5">
                   <span className="text-[11px] font-bold text-[#D8C9EA]">Coins</span>
                   <span className="text-xs font-black text-[#FFD43B]">
                     ★ {coins.toLocaleString()}
                   </span>
                 </div>
+                {showLandscapeToggle && onChangeOrientation && (
+                  <div className="mb-1.5 rounded-xl bg-white/5 p-1.5">
+                    <p className="mb-1 px-1 text-[9.5px] font-black uppercase tracking-wider text-[#C6B2E5]">
+                      Screen Layout
+                    </p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: "auto", label: "Auto" },
+                          { id: "landscape", label: "Wide" },
+                          { id: "portrait", label: "Tall" }
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            onChangeOrientation(opt.id);
+                            setShowMoreMenu(false);
+                          }}
+                          className={`rounded-lg py-1 text-center text-[10px] font-extrabold transition ${
+                            orientationPref === opt.id
+                              ? "bg-[#942EFF] text-white"
+                              : "bg-white/5 text-slate-200 hover:bg-white/10"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {onOpenRules && (
                   <button
                     type="button"
