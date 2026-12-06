@@ -272,11 +272,11 @@ export const pocketTanksModule: GameModule<
       const curX = state.tankX[playerId] ?? 120;
       const stepPx =
         Boolean(state.muddiedPlayers?.[playerId]) || isInMudZone(curX, state.mudZones)
-          ? 9
-          : 18;
+          ? 22
+          : 44;
       const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * stepPx));
       const slopeRise = Math.abs(getTerrainY(state.terrain, nextX) - getTerrainY(state.terrain, curX));
-      if (slopeRise > 72) {
+      if (slopeRise > 96) {
         return "Terrain cliff is too steep to climb!";
       }
       return null;
@@ -355,7 +355,7 @@ export const pocketTanksModule: GameModule<
       const stuckInMud =
         Boolean(state.muddiedPlayers?.[playerId]) ||
         isInMudZone(currentX, state.mudZones);
-      const stepPx = stuckInMud ? 9 : 18;
+      const stepPx = stuckInMud ? 22 : 44;
       let candidate = Math.max(
         26,
         Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * stepPx)

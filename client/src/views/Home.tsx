@@ -345,14 +345,10 @@ export function Home({
             unreadNotifications={unreadCount}
             profileName={profile.name}
             profileAvatarUrl={profile.avatarUrl}
-            settingsActive={activeTab === "settings"}
             onOpenWallet={() => setShowWallet(true)}
             onAddCoins={() => setShowWallet(true)}
             onOpenNotifications={() => setShowNotifications(true)}
             onOpenProfile={() => setShowProfileMenu(true)}
-            onOpenSettings={() =>
-              navigateTab(activeTab === "settings" ? "home" : "settings")
-            }
             onOpenGuide={() => setShowHomeTutorial(true)}
           />
 

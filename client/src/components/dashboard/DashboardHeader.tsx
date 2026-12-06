@@ -1,4 +1,4 @@
-import { HelpCircle, Settings } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import { CoinWallet } from "./CoinWallet";
 import { NotificationButton } from "./NotificationButton";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -8,12 +8,10 @@ interface DashboardHeaderProps {
   unreadNotifications: number;
   profileName: string;
   profileAvatarUrl: string;
-  settingsActive?: boolean;
   onOpenWallet: () => void;
   onAddCoins: () => void;
   onOpenNotifications: () => void;
   onOpenProfile: () => void;
-  onOpenSettings?: () => void;
   onOpenGuide?: () => void;
 }
 
@@ -22,12 +20,10 @@ export function DashboardHeader({
   unreadNotifications,
   profileName,
   profileAvatarUrl,
-  settingsActive = false,
   onOpenWallet,
   onAddCoins,
   onOpenNotifications,
   onOpenProfile,
-  onOpenSettings,
   onOpenGuide
 }: DashboardHeaderProps) {
   return (
@@ -59,21 +55,6 @@ export function DashboardHeader({
             className="flex h-9 w-9 items-center justify-center rounded-full border border-[#FFD43B]/35 bg-[#34145B]/85 text-[#FFD43B] shadow transition active:scale-95"
           >
             <HelpCircle className="h-4 w-4" />
-          </button>
-        )}
-        {onOpenSettings && (
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Open Settings"
-            title="Settings & Profile"
-            className={`flex h-9 w-9 items-center justify-center rounded-full border shadow transition active:scale-95 ${
-              settingsActive
-                ? "border-[#FFD43B] bg-[#942EFF] text-white"
-                : "border-[#BD83FF]/25 bg-[#34145B]/85 text-[#D8C9EA]"
-            }`}
-          >
-            <Settings className="h-4 w-4" />
           </button>
         )}
         <ProfileAvatar

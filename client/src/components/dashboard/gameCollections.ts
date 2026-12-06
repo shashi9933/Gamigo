@@ -301,23 +301,35 @@ export const RECOMMENDED_GAMES: {
   badge: string;
 }[] = [
   { id: "uno", badge: "MOST PLAYED" },
+  { id: "callbreak", badge: "HOT" },
+  { id: "pocket-tanks", badge: "TRENDING" },
   { id: "poker", badge: "MOST PLAYED" },
   { id: "imposter", badge: "HOT" },
-  { id: "mafia", badge: "HOT" }
+  { id: "mafia", badge: "HOT" },
+  { id: "teenpatti", badge: "POPULAR" },
+  { id: "blackjack", badge: "POPULAR" },
+  { id: "chess", badge: "POPULAR" },
+  { id: "ludo", badge: "POPULAR" }
 ];
 
 const POPULAR_MOST_PLAYED_FALLBACK: GameCardConfig["id"][] = [
   "uno",
+  "callbreak",
+  "pocket-tanks",
   "poker",
-  "chess",
   "teenpatti",
+  "blackjack",
+  "chess",
   "ludo",
-  "wordle"
+  "wordle",
+  "rummy",
+  "snakes",
+  "categories"
 ];
 
 /**
- * Returns the 4 Recommended carousel entries:
- * 2 Most Played games (ranked from stats, excluding imposter/mafia) + Imposter + Mafia.
+ * Returns up to 10 Recommended carousel entries:
+ * Top played / popular games (excluding imposter/mafia) + pinned Imposter & Mafia.
  */
 export function buildRecommendedGames(
   playedByGame?: Record<string, number>
@@ -347,7 +359,17 @@ export function buildRecommendedGames(
   if (imposter) pinned.push({ game: imposter, badge: "HOT" });
   if (mafia) pinned.push({ game: mafia, badge: "HOT" });
 
-  return [...topTwo, ...pinned];
+  const rest = candidates.slice(2, 10 - pinned.length).map((game) => ({
+    game,
+    badge:
+      (playedByGame?.[game.id] ?? 0) > 0
+        ? "MOST PLAYED"
+        : game.id === "pocket-tanks" || game.id === "callbreak"
+          ? "TRENDING"
+          : "POPULAR"
+  }));
+
+  return [...topTwo, ...pinned, ...rest].slice(0, 10);
 }
 
 export const GAME_COLLECTIONS: GameCollectionDef[] = [
