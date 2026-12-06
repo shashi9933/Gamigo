@@ -124,6 +124,19 @@ describe("Phase 3 Engines", () => {
       cardId: pub.legalCardIds[0]!
     });
     expect(s.currentTrick.length).toBe(1);
+    expect(callbreakModule.getBotDelayMs?.(s)).toBe(1450);
+
+    // Finish remaining 3 plays of trick 1 -> lastTrick shows winningCardId, reason, and 2650ms pause
+    for (let t = 0; t < 3; t++) {
+      const pid = s.playerOrder[s.turnIndex]!;
+      const legal = callbreakModule.sanitizeForPlayer(s, pid).legalCardIds;
+      s = callbreakModule.applyAction(s, pid, { type: "play_card", cardId: legal[0]! });
+    }
+    expect(s.currentTrick.length).toBe(0);
+    expect(s.lastTrick?.plays.length).toBe(4);
+    expect(s.lastTrick?.winningCardId).toBeTruthy();
+    expect(s.lastTrick?.reason).toBeTruthy();
+    expect(callbreakModule.getBotDelayMs?.(s)).toBe(2650);
   });
 
   it("rummy detects valid melds and runs draw-discard turn loop", () => {

@@ -132,6 +132,42 @@ function dealRoundState(
   };
 }
 
+const SUIT_GLYPH_TXT: Record<CallbreakSuit, string> = {
+  spades: "♠",
+  hearts: "♥",
+  diamonds: "♦",
+  clubs: "♣"
+};
+
+function cardDisplayLabel(card: CallbreakCard): string {
+  const r =
+    card.rank === 14
+      ? "A"
+      : card.rank === 13
+        ? "K"
+        : card.rank === 12
+          ? "Q"
+          : card.rank === 11
+            ? "J"
+            : String(card.rank);
+  return `${r}${SUIT_GLYPH_TXT[card.suit]}`;
+}
+
+function trickWinReason(
+  winningPlay: CallbreakTrickPlay,
+  trick: CallbreakTrickPlay[],
+  leadSuit: CallbreakSuit
+): string {
+  const cLabel = cardDisplayLabel(winningPlay.card);
+  const hadSpades = trick.some((p) => p.card.suit === "spades");
+  if (winningPlay.card.suit === "spades" && (leadSuit !== "spades" || hadSpades)) {
+    return leadSuit === "spades"
+      ? `${cLabel} · Highest Trump ♠`
+      : `${cLabel} · Trumped with ♠`;
+  }
+  return `${cLabel} · Highest ${SUIT_GLYPH_TXT[leadSuit]}`;
+}
+
 function roundDecimal(n: number): number {
   return Math.round(n * 10) / 10;
 }
@@ -310,7 +346,14 @@ export const callbreakModule: GameModule<
         ...state.tricksWon,
         [winnerId]: (state.tricksWon[winnerId] ?? 0) + 1
       };
-      const trickSummary = { plays: nextTrick, winnerId };
+      const reason = trickWinReason(winningPlay, nextTrick, nextLeadSuit);
+      const trickSummary = {
+        plays: nextTrick,
+        winnerId,
+        winningCardId: winningPlay.card.id,
+        reason,
+        trickNumber: state.trickNumber
+      };
 
       const cardsLeft = Object.values(hands).some((h) => h.length > 0);
       if (!cardsLeft) {
@@ -334,7 +377,7 @@ export const callbreakModule: GameModule<
         trickNumber: state.trickNumber + 1,
         lastTrick: trickSummary,
         turnIndex: winnerIndex >= 0 ? winnerIndex : 0,
-        lastEvent: `Trick ${state.trickNumber} won!`
+        lastEvent: `Trick ${state.trickNumber}: ${reason}`
       };
     }
 
@@ -434,7 +477,12 @@ export const callbreakModule: GameModule<
     return null;
   },
 
-  getBotDelayMs: () => 850,
+  getBotDelayMs: (state) => {
+    if (state.phase === "play" && state.currentTrick.length === 0 && state.lastTrick) {
+      return 2650;
+    }
+    return 1450;
+  },
   getActiveTurnPlayerIds: (state) => {
     if (state.phase !== "bid" && state.phase !== "play") return [];
     const activeId = state.playerOrder[state.turnIndex];

@@ -756,13 +756,14 @@ export function App() {
     profile.boardThemes?.[activeGame] ??
     DEFAULT_GAME_BOARD_THEMES[activeGame];
 
-  const isTankBlitzActive = inGameView && activeGame === "pocket-tanks";
+  const isFullStageActive =
+    inGameView && (activeGame === "pocket-tanks" || activeGame === "callbreak");
 
   return (
     <div
       data-landscape-max={isLandscapeMode ? "true" : "false"}
       className={
-        isTankBlitzActive
+        isFullStageActive
           ? "game-screen flex h-dvh flex-col overflow-hidden"
           : "game-screen flex flex-col overflow-x-hidden overflow-y-auto"
       }
@@ -842,7 +843,9 @@ export function App() {
               setShowGameRules(true);
             }}
           />
-          {!isLandscapeMode && activeGame !== "pocket-tanks" && (
+          {!isLandscapeMode &&
+            activeGame !== "pocket-tanks" &&
+            activeGame !== "callbreak" && (
             <RoomInfoBar
               roomCode={snapshot.roomCode}
               seatedCount={seatedCount}
@@ -958,7 +961,8 @@ export function App() {
             className={
               (activeGame === "poker" ||
                 activeGame === "uno" ||
-                activeGame === "pocket-tanks") &&
+                activeGame === "pocket-tanks" ||
+                activeGame === "callbreak") &&
               seatedCount <= 4
                 ? activeGame === "pocket-tanks"
                   ? "pointer-events-none absolute right-2 top-[54px] z-30 flex origin-top-right scale-90 justify-end sm:right-3 sm:top-[62px]"

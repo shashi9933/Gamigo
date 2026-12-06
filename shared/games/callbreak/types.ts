@@ -24,6 +24,14 @@ export interface CallbreakRoundSummary {
   deltas: Record<string, number>;
 }
 
+export interface CallbreakLastTrick {
+  plays: CallbreakTrickPlay[];
+  winnerId: string;
+  winningCardId?: string;
+  reason?: string;
+  trickNumber?: number;
+}
+
 export interface CallbreakMasterState {
   playerOrder: string[];
   config: CallbreakConfig;
@@ -38,7 +46,7 @@ export interface CallbreakMasterState {
   currentTrick: CallbreakTrickPlay[];
   leadSuit: CallbreakSuit | null;
   trickNumber: number;
-  lastTrick: { plays: CallbreakTrickPlay[]; winnerId: string } | null;
+  lastTrick: CallbreakLastTrick | null;
   scores: Record<string, number>;
   roundHistory: CallbreakRoundSummary[];
   winnerIds: string[];
@@ -62,7 +70,7 @@ export interface CallbreakPublicState {
   currentTrick: CallbreakTrickPlay[];
   leadSuit: CallbreakSuit | null;
   trickNumber: number;
-  lastTrick: { plays: CallbreakTrickPlay[]; winnerId: string } | null;
+  lastTrick: CallbreakLastTrick | null;
   scores: Record<string, number>;
   roundHistory: CallbreakRoundSummary[];
   winnerIds: string[];
