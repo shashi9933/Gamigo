@@ -47,9 +47,9 @@ export function BoardThemePicker({
             aria-hidden="true"
           />
           <div
-            className={`fixed z-50 w-[min(92vw,340px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/98 p-3 shadow-[0_18px_46px_rgba(0,0,0,0.75)] ${
+            className={`fixed z-[60] w-[min(92vw,340px)] rounded-[24px] border border-white/25 bg-[#1B0B36]/98 p-3 shadow-[0_18px_46px_rgba(0,0,0,0.75)] ${
               placement === "top"
-                ? "right-2 top-[92px] sm:right-3"
+                ? "right-2 top-14 sm:right-3"
                 : "bottom-20 left-1/2 -translate-x-1/2"
             }`}
           >

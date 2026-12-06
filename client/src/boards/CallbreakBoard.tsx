@@ -667,6 +667,7 @@ export function CallbreakBoard({
               isMyTurn &&
               !showingResolvedTrick &&
               !legalSet.has(card.id);
+            const tilt = (idx - (state.myHand.length - 1) / 2) * 1.4;
             return (
               <button
                 key={card.id}
@@ -678,11 +679,16 @@ export function CallbreakBoard({
                   sendGameAction({ type: "play_card", cardId: card.id });
                 }}
                 style={{
-                  zIndex: idx + 1
+                  zIndex: playable ? 20 + idx : idx + 1,
+                  transform: playable
+                    ? `translate3d(0, -10px, 0) rotate(${(tilt * 0.5).toFixed(1)}deg)`
+                    : `rotate(${tilt.toFixed(1)}deg)`
                 }}
-                className={`${idx > 0 ? "-ml-2.5 sm:-ml-1.5" : ""} relative transition-transform duration-150 ${
+                className={`gm-card-fan-btn relative shrink-0 ${
+                  idx > 0 ? "-ml-2.5 sm:-ml-1.5" : ""
+                } ${
                   playable
-                    ? "-translate-y-2.5 cursor-pointer hover:-translate-y-4 active:scale-95"
+                    ? "cursor-pointer hover:-translate-y-4 active:scale-95"
                     : "cursor-default"
                 }`}
               >
@@ -691,7 +697,7 @@ export function CallbreakBoard({
                   size="md"
                   highlighted={playable}
                   dimmed={muted}
-                  dealDelayMs={Math.min(idx * 28, 340)}
+                  dealDelayMs={Math.min(idx * 24, 280)}
                 />
               </button>
             );

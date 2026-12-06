@@ -98,7 +98,7 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
   };
 
   const resetDragEl = (el: HTMLDivElement) => {
-    el.style.transition = "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transition = "transform 260ms cubic-bezier(0.16, 1, 0.3, 1)";
     el.style.transform = el.dataset.restTransform ?? "";
   };
 
@@ -222,7 +222,8 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
                           ? (e) => {
                               const d = dragRef.current;
                               if (!d || d.cardId !== card.id || d.horizontalSwipe) return;
-                              const dx = Math.abs(e.clientX - d.startX);
+                              const rawDx = e.clientX - d.startX;
+                              const dx = Math.abs(rawDx);
                               const dy = e.clientY - d.startY;
                               if (showScrollArrows && dx > 10 && dx > Math.abs(dy)) {
                                 d.horizontalSwipe = true;
@@ -230,19 +231,37 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
                                 resetDragEl(d.el);
                                 return;
                               }
+                              if (dy < -10 && Math.abs(dy) > dx && !e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                try {
+                                  e.currentTarget.setPointerCapture(e.pointerId);
+                                } catch {
+                                  // Ignore unsupported capture environments
+                                }
+                              }
                               d.offsetY = dy;
-                              const liftY = Math.max(-52, Math.min(6, dy));
+                              const liftY = Math.max(-56, Math.min(6, dy));
+                              const shiftX = Math.max(-22, Math.min(22, rawDx * 0.28));
+                              const scale = liftY < -6 ? 1.06 : 1;
                               d.el.style.transform =
-                                liftY !== 0 ? `translate3d(0, ${liftY}px, 0)` : restTransform;
+                                liftY !== 0
+                                  ? `translate3d(${shiftX.toFixed(1)}px, ${liftY}px, 0) scale(${scale})`
+                                  : restTransform;
                             }
                           : undefined
                       }
-                      onPointerUp={() => {
+                      onPointerUp={(e) => {
                         const d = dragRef.current;
                         dragRef.current = null;
+                        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                          try {
+                            e.currentTarget.releasePointerCapture(e.pointerId);
+                          } catch {
+                            // ignore
+                          }
+                        }
                         if (!d) return;
                         resetDragEl(d.el);
-                        if (!d.horizontalSwipe && d.offsetY <= -32 && playable) {
+                        if (!d.horizontalSwipe && d.offsetY <= -30 && playable) {
                           if (onSlidePlay) {
                             onSlidePlay(card);
                           } else {
@@ -255,8 +274,8 @@ export const UnoPlayerHand = memo(function UnoPlayerHand({
                         dragRef.current = null;
                         if (d) resetDragEl(d.el);
                       }}
-                      className={`relative shrink-0 transition-transform duration-150 hover:z-50 ${
-                        showScrollArrows ? "snap-center touch-pan-x" : ""
+                      className={`gm-card-fan-btn relative shrink-0 hover:z-50 ${
+                        showScrollArrows ? "snap-center touch-pan-x" : "touch-none"
                       }`}
                     >
                       <UnoCard3D

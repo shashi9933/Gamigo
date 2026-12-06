@@ -757,7 +757,13 @@ export function App() {
     DEFAULT_GAME_BOARD_THEMES[activeGame];
 
   const isFullStageActive =
-    inGameView && (activeGame === "pocket-tanks" || activeGame === "callbreak");
+    inGameView &&
+    (activeGame === "pocket-tanks" ||
+      activeGame === "callbreak" ||
+      activeGame === "blackjack" ||
+      activeGame === "teenpatti" ||
+      activeGame === "rummy" ||
+      activeGame === "bluff");
 
   return (
     <div
@@ -842,10 +848,27 @@ export function App() {
               setIsFirstTimeRules(false);
               setShowGameRules(true);
             }}
+            rightExtra={
+              <SoundEmoteDock
+                send={send}
+                unreadChat={unreadChat}
+                onOpenChat={openChatDrawer}
+                voice={voice}
+                boardThemeId={currentBoardThemeId}
+                onChangeBoardTheme={handleSelectActiveBoardTheme}
+                canEditTheme={isHost}
+                size="mini"
+                placement="top"
+              />
+            }
           />
           {!isLandscapeMode &&
             activeGame !== "pocket-tanks" &&
-            activeGame !== "callbreak" && (
+            activeGame !== "callbreak" &&
+            activeGame !== "blackjack" &&
+            activeGame !== "teenpatti" &&
+            activeGame !== "rummy" &&
+            activeGame !== "bluff" && (
             <RoomInfoBar
               roomCode={snapshot.roomCode}
               seatedCount={seatedCount}
@@ -956,40 +979,6 @@ export function App() {
       )}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {inGameView && (
-          <div
-            className={
-              (activeGame === "poker" ||
-                activeGame === "uno" ||
-                activeGame === "pocket-tanks" ||
-                activeGame === "callbreak") &&
-              seatedCount <= 4
-                ? activeGame === "pocket-tanks"
-                  ? "pointer-events-none absolute right-2 top-[54px] z-30 flex origin-top-right scale-90 justify-end sm:right-3 sm:top-[62px]"
-                  : "pointer-events-none absolute right-2 top-1.5 z-30 flex justify-end sm:right-3"
-                : "relative z-30 flex w-full shrink-0 items-center justify-end bg-[#170B2B]/70 px-2 pb-1 pt-0.5 sm:px-3"
-            }
-          >
-            <SoundEmoteDock
-              send={send}
-              unreadChat={unreadChat}
-              onOpenChat={openChatDrawer}
-              voice={voice}
-              boardThemeId={currentBoardThemeId}
-              onChangeBoardTheme={handleSelectActiveBoardTheme}
-              canEditTheme={isHost}
-              size={
-                activeGame === "ludo" ||
-                activeGame === "snakes" ||
-                activeGame === "crossplay"
-                  ? "mini"
-                  : "compact"
-              }
-              placement="top"
-            />
-          </div>
-        )}
-
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center p-6">

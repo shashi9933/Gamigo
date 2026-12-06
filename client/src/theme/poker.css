@@ -50,61 +50,58 @@
 @keyframes gmPokerCardDealSlow {
   0% {
     opacity: 0;
-    transform: translate3d(-64px, -18px, 0) scale(0.76) rotate(-14deg);
-  }
-  65% {
-    opacity: 1;
-    transform: translate3d(3px, -2px, 0) scale(1.04) rotate(1deg);
+    transform: translate3d(0, -28px, 0) scale(0.9);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-poker-card-deal {
-  animation: gmPokerCardDealSlow 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gmPokerCardDealSlow 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 @keyframes gmPokerCardFlipReveal {
   0% {
-    opacity: 0.7;
-    transform: perspective(600px) rotateY(-90deg) scale(0.92);
-  }
-  55% {
-    opacity: 1;
-    transform: perspective(600px) rotateY(8deg) scale(1.06);
+    opacity: 0.75;
+    transform: perspective(700px) rotateY(-88deg) scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: perspective(600px) rotateY(0deg) scale(1);
+    transform: perspective(700px) rotateY(0deg) scale(1);
   }
 }
 
 .animate-poker-card-flip {
-  animation: gmPokerCardFlipReveal 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gmPokerCardFlipReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 @keyframes gmPokerCardDealFlip {
   0% {
     opacity: 0;
-    transform: perspective(640px) translate3d(-34px, -16px, 0) rotateY(155deg) scale(0.8);
-  }
-  55% {
-    opacity: 1;
-    transform: perspective(640px) translate3d(2px, -3px, 0) rotateY(-12deg) scale(1.05);
+    transform: perspective(720px) translate3d(-18px, -22px, 0) rotateY(145deg) scale(0.86);
   }
   100% {
     opacity: 1;
-    transform: perspective(640px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
+    transform: perspective(720px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
   }
 }
 
 .animate-poker-card-deal-flip {
-  animation: gmPokerCardDealFlip 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gmPokerCardDealFlip 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.gm-card-fan-btn {
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 220ms ease;
+  will-change: transform;
+  transform-origin: center bottom;
 }
 
 @keyframes gmPokerPotChipSlide {

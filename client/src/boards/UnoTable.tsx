@@ -169,7 +169,7 @@ export function UnoTable({
       <ArenaBackground theme={boardTheme} />
 
       {/* Center Horizontal Oval Table + Equal-Spaced Players Stage */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-8 sm:pt-9">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-2 sm:pt-3">
         <div className="uno-3d-stage relative mx-auto min-h-[192px] w-full max-w-[1140px] flex-1">
           <Uno3DTable
             state={state}

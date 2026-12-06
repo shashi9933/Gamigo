@@ -104,11 +104,11 @@ export function BluffBoard({
     : null;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
       {/* Center Table */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-8">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-2">
         <div className="poker-3d-stage relative mx-auto min-h-[210px] w-full max-w-[1080px] flex-1">
           {/* Felt Oval */}
           <div
@@ -135,9 +135,24 @@ export function BluffBoard({
               </div>
 
               {state.pileCount > 0 ? (
-                <div className="flex items-center -space-x-4 py-1">
-                  {Array.from({ length: Math.min(4, state.pileCount) }).map((_, i) => (
-                    <PokerCard key={i} card={null} size="sm" />
+                <div className="flex items-center -space-x-3.5 py-1.5">
+                  {Array.from({ length: Math.min(5, state.pileCount) }).map((_, i) => (
+                    <PokerCard
+                      key={`pile_${i}`}
+                      card={null}
+                      size="sm"
+                      angleClass={
+                        i === 0
+                          ? "-rotate-12"
+                          : i === 1
+                            ? "-rotate-6"
+                            : i === 3
+                              ? "rotate-6"
+                              : i === 4
+                                ? "rotate-12"
+                                : ""
+                      }
+                    />
                   ))}
                 </div>
               ) : (
@@ -277,20 +292,27 @@ export function BluffBoard({
           </div>
         )}
 
-        <div className="no-scrollbar flex items-end justify-start gap-1.5 overflow-x-auto px-2 pb-1 pt-2 sm:justify-center">
-          {state.myHand.map((card) => {
+        <div className="no-scrollbar flex items-end justify-start overflow-x-auto px-3 pb-1 pt-3 sm:justify-center">
+          {state.myHand.map((card, idx) => {
             const selected = selectedCards.includes(card);
+            const tilt = (idx - (state.myHand.length - 1) / 2) * 1.4;
             return (
               <button
                 key={card}
                 type="button"
                 disabled={!isMyTurn}
                 onClick={() => toggleCard(card)}
-                className={`shrink-0 transition-transform duration-150 ${
-                  selected ? "-translate-y-3 ring-2 ring-[#FFD43B] rounded-xl" : "hover:-translate-y-1"
-                }`}
+                style={{
+                  zIndex: selected ? 40 : idx + 1,
+                  transform: selected
+                    ? "translate3d(0, -14px, 0) scale(1.06)"
+                    : `rotate(${tilt.toFixed(1)}deg)`
+                }}
+                className={`gm-card-fan-btn relative shrink-0 ${
+                  idx > 0 ? "-ml-2 sm:-ml-1.5" : ""
+                } ${isMyTurn ? "cursor-pointer hover:-translate-y-2.5" : "cursor-default"}`}
               >
-                <PokerCard card={card} size="md" highlighted={selected} />
+                <PokerCard card={card} size="md" highlighted={selected} dealDelayMs={Math.min(idx * 22, 220)} />
               </button>
             );
           })}

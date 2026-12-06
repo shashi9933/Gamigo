@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Info, Maximize2, Minimize2, Monitor, MoreVertical, RotateCw, Settings, Smartphone } from "lucide-react";
 import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { Modal } from "../../common/Modal";
@@ -15,6 +15,7 @@ interface GameHeaderProps {
   onLeaveRoom: () => void;
   onOpenSettings: () => void;
   onOpenRules?: () => void;
+  rightExtra?: ReactNode;
 }
 
 export function GameHeader({
@@ -28,7 +29,8 @@ export function GameHeader({
   onBackToLobby,
   onLeaveRoom,
   onOpenSettings,
-  onOpenRules
+  onOpenRules,
+  rightExtra
 }: GameHeaderProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -103,7 +105,9 @@ export function GameHeader({
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {rightExtra}
+
           {showLandscapeToggle && (
             <div className="relative flex items-center gap-1">
               {onChangeOrientation && (
@@ -218,7 +222,13 @@ export function GameHeader({
               <MoreVertical className="h-4 w-4" />
             </button>
             {showMoreMenu && (
-              <div className="glass-panel absolute right-0 top-10 z-50 w-44 rounded-2xl border border-white/15 bg-[#1C0B36] p-2 shadow-2xl">
+              <>
+                <div
+                  onPointerDown={() => setShowMoreMenu(false)}
+                  className="fixed inset-0 z-40"
+                  aria-hidden="true"
+                />
+                <div className="glass-panel absolute right-0 top-10 z-50 w-44 rounded-2xl border border-white/15 bg-[#1C0B36] p-2 shadow-2xl">
                 <div className="mb-1.5 flex items-center justify-between rounded-xl bg-white/5 px-2.5 py-1.5">
                   <span className="text-[11px] font-bold text-[#D8C9EA]">Coins</span>
                   <span className="text-xs font-black text-[#FFD43B]">
@@ -249,7 +259,8 @@ export function GameHeader({
                   <Settings className="h-3.5 w-3.5 text-cyan-300" />
                   <span>Settings</span>
                 </button>
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>
