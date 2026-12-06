@@ -85,8 +85,8 @@ export function TeenPattiBoard({
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-2">
-        <div className="poker-3d-stage relative mx-auto min-h-[210px] w-full max-w-[1080px] flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1 pt-1">
+        <div className="poker-3d-stage relative mx-auto min-h-[130px] w-full max-w-[1080px] flex-1">
           <div
             style={{
               left: "50%",
@@ -95,7 +95,7 @@ export function TeenPattiBoard({
               "--poker-rim-border": boardTheme.tableRimBorder,
               "--poker-rim-glow": boardTheme.tableRimShadow
             } as React.CSSProperties}
-            className="poker-oval-table absolute z-10 flex h-[56%] min-h-[140px] max-h-[340px] w-[62%] min-w-[210px] max-w-[640px] flex-col items-center justify-center rounded-[999px] px-4 text-center"
+            className="poker-oval-table absolute z-10 flex h-[54%] min-h-[108px] max-h-[340px] w-[62%] min-w-[205px] max-w-[640px] flex-col items-center justify-center rounded-[999px] px-4 text-center"
           >
             <div style={{ transform: "translateZ(20px) rotateX(-12deg)" }} className="flex flex-col items-center space-y-1">
               <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-3 py-0.5 text-xs font-black text-[#FFD43B] ring-1 ring-[#FFD43B]/45">

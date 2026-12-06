@@ -108,8 +108,8 @@ export function BluffBoard({
       <ArenaBackground theme={boardTheme} />
 
       {/* Center Table */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1.5 pt-2">
-        <div className="poker-3d-stage relative mx-auto min-h-[210px] w-full max-w-[1080px] flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-2 pb-1 pt-1">
+        <div className="poker-3d-stage relative mx-auto min-h-[130px] w-full max-w-[1080px] flex-1">
           {/* Felt Oval */}
           <div
             style={{
@@ -119,7 +119,7 @@ export function BluffBoard({
               "--poker-rim-border": boardTheme.tableRimBorder,
               "--poker-rim-glow": boardTheme.tableRimShadow
             } as React.CSSProperties}
-            className="poker-oval-table absolute z-10 flex h-[54%] min-h-[128px] max-h-[340px] w-[58%] min-w-[196px] max-w-[620px] flex-col items-center justify-center rounded-[999px] px-4 py-2 text-center"
+            className="poker-oval-table absolute z-10 flex h-[52%] min-h-[106px] max-h-[340px] w-[58%] min-w-[196px] max-w-[620px] flex-col items-center justify-center rounded-[999px] px-4 py-2 text-center"
           >
             <div style={{ transform: "translateZ(20px) rotateX(-12deg)" }} className="flex flex-col items-center gap-1.5">
               <div className="flex items-center gap-2">

@@ -207,3 +207,49 @@
     inset 0 -10px 24px rgba(0, 0, 0, 0.55),
     0 14px 36px rgba(0, 0, 0, 0.65);
 }
+
+@media (max-height: 520px) {
+  .poker-oval-table {
+    transform: translate(-50%, -50%) perspective(920px) rotateX(12deg);
+    border-width: 5px;
+    box-shadow:
+      0 7px 0 #38180a,
+      0 11px 0 rgba(14, 4, 28, 0.88),
+      0 0 0 2px var(--poker-rim-border, #FFD43B),
+      0 0 24px var(--poker-rim-glow, rgba(255, 158, 36, 0.35)),
+      0 14px 30px rgba(0, 0, 0, 0.72),
+      inset 0 4px 16px rgba(189, 131, 255, 0.32),
+      inset 0 -8px 20px rgba(10, 0, 26, 0.72);
+  }
+}
+
+.gm-domino-3d {
+  box-shadow:
+    0 4px 0 #cbd5e1,
+    0 7px 14px rgba(0, 0, 0, 0.52),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+@keyframes gmDominoDrop {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) translate3d(0, -18px, 18px) scale(0.84) rotateX(16deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) translate3d(0, 0, 0) scale(1) rotateX(0deg);
+  }
+}
+
+.animate-gm-domino-drop {
+  animation: gmDominoDrop 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gm-board-3d-frame {
+  transform: perspective(1000px) rotateX(4deg);
+  box-shadow:
+    0 10px 0 rgba(15, 7, 30, 0.92),
+    0 20px 38px rgba(0, 0, 0, 0.72),
+    inset 0 2px 3px rgba(255, 255, 255, 0.24);
+}

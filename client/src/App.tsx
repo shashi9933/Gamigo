@@ -1544,7 +1544,7 @@ export function App() {
 
       <FloatingReactions reactions={reactions} />
 
-      {!showChat && (
+      {inGameView && !showChat && (
         <SoundEmoteDock
           send={send}
           unreadChat={unreadChat}
@@ -1556,7 +1556,7 @@ export function App() {
         />
       )}
 
-      {appUpdateReady && (
+      {!inGameView && appUpdateReady && (
         <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2">
           <button
             type="button"

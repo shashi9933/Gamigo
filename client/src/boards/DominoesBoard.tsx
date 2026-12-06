@@ -13,6 +13,7 @@ import {
 import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { TurnTimer } from "../components/gameplay/shared/TurnTimer";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
+import "../theme/poker.css";
 
 interface DominoesBoardProps {
   state: DominoPublicState;
@@ -145,11 +146,11 @@ export function DominoesBoard({
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#0F172A]">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#0F172A]">
       <ArenaBackground theme={boardTheme} />
 
       {/* Top Opponents & Timer */}
-      <div className="relative z-10 mx-auto flex w-full max-w-lg flex-wrap items-center justify-between gap-2 px-3 pt-2">
+      <div className="relative z-10 mx-auto flex w-full max-w-2xl shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 pt-1">
         <div className="flex flex-wrap gap-1.5">
           {state.playerOrder.map((pid) => {
             const pl = players.find((p) => p.id === pid);
@@ -191,25 +192,31 @@ export function DominoesBoard({
         />
       </div>
 
-      {/* Table Chain */}
-      <div className="relative z-10 mx-auto my-2 flex w-full max-w-lg flex-1 flex-col items-center justify-center px-3">
-        <div className="flex w-full flex-col items-center rounded-2xl border border-emerald-400/35 bg-[#064E3B]/75 p-3 shadow-inner">
-          <div className="mb-2 flex w-full items-center justify-between text-[11px] font-extrabold text-emerald-100">
-            <span>Left End: {state.leftEnd ?? "—"}</span>
-            <span>Boneyard: {state.boneyardCount}</span>
-            <span>Right End: {state.rightEnd ?? "—"}</span>
+      {/* 3D Wooden-Rail Felt Domino Table */}
+      <div className="relative z-10 mx-auto my-1 flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center justify-center px-2.5">
+        <div
+          style={{
+            background: boardTheme.tableFeltBg,
+            transform: "perspective(900px) rotateX(6deg)"
+          }}
+          className="cb-table-rail flex w-full flex-col items-center rounded-[28px] border-[5px] border-[#613419] p-2.5 shadow-2xl sm:p-3.5"
+        >
+          <div className="mb-1.5 flex w-full items-center justify-between text-[10.5px] font-black text-emerald-100">
+            <span className="rounded-full bg-black/35 px-2 py-0.5">Left: {state.leftEnd ?? "—"}</span>
+            <span className="rounded-full bg-black/35 px-2 py-0.5 text-[#FFD43B]">Boneyard: {state.boneyardCount}</span>
+            <span className="rounded-full bg-black/35 px-2 py-0.5">Right: {state.rightEnd ?? "—"}</span>
           </div>
 
-          <div className="flex max-h-44 w-full flex-wrap items-center justify-center gap-1.5 overflow-y-auto py-2">
+          <div className="flex max-h-36 w-full flex-wrap items-center justify-center gap-1.5 overflow-y-auto py-1.5">
             {state.chain.length === 0 ? (
-              <p className="text-xs font-bold text-emerald-200/80">
+              <p className="text-xs font-bold text-emerald-100/85">
                 Table is empty — play any domino to start!
               </p>
             ) : (
               state.chain.map((tile, idx) => (
                 <div
                   key={`${tile.id}_${idx}`}
-                  className="flex items-center rounded-lg border border-slate-300 bg-[#FEFCE8] px-1 py-0.5 shadow"
+                  className="gm-domino-3d animate-gm-domino-drop flex items-center rounded-lg border border-slate-300 bg-[#FEFCE8] px-1 py-0.5"
                 >
                   <PipFace value={tile.a} compact />
                   <div className="mx-0.5 h-5 w-[1.5px] bg-slate-400" />
@@ -255,9 +262,9 @@ export function DominoesBoard({
       </div>
 
       {/* Viewer Hand */}
-      <div className="relative z-10 mx-auto w-full max-w-lg px-3 pb-3">
-        <div className="rounded-2xl border border-white/15 bg-slate-900/95 p-2.5 shadow-xl">
-          <div className="mb-2 flex items-center justify-between">
+      <div className="gm-card-bottom-dock relative z-10 mx-auto w-full max-w-2xl shrink-0 px-2.5 pb-2">
+        <div className="rounded-2xl border border-white/15 bg-slate-900/95 p-2 shadow-xl">
+          <div className="mb-1.5 flex items-center justify-between">
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-200">
               Your Dominoes ({state.myHand.length})
             </span>
@@ -301,7 +308,7 @@ export function DominoesBoard({
                   disabled={!playable}
                   onClick={() => handleTileTap(tile)}
                   aria-label={`Domino ${tile.a}-${tile.b}`}
-                  className={`flex flex-col items-center rounded-xl border-2 bg-[#FEFCE8] p-1 transition-transform ${
+                  className={`gm-domino-3d flex flex-col items-center rounded-xl border-2 bg-[#FEFCE8] p-1 transition-transform ${
                     isSelected
                       ? "-translate-y-2 border-amber-400 ring-2 ring-amber-300"
                       : playable

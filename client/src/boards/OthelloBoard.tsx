@@ -128,7 +128,7 @@ export function OthelloBoard({
         style={{ width: "min(94vw, 400px, calc(100dvh - 225px))" }}
         className="relative z-10 mx-auto my-1 flex flex-col items-center px-2"
       >
-        <div className="w-full rounded-2xl border-[4px] border-emerald-400/50 bg-[#065F46] p-2 shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
+        <div className="gm-board-3d-frame w-full rounded-2xl border-[4px] border-emerald-400/50 bg-[#065F46] p-2">
           <div className="grid grid-cols-8 gap-1">
             {state.board.map((row, r) =>
               row.map((cell, c) => {

@@ -120,14 +120,14 @@ export function BattleshipBoard({
       </div>
 
       {/* Main Content */}
-      <div
-        style={{ width: "min(94vw, 420px, calc(100dvh - 240px))" }}
-        className="relative z-10 mx-auto my-1 flex flex-col items-center gap-2 px-2"
-      >
+      <div className="relative z-10 mx-auto my-1 flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center justify-center gap-1.5 px-2.5 overflow-hidden">
         {state.phase === "setup" ? (
-          <div className="w-full rounded-2xl border border-sky-400/45 bg-slate-900/95 p-3 shadow-2xl">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-black uppercase tracking-wider text-sky-300">
+          <div
+            style={{ width: "min(92vw, 390px, calc(100dvh - 230px))" }}
+            className="gm-board-3d-frame rounded-2xl border-2 border-sky-400/50 bg-slate-900/95 p-2.5 shadow-2xl"
+          >
+            <div className="mb-1.5 flex items-center justify-between">
+              <p className="text-[11px] font-black uppercase tracking-wider text-sky-300">
                 Deploy Your Fleet (8×8)
               </p>
               <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200">
@@ -153,7 +153,7 @@ export function BattleshipBoard({
                 })
               )}
             </div>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-2.5 flex gap-2">
               <button
                 type="button"
                 disabled={isReady}
@@ -161,7 +161,7 @@ export function BattleshipBoard({
                   triggerHaptic(8);
                   sendGameAction({ type: "randomize_fleet" });
                 }}
-                className="flex-1 rounded-xl border border-sky-400/50 bg-slate-800 py-2 text-xs font-extrabold text-sky-200 disabled:opacity-50"
+                className="flex-1 rounded-xl border border-sky-400/50 bg-slate-800 py-1.5 text-xs font-extrabold text-sky-200 disabled:opacity-50"
               >
                 🔀 Shuffle Fleet
               </button>
@@ -172,25 +172,28 @@ export function BattleshipBoard({
                   triggerHaptic(14);
                   sendGameAction({ type: "confirm_fleet" });
                 }}
-                className="flex-1 rounded-xl bg-emerald-500 py-2 text-xs font-black text-slate-950 shadow-lg disabled:opacity-50"
+                className="flex-1 rounded-xl bg-emerald-500 py-1.5 text-xs font-black text-slate-950 shadow-lg disabled:opacity-50"
               >
                 {isReady ? "Waiting Opponent…" : "✅ Battle Ready"}
               </button>
             </div>
           </div>
         ) : (
-          <>
+          <div className="grid w-full items-center justify-items-center gap-2 sm:grid-cols-[1.25fr_0.9fr] landscape:grid-cols-[1.25fr_0.9fr]">
             {/* Enemy Attack Radar */}
-            <div className="w-full rounded-2xl border border-rose-400/45 bg-slate-900/95 p-2.5 shadow-xl">
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-rose-300">
-                  🎯 Enemy Waters {isMyTurn ? "(Tap to Fire!)" : ""}
+            <div
+              style={{ width: "min(86vw, 320px, calc(100dvh - 285px))" }}
+              className="gm-board-3d-frame rounded-2xl border-2 border-rose-400/50 bg-slate-900/95 p-2 shadow-xl sm:!w-[min(46vw,340px,calc(100dvh-185px))] landscape:!w-[min(46vw,340px,calc(100dvh-185px))]"
+            >
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-[10.5px] font-black uppercase tracking-wider text-rose-300">
+                  🎯 Enemy Radar {isMyTurn ? "(Tap!)" : ""}
                 </span>
                 <span className="text-[10px] font-bold text-slate-300">
-                  Sunk: {state.opponentSunkShips.length} / {state.myFleet.length}
+                  Sunk: {state.opponentSunkShips.length}/{state.myFleet.length}
                 </span>
               </div>
-              <div className="grid grid-cols-8 gap-1">
+              <div className="grid grid-cols-8 gap-0.5 sm:gap-1">
                 {state.myShots.map((row, r) =>
                   row.map((shot, c) => {
                     const canFire = isMyTurn && shot === 0;
@@ -205,7 +208,7 @@ export function BattleshipBoard({
                           sendGameAction({ type: "fire", row: r, col: c });
                         }}
                         aria-label={`Fire ${COLS[c]}${r + 1}`}
-                        className={`flex aspect-square items-center justify-center rounded-md text-xs font-black transition-transform ${
+                        className={`flex aspect-square items-center justify-center rounded text-[11px] font-black transition-transform ${
                           shot === 2
                             ? "bg-rose-600 text-white shadow-[0_0_10px_rgba(244,63,94,0.65)]"
                             : shot === 1
@@ -223,9 +226,9 @@ export function BattleshipBoard({
               </div>
             </div>
 
-            {/* Compact My Fleet Status */}
-            <div className="w-full rounded-xl border border-sky-400/30 bg-slate-900/90 p-2">
-              <div className="flex items-center justify-between gap-2">
+            {/* Compact My Fleet Status + Mini Board */}
+            <div className="flex w-full max-w-[340px] items-center justify-between gap-2 rounded-xl border border-sky-400/35 bg-slate-900/90 p-2 sm:flex-col landscape:flex-col">
+              <div className="flex min-w-0 flex-1 flex-col gap-1 sm:w-full landscape:w-full">
                 <span className="text-[10px] font-black uppercase tracking-wider text-sky-300">
                   🛡️ Your Fleet
                 </span>
@@ -233,7 +236,7 @@ export function BattleshipBoard({
                   {state.myFleet.map((ship) => (
                     <span
                       key={ship.id}
-                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                      className={`rounded-full px-1.5 py-0.5 text-[8.5px] font-bold ${
                         ship.sunk
                           ? "bg-rose-500/30 text-rose-200 line-through"
                           : "bg-sky-500/20 text-sky-200"
@@ -244,7 +247,7 @@ export function BattleshipBoard({
                   ))}
                 </div>
               </div>
-              <div className="mt-1.5 grid max-w-[200px] mx-auto grid-cols-8 gap-0.5">
+              <div className="grid w-[108px] shrink-0 grid-cols-8 gap-0.5 sm:w-[156px] landscape:w-[140px]">
                 {Array.from({ length: 8 }).map((_, r) =>
                   Array.from({ length: 8 }).map((__, c) => {
                     const ship = myShipCells.get(`${r}_${c}`);
@@ -252,7 +255,7 @@ export function BattleshipBoard({
                     return (
                       <div
                         key={`my_${r}_${c}`}
-                        className={`flex aspect-square items-center justify-center rounded-[3px] text-[8px] ${
+                        className={`flex aspect-square items-center justify-center rounded-[2px] text-[7px] ${
                           oppShot === 2
                             ? "bg-rose-600 text-white"
                             : ship
@@ -269,10 +272,10 @@ export function BattleshipBoard({
                 )}
               </div>
             </div>
-          </>
+          </div>
         )}
 
-        <p className="rounded-full bg-slate-900/90 px-3.5 py-1 text-xs font-bold text-sky-100 ring-1 ring-white/15">
+        <p className="max-w-[92vw] truncate rounded-full bg-slate-900/90 px-3 py-0.5 text-[11px] font-bold text-sky-100 ring-1 ring-white/15">
           {state.lastEvent}
         </p>
       </div>

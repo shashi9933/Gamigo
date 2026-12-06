@@ -94,145 +94,138 @@ export function BlackjackBoard({
         />
       </div>
 
-      {/* 3D Oval Casino Table Stage */}
-      <div className="poker-3d-stage relative min-h-0 flex-1 w-full overflow-hidden">
-        {/* 3D Perspective Oval Felt */}
+      {/* 3D Oval Casino Table Stage — Dealer on Felt, Player Hands Cleanly Framed Below */}
+      <div className="poker-3d-stage relative flex min-h-0 flex-1 w-full flex-col items-center justify-between gap-1.5 overflow-hidden px-2 py-1 sm:gap-2 sm:px-4 sm:py-2">
+        {/* 3D Perspective Dealer Oval */}
         <div
           style={
             {
-              left: "50%",
-              top: "50%",
               background: boardTheme.tableFeltBg,
+              boxShadow:
+                "0 8px 0 #38180a, 0 0 0 2.5px var(--poker-rim-border, #FFD43B), 0 18px 38px rgba(0,0,0,0.72), inset 0 6px 20px rgba(255,255,255,0.16), inset 0 -12px 24px rgba(0,0,0,0.65)",
               "--poker-rim-border": boardTheme.tableRimBorder,
-              "--poker-rim-glow": boardTheme.tableRimShadow
+              transform: "perspective(920px) rotateX(12deg)"
             } as React.CSSProperties
           }
-          className="poker-oval-table absolute z-10 flex h-[78%] min-h-[240px] max-h-[460px] w-[90%] min-w-[280px] max-w-[820px] flex-col items-center justify-between rounded-[999px] px-4 py-4 transition-[background,box-shadow] duration-300 sm:px-8 sm:py-5"
+          className="relative z-10 flex w-[min(94vw,740px)] shrink-0 flex-col items-center justify-center gap-1 rounded-[999px] border-[5px] border-[#592b18] px-4 py-2 transition-[background,box-shadow] duration-300 sm:gap-1.5 sm:border-[6px] sm:px-8 sm:py-3"
         >
           {/* Inner casino arc trim */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-2.5 rounded-[999px] border border-[#FFD43B]/25 bg-[radial-gradient(ellipse_at_50%_38%,rgba(255,255,255,0.12),transparent_70%)] shadow-inner sm:inset-3.5"
+            className="pointer-events-none absolute inset-2 rounded-[999px] border border-[#FFD43B]/25 bg-[radial-gradient(ellipse_at_50%_38%,rgba(255,255,255,0.12),transparent_70%)] shadow-inner"
           />
 
           {/* Top Dealer Zone */}
-          <div
-            style={{ transform: "translateZ(18px) rotateX(-12deg)" }}
-            className="relative z-10 flex flex-col items-center"
-          >
-            <div className="flex items-center gap-2 rounded-full border border-[#00D9A0]/45 bg-[#04241B]/90 px-3 py-0.5 shadow">
-              <span className="text-[10.5px] font-black uppercase tracking-wider text-[#6EE7B7]">
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="flex items-center gap-2 rounded-full border border-[#00D9A0]/45 bg-[#04241B]/90 px-2.5 py-0.5 shadow">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[#6EE7B7]">
                 Dealer {state.dealerTotal !== null ? `· ${state.dealerTotal}` : ""}
               </span>
             </div>
-            <div className="mt-1.5 flex min-h-[62px] items-center justify-center -space-x-1.5">
+            <div className="mt-1 flex min-h-[46px] items-center justify-center -space-x-1.5 sm:min-h-[56px]">
               {state.dealerCards.length > 0 ? (
                 state.dealerCards.map((c, idx) => (
                   <PokerCard
                     key={`dealer_${state.roundNumber}_${idx}`}
                     card={c}
-                    size="md"
+                    size="sm"
                     showdownReveal={state.phase !== "playing" && idx === 1}
                     flipDeal={Boolean(c) && idx !== 1}
                     dealDelayMs={idx * 90}
                   />
                 ))
               ) : (
-                <span className="py-3 text-xs font-bold text-white/65">
+                <span className="py-2 text-[11px] font-bold text-white/75">
                   Place chip bets to deal cards...
                 </span>
               )}
             </div>
           </div>
 
-          {/* Center Blackjack Felt Watermark */}
-          <div
-            style={{ transform: "translateZ(12px) rotateX(-12deg)" }}
-            className="pointer-events-none relative z-10 flex flex-col items-center"
-          >
-            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-[#FFD43B]/40 sm:text-xs">
+          {/* Center Blackjack Felt Watermark & Event */}
+          <div className="pointer-events-none relative z-10 flex flex-col items-center text-center">
+            <span className="hidden text-[9.5px] font-black uppercase tracking-[0.22em] text-[#FFD43B]/45 sm:inline">
               BLACKJACK PAYS 3 TO 2
             </span>
-            <span className="mt-0.5 rounded-full bg-black/35 px-3 py-0.5 text-[11px] font-extrabold text-[#E9D5FF]">
+            <span className="max-w-[82vw] truncate rounded-full bg-black/40 px-2.5 py-0.5 text-[10px] font-extrabold text-[#E9D5FF] sm:text-[11px]">
               {state.lastEvent}
             </span>
           </div>
+        </div>
 
-          {/* Player Hands Perched Along Lower 3D Felt */}
-          <div
-            style={{ transform: "translateZ(18px) rotateX(-12deg)" }}
-            className="relative z-10 flex flex-wrap items-end justify-center gap-2.5 sm:gap-4"
-          >
-            {state.playerOrder.map((pid) => {
-              const pl = players.find((p) => p.id === pid);
-              const ps = state.players[pid]!;
-              const evalP = ps.cards.length > 0 ? scoreBlackjackHand(ps.cards) : null;
-              const badge = ps.outcome ? OUTCOME_BADGE[ps.outcome] : null;
-              const active =
-                (state.phase === "playing" && currentTurnId === pid) ||
-                (state.phase === "betting" && ps.bet === 0);
+        {/* Player Hands Strip Cleanly Below Felt (Zero Felt Overlap or Bottom Clipping) */}
+        <div className="relative z-20 flex min-h-0 w-full max-w-4xl flex-1 flex-wrap items-center justify-center gap-2 overflow-y-auto px-1 py-0.5 sm:gap-3">
+          {state.playerOrder.map((pid) => {
+            const pl = players.find((p) => p.id === pid);
+            const ps = state.players[pid]!;
+            const evalP = ps.cards.length > 0 ? scoreBlackjackHand(ps.cards) : null;
+            const badge = ps.outcome ? OUTCOME_BADGE[ps.outcome] : null;
+            const active =
+              (state.phase === "playing" && currentTurnId === pid) ||
+              (state.phase === "betting" && ps.bet === 0);
 
-              return (
-                <div
-                  key={pid}
-                  className={`flex min-w-[126px] flex-col items-center rounded-2xl border px-2.5 py-1.5 shadow-lg backdrop-blur transition-all duration-200 ${
-                    active
-                      ? "border-[#FFD43B] bg-[#261144]/95 ring-2 ring-[#FFD43B]/60 scale-[1.03]"
-                      : "border-white/15 bg-[#120724]/85"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <GamePlayerAvatar
-                      name={pid === viewerId ? "You" : pl?.name ?? pid}
-                      avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl, players)}
-                      isActive={active}
-                      isWinner={ps.outcome === "win" || ps.outcome === "blackjack"}
-                      isSpeaking={voiceSpeakingIds.includes(pid)}
-                      voiceState={resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds)}
-                      size="sm"
-                      hideName
-                    />
-                    <div className="leading-tight">
-                      <p className="max-w-[74px] truncate text-[11px] font-black text-white">
-                        {pid === viewerId ? "You" : pl?.name ?? pid}
-                      </p>
-                      <p className="font-mono text-[10px] font-black text-[#FFD43B]">
-                        ${ps.bankroll}
-                        {ps.bet > 0 ? ` · Bet $${ps.bet}` : ""}
-                      </p>
-                    </div>
+            return (
+              <div
+                key={pid}
+                className={`flex min-w-[116px] flex-col items-center rounded-2xl border px-2 py-1.5 shadow-lg backdrop-blur transition-all duration-200 sm:min-w-[132px] sm:px-2.5 ${
+                  active
+                    ? "border-[#FFD43B] bg-[#261144]/95 ring-2 ring-[#FFD43B]/65"
+                    : "border-white/15 bg-[#120724]/88"
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <GamePlayerAvatar
+                    name={pid === viewerId ? "You" : pl?.name ?? pid}
+                    avatarUrl={resolvePlayerAvatarUrl(pid, viewerId, viewerAvatarUrl, players)}
+                    isActive={active}
+                    isWinner={ps.outcome === "win" || ps.outcome === "blackjack"}
+                    isSpeaking={voiceSpeakingIds.includes(pid)}
+                    voiceState={resolveAvatarVoiceState(pid, voicePeerIds, voiceMutedIds)}
+                    size="sm"
+                    hideName
+                  />
+                  <div className="leading-tight">
+                    <p className="max-w-[68px] truncate text-[10.5px] font-black text-white">
+                      {pid === viewerId ? "You" : pl?.name ?? pid}
+                    </p>
+                    <p className="font-mono text-[9.5px] font-black text-[#FFD43B]">
+                      ${ps.bankroll}
+                      {ps.bet > 0 ? ` · $${ps.bet}` : ""}
+                    </p>
                   </div>
+                </div>
 
-                  {ps.cards.length > 0 && (
-                    <div className="mt-1.5 flex items-center -space-x-2">
-                      {ps.cards.map((c, i) => (
-                        <PokerCard
-                          key={`${pid}_${state.roundNumber}_${i}`}
-                          card={c}
-                          size="sm"
-                          flipDeal
-                          dealDelayMs={i * 75}
-                        />
-                      ))}
-                    </div>
-                  )}
+                {ps.cards.length > 0 && (
+                  <div className="mt-1 flex items-center -space-x-2">
+                    {ps.cards.map((c, i) => (
+                      <PokerCard
+                        key={`${pid}_${state.roundNumber}_${i}`}
+                        card={c}
+                        size="xs"
+                        flipDeal
+                        dealDelayMs={i * 75}
+                      />
+                    ))}
+                  </div>
+                )}
 
+                {(evalP || badge) && (
                   <div className="mt-1 flex items-center gap-1">
                     {evalP && (
-                      <span className="rounded-full bg-black/60 px-2 py-0.5 font-mono text-[10px] font-black text-white">
+                      <span className="rounded-full bg-black/65 px-2 py-0.5 font-mono text-[9.5px] font-black text-white">
                         {evalP.total}
                       </span>
                     )}
                     {badge && (
-                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${badge.cls}`}>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[8.5px] font-black ${badge.cls}`}>
                         {badge.label}
                       </span>
                     )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, Maximize2, Minimize2, Monitor, MoreVertical, RotateCw, Settings, Smartphone } from "lucide-react";
+import { ArrowLeft, BookOpen, Maximize2, Minimize2, Monitor, MoreVertical, Settings, Smartphone } from "lucide-react";
 import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { Modal } from "../../common/Modal";
 
@@ -161,21 +161,18 @@ export function GameHeader({
               <button
                 type="button"
                 onClick={() => void toggleLandscapeFullscreen()}
-                className={`flex h-8 w-8 items-center justify-center gap-1 rounded-full border text-[11px] font-extrabold transition active:scale-90 sm:h-9 sm:w-auto sm:px-2.5 ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full border text-[11px] font-extrabold transition active:scale-90 sm:h-9 sm:w-9 ${
                   isFullscreen
                     ? "border-[#19E58B]/60 bg-[#19E58B]/20 text-[#19E58B]"
                     : "border-[#BD83FF]/30 bg-[#34145B]/85 text-white"
                 }`}
-                title={isFullscreen ? "Exit fullscreen" : "Maximize screen space"}
-                aria-label={isFullscreen ? "Exit fullscreen" : "Maximize screen space"}
+                title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-3.5 w-3.5" />
                 ) : (
-                  <>
-                    <RotateCw className="h-3.5 w-3.5 text-[#FFD43B]" />
-                    <Maximize2 className="hidden h-3 w-3 text-[#BD83FF] sm:block" />
-                  </>
+                  <Maximize2 className="h-3.5 w-3.5 text-[#BD83FF]" />
                 )}
               </button>
             </div>

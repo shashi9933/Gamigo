@@ -120,7 +120,7 @@ export function SoundEmoteDock({
         }
         className={
           floatingBottomRight
-            ? "pointer-events-auto fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-[45] flex touch-none items-center gap-1 rounded-full border border-white/25 bg-[#1B0A36]/95 px-1.5 py-1 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md"
+            ? "pointer-events-auto fixed bottom-[max(0.55rem,env(safe-area-inset-bottom))] right-2.5 z-[45] flex touch-none items-center gap-1 rounded-full border border-white/25 bg-[#1B0A36]/92 px-1 py-0.5 shadow-[0_8px_22px_rgba(0,0,0,0.62)] backdrop-blur-md"
             : "pointer-events-auto relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/95 px-1 py-0.5 shadow-lg"
         }
       >
@@ -130,7 +130,7 @@ export function SoundEmoteDock({
             title="Drag to reposition"
             aria-hidden="true"
           >
-            <GripVertical className="h-3.5 w-3.5" />
+            <GripVertical className="h-3 w-3" />
           </span>
         )}
 
@@ -141,8 +141,8 @@ export function SoundEmoteDock({
             triggerHaptic(10);
             setDrawerOpen((v) => !v);
           }}
-          className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border text-xs font-extrabold transition active:scale-95 ${
-            isMini ? "px-2" : "px-2.5"
+          className={`inline-flex h-6 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border text-[11px] font-extrabold transition active:scale-95 ${
+            isMini || floatingBottomRight ? "w-6 px-0" : "px-2"
           } ${
             drawerOpen
               ? "border-[#FFD43B] bg-[#FFD43B] text-[#170B2B]"
@@ -151,11 +151,11 @@ export function SoundEmoteDock({
           aria-label="Open sound emotes"
           title="Send Emote"
         >
-          <span aria-hidden="true" className="text-sm leading-none">
+          <span aria-hidden="true" className="text-xs leading-none">
             😊
           </span>
-          {!isMini && (
-            <span className="hidden text-[10.5px] sm:inline">Emote</span>
+          {!isMini && !floatingBottomRight && (
+            <span className="hidden text-[10px] sm:inline">Emote</span>
           )}
         </button>
 
@@ -168,7 +168,9 @@ export function SoundEmoteDock({
               setDrawerOpen(false);
               onOpenChat();
             }}
-            className={`relative inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full border px-2.5 text-xs font-extrabold transition active:scale-95 ${
+            className={`relative inline-flex h-6 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border text-[11px] font-extrabold transition active:scale-95 ${
+              isMini || floatingBottomRight ? "w-6 px-0" : "px-2"
+            } ${
               inVoice
                 ? "border-emerald-400/55 bg-emerald-500/20 text-emerald-200"
                 : "border-white/15 bg-white/10 text-white hover:bg-white/15"
@@ -176,15 +178,15 @@ export function SoundEmoteDock({
             aria-label="Open chat and voice"
             title="Chat & Voice"
           >
-            <MessageCircle className="h-3.5 w-3.5 text-[#19E58B]" />
-            {!isMini && (
-              <span className="hidden text-[10.5px] sm:inline">Chat</span>
+            <MessageCircle className="h-3 w-3 text-[#19E58B]" />
+            {!isMini && !floatingBottomRight && (
+              <span className="hidden text-[10px] sm:inline">Chat</span>
             )}
             {inVoice && (
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
             )}
             {unreadChat && (
-              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#FFD43B] ring-2 ring-[#1B0A36]" />
+              <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#FFD43B] ring-1 ring-[#1B0A36]" />
             )}
           </button>
         )}
