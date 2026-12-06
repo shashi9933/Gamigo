@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Info, Maximize2, Minimize2, Monitor, MoreVertical, RotateCw, Settings, Smartphone } from "lucide-react";
+import { ArrowLeft, BookOpen, Maximize2, Minimize2, Monitor, MoreVertical, RotateCw, Settings, Smartphone } from "lucide-react";
 import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { Modal } from "../../common/Modal";
 
@@ -194,11 +194,12 @@ export function GameHeader({
             <button
               type="button"
               onClick={onOpenRules}
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#FFD43B]/40 bg-[#34145B]/85 text-[#FFD43B] transition active:scale-90 sm:flex"
-              title="Game rules & how to play"
-              aria-label="Game rules"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-[#FFD43B]/45 bg-[#34145B]/90 px-2.5 text-[11px] font-black text-[#FFD43B] shadow transition hover:bg-[#441C74] active:scale-90 sm:h-9 sm:px-3 sm:text-xs"
+              title="View Rules & Controls"
+              aria-label="Rule"
             >
-              <Info className="h-4 w-4" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span>Rule</span>
             </button>
           )}
 
@@ -244,8 +245,8 @@ export function GameHeader({
                     }}
                     className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold text-white hover:bg-white/10"
                   >
-                    <Info className="h-3.5 w-3.5 text-[#FFD43B]" />
-                    <span>Game Rules</span>
+                    <BookOpen className="h-3.5 w-3.5 text-[#FFD43B]" />
+                    <span>Rule</span>
                   </button>
                 )}
                 <button

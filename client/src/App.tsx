@@ -194,6 +194,7 @@ export function App() {
   const [showGameSettings, setShowGameSettings] = useState(false);
   const [showGameRules, setShowGameRules] = useState(false);
   const [isFirstTimeRules, setIsFirstTimeRules] = useState(false);
+  const tutorialHoldRef = useRef(false);
   const [orientationPref, setOrientationPref] = useState<ScreenOrientationPref>(loadOrientationPref);
   const [reconnectHint, setReconnectHint] = useState<ReconnectRoomHint | null>(() =>
     loadReconnectRoomHint()
@@ -581,18 +582,24 @@ export function App() {
   const activeGameForAutoRules =
     snapshot && snapshot.phase !== "lobby" ? snapshot.gameState?.game ?? null : null;
 
-  // Show rules guide automatically once per game for newcomers (first time playing that game)
+  // Show rules guide automatically once per game for newcomers and pause the clock while they read
   useEffect(() => {
     if (!activeGameForAutoRules) {
       setShowGameRules(false);
+      if (tutorialHoldRef.current) {
+        tutorialHoldRef.current = false;
+        send({ type: "tutorial_pause", active: false });
+      }
       return;
     }
     if (!hasSeenGameRules(activeGameForAutoRules)) {
       markGameRulesSeen(activeGameForAutoRules);
       setIsFirstTimeRules(true);
       setShowGameRules(true);
+      tutorialHoldRef.current = true;
+      send({ type: "tutorial_pause", active: true });
     }
-  }, [activeGameForAutoRules]);
+  }, [activeGameForAutoRules, send]);
 
   if (!roomCode) {
     return (
@@ -974,7 +981,9 @@ export function App() {
 
       {snapshot.phase === "paused" && (
         <div className="fixed inset-x-0 top-14 z-40 bg-[#FFD43B] py-1 text-center text-xs font-black text-[#170B2B]">
-          GAME PAUSED BY HOST
+          {snapshot.tutorialPaused
+            ? "⏱️ TIMER PAUSED — READING NEWCOMER GUIDE"
+            : "GAME PAUSED BY HOST"}
         </div>
       )}
 
@@ -1648,7 +1657,14 @@ export function App() {
         gameId={inGameView ? activeGame : null}
         open={inGameView && showGameRules}
         isFirstTime={isFirstTimeRules}
-        onClose={() => setShowGameRules(false)}
+        timerPaused={Boolean(isFirstTimeRules || snapshot.tutorialPaused)}
+        onClose={() => {
+          setShowGameRules(false);
+          if (tutorialHoldRef.current) {
+            tutorialHoldRef.current = false;
+            send({ type: "tutorial_pause", active: false });
+          }
+        }}
       />
     </div>
   );

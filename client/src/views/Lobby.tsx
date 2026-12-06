@@ -7,6 +7,7 @@ import {
   Eye,
   Flame,
   Globe,
+  HelpCircle,
   LayoutGrid,
   Lock,
   Megaphone,
@@ -25,6 +26,8 @@ import {
   Zap
 } from "lucide-react";
 import { useFriends } from "../hooks/useFriends";
+import { OnboardingTutorialModal } from "../components/common/OnboardingTutorialModal";
+import { hasSeenPageTutorial, markPageTutorialSeen } from "../utils/onboarding";
 import { sendRoomInviteToFriend } from "../services/friendService";
 import {
   channelForGame,
@@ -425,6 +428,9 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [lfgDirectoryPlayers, setLfgDirectoryPlayers] = useState<LfgPlayer[]>([]);
   const [channelPostNotice, setChannelPostNotice] = useState<string | null>(null);
   const [inspectedPlayer, setInspectedPlayer] = useState<ProfilePreviewTarget | null>(null);
+  const [showLobbyTutorial, setShowLobbyTutorial] = useState<boolean>(
+    () => !hasSeenPageTutorial("lobby")
+  );
   const viewerAvatarUrl = loadProfile().avatarUrl;
 
   useEffect(() => {
@@ -560,12 +566,12 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               </div>
             </div>
 
-            {/* "More" Games Button + Rules & Settings beside selected game */}
+            {/* "More" Games Button + Enlarged Game Settings & Guide beside selected game */}
             <div className="flex shrink-0 flex-col gap-1.5">
               <button
                 type="button"
                 onClick={() => setShowGamePicker(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/40 bg-[#170B2B]/90 px-3.5 py-2 text-xs font-black text-[#FFD43B] shadow-lg transition hover:bg-[#170B2B] active:scale-95"
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/40 bg-[#170B2B]/90 px-4 py-2 text-xs font-black text-[#FFD43B] shadow-lg transition hover:bg-[#170B2B] active:scale-95"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
                 <span>More</span>
@@ -573,10 +579,10 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               <button
                 type="button"
                 onClick={() => setShowCustomizer(true)}
-                className="inline-flex items-center justify-center gap-1 rounded-2xl border border-white/25 bg-black/35 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-black/50 active:scale-95"
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#FFD43B]/45 bg-[#170B2B]/80 px-4 py-2 text-xs font-black text-white shadow-md transition hover:border-[#FFD43B] hover:bg-[#170B2B] active:scale-95 sm:px-4.5 sm:py-2.5 sm:text-sm"
               >
-                <SlidersHorizontal className="h-3 w-3" />
-                <span>Rules</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#FFD43B]" />
+                <span>Game Settings</span>
               </button>
             </div>
           </div>
@@ -624,6 +630,15 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
               <span className="rounded-full bg-[#19E58B]/15 px-2.5 py-1 text-[11px] font-black text-[#19E58B]">
                 {readyCount}/{seated.length} Ready
               </span>
+              <button
+                type="button"
+                onClick={() => setShowLobbyTutorial(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-950/50 px-2.5 py-1 text-[11px] font-black text-cyan-300 transition hover:bg-cyan-900/60 active:scale-95"
+                title="View Lobby Tour"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>Guide</span>
+              </button>
               <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-[#E9D5FF]">
                 {snapshot.settings.turnTimerSeconds === 0
                   ? "∞ Timer"
@@ -1419,7 +1434,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
           <div className="glass-panel max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-4 shadow-2xl sm:rounded-3xl">
             <div className="flex items-center justify-between pb-3">
               <h3 className="text-base font-bold">
-                Room & {snapshot.selectedGame.toUpperCase()} Rules
+                Room & {snapshot.selectedGame.toUpperCase()} Game Settings
               </h3>
               <button
                 onClick={() => setShowCustomizer(false)}
@@ -3594,6 +3609,14 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
           </div>
         </div>
       )}
+      <OnboardingTutorialModal
+        pageId="lobby"
+        open={showLobbyTutorial}
+        onClose={() => {
+          markPageTutorialSeen("lobby");
+          setShowLobbyTutorial(false);
+        }}
+      />
     </div>
   );
 }

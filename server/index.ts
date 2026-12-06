@@ -78,6 +78,7 @@ interface PersistedRoomState {
   chat: ChatMessage[];
   turnDeadline: number | null;
   pausedRemainingMs: number | null;
+  tutorialPausedByIds?: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   gameMasterState: any | null;
   sessionStats: Record<string, SessionPlayerStat>;
@@ -112,7 +113,7 @@ const BOT_COLORS = ["#6366f1", "#ec4899", "#10b981", "#f59e0b", "#06b6d4", "#8b5
 function defaultSettings(): RoomSettings {
   return {
     maxPlayers: 8,
-    turnTimerSeconds: 30,
+    turnTimerSeconds: 60,
     allowSpectators: true,
     autoBotOnDisconnect: true,
     isPublic: true
@@ -244,6 +245,7 @@ export class ArcadeRoom extends Server<Env> {
       chat: chatOut,
       turnDeadline: room.turnDeadline,
       pausedRemainingMs: room.pausedRemainingMs,
+      tutorialPaused: (room.tutorialPausedByIds?.length ?? 0) > 0,
       gameState: projected,
       sessionStats: room.sessionStats,
       wagers: room.wagers ?? [],
@@ -775,6 +777,16 @@ export class ArcadeRoom extends Server<Env> {
             this.pushSystemChat(`${nextHost.name} became the room host.`);
           }
         }
+        if ((room.tutorialPausedByIds ?? []).includes(pid)) {
+          room.tutorialPausedByIds = (room.tutorialPausedByIds ?? []).filter((id) => id !== pid);
+          if (room.tutorialPausedByIds.length === 0 && room.phase === "paused") {
+            room.phase = "playing";
+            if (room.pausedRemainingMs !== null && room.pausedRemainingMs > 0) {
+              room.turnDeadline = Date.now() + room.pausedRemainingMs;
+            }
+            room.pausedRemainingMs = null;
+          }
+        }
         mutated = true;
       }
     }
@@ -1231,6 +1243,39 @@ export class ArcadeRoom extends Server<Env> {
       return;
     }
 
+    if (cmd.type === "tutorial_pause") {
+      if (cmd.active) {
+        if (room.phase !== "playing" && room.phase !== "paused") return;
+        const readers = new Set(room.tutorialPausedByIds ?? []);
+        readers.add(sender.id);
+        room.tutorialPausedByIds = Array.from(readers);
+        if (room.phase === "playing") {
+          room.phase = "paused";
+          room.pausedRemainingMs =
+            room.turnDeadline !== null ? Math.max(0, room.turnDeadline - Date.now()) : null;
+          room.turnDeadline = null;
+          await this.ctx.storage.deleteAlarm();
+        }
+      } else {
+        room.tutorialPausedByIds = (room.tutorialPausedByIds ?? []).filter(
+          (id) => id !== sender.id
+        );
+        if (room.tutorialPausedByIds.length === 0 && room.phase === "paused") {
+          room.phase = "playing";
+          if (room.pausedRemainingMs !== null && room.pausedRemainingMs > 0) {
+            room.turnDeadline = Date.now() + room.pausedRemainingMs;
+            await this.ctx.storage.setAlarm(room.turnDeadline);
+          } else {
+            await this.scheduleNextAlarm();
+          }
+          room.pausedRemainingMs = null;
+        }
+      }
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
     // Host-only controls below
     if (!sender.isHost) {
       this.sendTo(connection, { type: "error", message: "Only the host can do that." });
@@ -1417,6 +1462,7 @@ export class ArcadeRoom extends Server<Env> {
         room.wagers = [];
         room.matchStatsRecorded = false;
         room.pausedRemainingMs = null;
+        room.tutorialPausedByIds = [];
         room.turnDeadline = null;
         const seated = room.players.filter((p) => !p.isSpectator);
         if (seated.length >= mod.minPlayers && seated.length <= mod.maxPlayers) {
@@ -1459,6 +1505,7 @@ export class ArcadeRoom extends Server<Env> {
         }
         room.phase = "playing";
         room.pausedRemainingMs = null;
+        room.tutorialPausedByIds = [];
         room.matchStatsRecorded = false;
         room.wagers = [];
         room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
@@ -1500,6 +1547,7 @@ export class ArcadeRoom extends Server<Env> {
         room.gameMasterState = null;
         room.turnDeadline = null;
         room.pausedRemainingMs = null;
+        room.tutorialPausedByIds = [];
         room.matchStatsRecorded = false;
         room.wagers = [];
         room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };

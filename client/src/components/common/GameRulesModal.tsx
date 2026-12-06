@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CheckCircle2, Play, Sparkles, Trophy, X } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Clock, Gamepad2, Play, Sparkles, Trophy, X } from "lucide-react";
 import type { GameId } from "@shared/engine";
 import { GAME_RULES_MAP } from "../../utils/gameRules";
 
@@ -6,6 +6,7 @@ interface GameRulesModalProps {
   gameId: GameId | null;
   open: boolean;
   isFirstTime?: boolean;
+  timerPaused?: boolean;
   onClose: () => void;
   onPlayNow?: (gameId: GameId) => void;
 }
@@ -14,6 +15,7 @@ export function GameRulesModal({
   gameId,
   open,
   isFirstTime = false,
+  timerPaused = false,
   onClose,
   onPlayNow
 }: GameRulesModalProps) {
@@ -47,6 +49,12 @@ export function GameRulesModal({
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD43B] px-2 py-0.5 text-[10px] font-black text-[#170B2B]">
                   <Sparkles className="h-2.5 w-2.5" />
                   Newcomer Guide
+                </span>
+              )}
+              {(timerPaused || isFirstTime) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#19E58B]/25 px-2 py-0.5 text-[10px] font-black text-[#6EE7B7] ring-1 ring-[#19E58B]/45">
+                  <Clock className="h-2.5 w-2.5" />
+                  Timer Paused
                 </span>
               )}
               <span
@@ -152,6 +160,32 @@ export function GameRulesModal({
             <p className="mt-1 font-semibold leading-relaxed text-white">
               {spec.howToWin}
             </p>
+          </div>
+
+          {/* Screen Buttons & Important Controls */}
+          <div className="rounded-2xl border border-cyan-400/30 bg-cyan-950/25 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-cyan-300">
+              <Gamepad2 className="h-3.5 w-3.5" />
+              <span>Important Screen Controls</span>
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10.5px]">
+              <div className="rounded-xl bg-black/30 px-2.5 py-1.5">
+                <span className="font-black text-[#FFD43B]">📖 Rule:</span>{" "}
+                <span className="text-[#D8C9EA]">Open this guide anytime.</span>
+              </div>
+              <div className="rounded-xl bg-black/30 px-2.5 py-1.5">
+                <span className="font-black text-cyan-300">😊 / 🎨:</span>{" "}
+                <span className="text-[#D8C9EA]">Live emotes &amp; table theme.</span>
+              </div>
+              <div className="rounded-xl bg-black/30 px-2.5 py-1.5">
+                <span className="font-black text-emerald-300">🖥️ / ↻:</span>{" "}
+                <span className="text-[#D8C9EA]">Switch Portrait / Landscape.</span>
+              </div>
+              <div className="rounded-xl bg-black/30 px-2.5 py-1.5">
+                <span className="font-black text-amber-300">⏱️ 60s Clock:</span>{" "}
+                <span className="text-[#D8C9EA]">Default 60s turn timer.</span>
+              </div>
+            </div>
           </div>
         </div>
 

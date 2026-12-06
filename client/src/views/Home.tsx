@@ -58,8 +58,10 @@ import { CustomAvatarModal } from "../components/dashboard/CustomAvatarModal";
 import { RewardsModal } from "../components/dashboard/RewardsModal";
 import { BottomSheet } from "../components/common/BottomSheet";
 import { GameRulesModal } from "../components/common/GameRulesModal";
+import { OnboardingTutorialModal } from "../components/common/OnboardingTutorialModal";
 import { Modal } from "../components/common/Modal";
 import { Badge } from "../components/common/Badge";
+import { hasSeenPageTutorial, markPageTutorialSeen } from "../utils/onboarding";
 import { CommunityLounge } from "./CommunityLounge";
 import { Friends, type FriendFilterMode } from "./Friends";
 import { Stats } from "./Stats";
@@ -102,6 +104,9 @@ export function Home({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [allGamesFolder, setAllGamesFolder] = useState<GameCollectionId | "all">("all");
   const [previewGameId, setPreviewGameId] = useState<GameId | null>(null);
+  const [showHomeTutorial, setShowHomeTutorial] = useState<boolean>(
+    () => !hasSeenPageTutorial("home")
+  );
   const [openPublicRooms, setOpenPublicRooms] = useState<OpenPublicRoom[]>([]);
   const [showPublicTables, setShowPublicTables] = useState(true);
   const [loadingPublicRooms, setLoadingPublicRooms] = useState(false);
@@ -348,6 +353,7 @@ export function Home({
             onOpenSettings={() =>
               navigateTab(activeTab === "settings" ? "home" : "settings")
             }
+            onOpenGuide={() => setShowHomeTutorial(true)}
           />
 
           {(statusNotice || pendingJoinRoomCode) && (
@@ -1368,6 +1374,15 @@ export function Home({
         onPlayNow={(gid) => {
           setPreviewGameId(null);
           handleQuickGameClick(gid);
+        }}
+      />
+
+      <OnboardingTutorialModal
+        pageId="home"
+        open={showHomeTutorial}
+        onClose={() => {
+          markPageTutorialSeen("home");
+          setShowHomeTutorial(false);
         }}
       />
     </div>

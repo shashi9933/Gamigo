@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { HelpCircle, Settings } from "lucide-react";
 import { CoinWallet } from "./CoinWallet";
 import { NotificationButton } from "./NotificationButton";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -14,6 +14,7 @@ interface DashboardHeaderProps {
   onOpenNotifications: () => void;
   onOpenProfile: () => void;
   onOpenSettings?: () => void;
+  onOpenGuide?: () => void;
 }
 
 export function DashboardHeader({
@@ -26,7 +27,8 @@ export function DashboardHeader({
   onAddCoins,
   onOpenNotifications,
   onOpenProfile,
-  onOpenSettings
+  onOpenSettings,
+  onOpenGuide
 }: DashboardHeaderProps) {
   return (
     <header className="relative z-20 flex items-center justify-between gap-1.5 px-3 pt-3 pb-2 sm:gap-2 sm:px-4">
@@ -48,6 +50,17 @@ export function DashboardHeader({
           unreadCount={unreadNotifications}
           onClick={onOpenNotifications}
         />
+        {onOpenGuide && (
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            aria-label="Newcomer Tour"
+            title="How Gamigo Works (Guide)"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#FFD43B]/35 bg-[#34145B]/85 text-[#FFD43B] shadow transition active:scale-95"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
+        )}
         {onOpenSettings && (
           <button
             type="button"

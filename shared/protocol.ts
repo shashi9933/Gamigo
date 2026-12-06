@@ -180,6 +180,7 @@ export interface RoomSnapshot {
   chat: ChatMessage[];
   turnDeadline: number | null;
   pausedRemainingMs: number | null;
+  tutorialPaused?: boolean;
   gameState: PublicGameState | null;
   sessionStats: Record<string, SessionPlayerStat>;
   wagers?: SpectatorWager[];
@@ -238,6 +239,7 @@ export type ClientMessage =
   | { type: "rematch" }
   | { type: "pause_game" }
   | { type: "resume_game" }
+  | { type: "tutorial_pause"; active: boolean }
   | { type: "return_to_lobby" }
   | { type: "place_wager"; targetPlayerId: string; amount: 50 | 100 | 250 }
   | { type: "game_action"; action: Record<string, unknown> }
@@ -388,6 +390,7 @@ export const ClientMessageSchema = v.variant("type", [
   v.object({ type: v.literal("rematch") }),
   v.object({ type: v.literal("pause_game") }),
   v.object({ type: v.literal("resume_game") }),
+  v.object({ type: v.literal("tutorial_pause"), active: v.boolean() }),
   v.object({ type: v.literal("return_to_lobby") }),
   v.object({
     type: v.literal("place_wager"),
