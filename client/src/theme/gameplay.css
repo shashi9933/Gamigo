@@ -245,6 +245,67 @@
   will-change: transform;
 }
 
+@keyframes gmStageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.gm-stage-enter {
+  animation: gmStageEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@keyframes gmPhaseBannerAnim {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.92);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+}
+
+.gm-phase-banner {
+  animation: gmPhaseBannerAnim 2.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes gmProgressFill2s {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.gm-progress-2s {
+  transform-origin: left center;
+  animation: gmProgressFill2s 1.75s linear forwards;
+  will-change: transform;
+}
+
+.game-screen button {
+  transition-property: transform, opacity, background-color, border-color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-gm-active-avatar,
   .animate-gm-confetti,

@@ -259,7 +259,7 @@ export const checkersModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 750;
+    return 1700;
   },
 
   getActiveTurnPlayerIds(state): string[] {

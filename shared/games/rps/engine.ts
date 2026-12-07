@@ -185,7 +185,7 @@ export const rpsModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 650;
+    return 1700;
   },
 
   getActiveTurnPlayerIds(state): string[] {

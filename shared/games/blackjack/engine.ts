@@ -362,7 +362,7 @@ export const blackjackModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 900;
+    return 1750;
   },
 
   getActiveTurnPlayerIds(state): string[] {

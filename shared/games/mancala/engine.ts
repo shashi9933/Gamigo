@@ -147,7 +147,7 @@ export const mancalaModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 750;
+    return 1750;
   },
 
   getActiveTurnPlayerIds(state): string[] {

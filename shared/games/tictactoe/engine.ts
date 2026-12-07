@@ -289,7 +289,7 @@ export const tictactoeModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 700;
+    return 1650;
   },
 
   getActiveTurnPlayerIds(state): string[] {

@@ -271,7 +271,7 @@ export const mindSyncModule: GameModule<
     return null;
   },
 
-  getBotDelayMs: () => 900,
+  getBotDelayMs: () => 1750,
   isMatchOver: (state) => state.phase === "match_over",
   getMatchWinners: (state) => state.winnerIds
 };

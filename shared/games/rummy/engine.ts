@@ -616,7 +616,7 @@ export const rummyModule: GameModule<
     return { type: "discard", cardId: choices[0]!.id };
   },
 
-  getBotDelayMs: () => 850,
+  getBotDelayMs: () => 1750,
   getActiveTurnPlayerIds: (state) => {
     if (state.phase !== "play") return [];
     const activeId = state.playerOrder[state.turnIndex];

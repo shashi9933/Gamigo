@@ -561,9 +561,9 @@ export const spyfallModule: GameModule<
   },
 
   getBotDelayMs(state: SpyfallMasterState): number {
-    if (state.phase === "accusation_vote") return 800;
-    if (state.phase === "questioning") return 1600;
-    return 900;
+    if (state.phase === "accusation_vote") return 1750;
+    if (state.phase === "questioning") return 1900;
+    return 1800;
   },
 
   getBotAction(state: SpyfallMasterState, botId: string): SpyfallAction | null {

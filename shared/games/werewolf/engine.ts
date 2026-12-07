@@ -986,9 +986,9 @@ export const werewolfModule: GameModule<
   },
 
   getBotDelayMs(state: WerewolfMasterState): number {
-    if (state.phase === "night") return 900;
-    if (state.phase === "day_voting") return 750;
-    return 950;
+    if (state.phase === "night") return 1800;
+    if (state.phase === "day_voting") return 1700;
+    return 1850;
   },
 
   getBotAction(state: WerewolfMasterState, botId: string): WerewolfAction | null {

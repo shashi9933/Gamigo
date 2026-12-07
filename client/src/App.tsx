@@ -43,6 +43,7 @@ import { useDashboard } from "./hooks/useDashboard";
 import { syncCareerStatsToCloud, useCareerStats } from "./hooks/useCareerStats";
 import { useSocialPresence } from "./hooks/useSocialPresence";
 import { useWakeLock } from "./hooks/useWakeLock";
+import { useGlobalTurnTransition } from "./hooks/useGlobalTurnTransition";
 import { syncProfileToCloud } from "./services/cloudSyncService";
 import { Home } from "./views/Home";
 import { ChatDrawer, FloatingReactions, TopBar } from "./components/SocialLayer";
@@ -228,6 +229,11 @@ export function App() {
     clearError,
     clearToast
   } = useRoom(roomCode, profile, preferredGame);
+
+  const {
+    banner: transitionBanner,
+    transitionLocked
+  } = useGlobalTurnTransition(snapshot);
 
   const isMidMatchNow = Boolean(roomCode && snapshot && snapshot.phase === "playing");
   useWakeLock(isMidMatchNow);
@@ -974,7 +980,37 @@ export function App() {
         </div>
       )}
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        key={inGameView ? `game_${snapshot?.selectedGame ?? "active"}` : "lobby"}
+        className={`gm-stage-enter relative flex min-h-0 flex-1 flex-col transition-opacity duration-300 ${
+          transitionLocked ? "pointer-events-none opacity-95" : ""
+        }`}
+      >
+        {transitionBanner && inGameView && (
+          <div
+            key={transitionBanner.id}
+            className="gm-phase-banner pointer-events-none fixed left-1/2 top-[52px] z-[45] -translate-x-1/2"
+          >
+            <div
+              className={`relative overflow-hidden rounded-2xl border-2 px-4 py-1.5 text-center shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md ${
+                transitionBanner.accent === "gold"
+                  ? "border-[#FFD43B] bg-[#230D40]/95 text-[#FFD43B]"
+                  : transitionBanner.accent === "emerald"
+                    ? "border-emerald-400 bg-slate-950/95 text-emerald-300"
+                    : transitionBanner.accent === "violet"
+                      ? "border-fuchsia-400 bg-[#1C0B36]/95 text-fuchsia-200"
+                      : "border-cyan-400 bg-slate-950/95 text-cyan-200"
+              }`}
+            >
+              <span className="text-xs font-black tracking-wide sm:text-sm">
+                {transitionBanner.label}
+              </span>
+              {transitionLocked && (
+                <span className="gm-progress-2s absolute inset-x-0 bottom-0 h-0.5 bg-current opacity-85" />
+              )}
+            </div>
+          </div>
+        )}
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center p-6">

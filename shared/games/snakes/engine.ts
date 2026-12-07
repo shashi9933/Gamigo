@@ -506,14 +506,14 @@ export const snakesModule: GameModule<
       state.lastEvent?.includes("forfeited") ||
       state.lastEvent?.includes("to start!")
     ) {
-      return 1850;
+      return 2000;
     }
-    if (!state.lastMove) return 1150;
+    if (!state.lastMove) return 1750;
     const stepTime = state.lastMove.steps.length * 175;
     const boostTime = state.lastMove.boost ? 600 : 0;
     const jumpTime = state.lastMove.jump ? 1000 : 0;
     const bumpTime = state.lastMove.bumpedPlayers.length > 0 ? 400 : 0;
-    return Math.min(4400, 1450 + stepTime + boostTime + jumpTime + bumpTime);
+    return Math.min(4400, 1750 + stepTime + boostTime + jumpTime + bumpTime);
   },
 
   getActiveTurnPlayerIds(state): string[] {

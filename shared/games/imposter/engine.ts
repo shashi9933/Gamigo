@@ -649,9 +649,9 @@ export const imposterModule: GameModule<
   },
 
   getBotDelayMs(state: ImposterMasterState): number {
-    if (state.phase === "clues") return 1100;
-    if (state.phase === "voting") return 800;
-    return 900;
+    if (state.phase === "clues") return 1850;
+    if (state.phase === "voting") return 1700;
+    return 1800;
   },
 
   getDeadlineMs(state: ImposterMasterState): number | null {

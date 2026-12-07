@@ -700,7 +700,7 @@ export class ArcadeRoom extends Server<Env> {
 
     let nextAlarm: number | null = null;
     if (hasBotTurn) {
-      const botDelayMs = mod.getBotDelayMs?.(room.gameMasterState) ?? 1500;
+      const botDelayMs = Math.max(1750, mod.getBotDelayMs?.(room.gameMasterState) ?? 1850);
       nextAlarm = now + botDelayMs;
     } else if (room.turnDeadline !== null) {
       nextAlarm = room.turnDeadline;

@@ -238,17 +238,17 @@ export function ScribbleBoard({
     : null;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#170B2B]">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#170B2B]">
       <ArenaBackground theme={boardTheme} />
 
-      {/* Top Players + Word/Hint Banner */}
-      <div className="relative z-20 space-y-1.5 px-3 pt-1.5">
+      {/* Compact Top Players + Word/Hint Banner */}
+      <div className="relative z-20 shrink-0 space-y-1 px-2.5 pt-1">
         <div className="flex items-center justify-between gap-2">
           <span className="rounded-full bg-[#34145B] px-2.5 py-0.5 text-[11px] font-extrabold text-[#D8C9EA]">
-            Round {state.roundNumber}/{state.config.rounds}
+            R{state.roundNumber}/{state.config.rounds}
           </span>
 
-          <div className="rounded-full border border-[#FFD43B]/45 bg-[#230D40] px-3.5 py-0.5 font-mono text-xs font-black tracking-widest text-[#FFD43B]">
+          <div className="rounded-full border border-[#FFD43B]/45 bg-[#230D40] px-3 py-0.5 font-mono text-xs font-black tracking-widest text-[#FFD43B]">
             {state.secretWord
               ? state.secretWord.toUpperCase()
               : state.wordLength > 0
@@ -257,7 +257,7 @@ export function ScribbleBoard({
           </div>
         </div>
 
-        <div className="no-scrollbar flex items-center gap-2.5 overflow-x-auto pb-0.5">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {state.playerOrder.map((pid) => {
             const pl = players.find((p) => p.id === pid);
             const isDrawingNow = pid === state.drawerId;
@@ -279,15 +279,15 @@ export function ScribbleBoard({
         </div>
       </div>
 
-      {/* Center Touch Sketchpad (responsive 4:3 scaled to viewport height & width) */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 py-1">
+      {/* Full-Space Responsive Touch Sketchpad (fills all remaining screen space cleanly) */}
+      <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-2 py-1">
         <div
           ref={containerRef}
           style={{
             borderColor: boardTheme.boardFrameBorder,
             boxShadow: boardTheme.boardFrameGlow
           }}
-          className="gm-board-contain relative aspect-[4/3] w-[min(95vw,580px,calc(46dvh*1.3333))] overflow-hidden rounded-[22px] border-2 bg-[#FFFDF9] md:w-[min(92vw,680px,calc(54dvh*1.3333))]"
+          className="gm-board-contain relative h-full w-full max-w-5xl overflow-hidden rounded-[20px] border-2 bg-[#FFFDF9]"
         >
           <canvas
             ref={canvasRef}
@@ -368,18 +368,21 @@ export function ScribbleBoard({
         </div>
       </div>
 
-      {/* Bottom Controls */}
-      <div className="relative z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#140724] via-[#140724]/90 to-transparent px-3 pb-2.5 pt-1">
+      {/* Compact Bottom Controls (never overlaps canvas) */}
+      <div className="relative z-20 shrink-0 bg-gradient-to-t from-[#140724] via-[#140724]/95 to-transparent px-2.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1">
         {canDraw ? (
-          <div className="mx-auto w-full max-w-md space-y-2">
-            <div className="no-scrollbar flex items-center justify-between gap-1.5 overflow-x-auto">
+          <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-1.5">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto py-0.5">
               {BRUSH_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  onClick={() => setBrushColor(c)}
+                  onClick={() => {
+                    playSound("select");
+                    setBrushColor(c);
+                  }}
                   style={{ backgroundColor: c }}
-                  className={`h-7 w-7 shrink-0 rounded-full border-2 ${
+                  className={`h-6 w-6 shrink-0 rounded-full border-2 sm:h-7 sm:w-7 ${
                     brushColor === c ? "border-[#FFD43B] scale-115" : "border-white/30"
                   }`}
                   aria-label={`Brush color ${c}`}
@@ -387,52 +390,64 @@ export function ScribbleBoard({
               ))}
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-1 items-center justify-between gap-2 sm:flex-initial">
+              <div className="flex items-center gap-1">
                 <Paintbrush className="h-3.5 w-3.5 text-[#BD83FF]" />
                 {BRUSH_SIZES.map((sz) => (
                   <button
                     key={sz}
                     type="button"
-                    onClick={() => setBrushSize(sz)}
-                    className={`flex h-7 w-7 items-center justify-center rounded-xl border ${
+                    onClick={() => {
+                      playSound("select");
+                      setBrushSize(sz);
+                    }}
+                    className={`flex h-6 w-6 items-center justify-center rounded-lg border sm:h-7 sm:w-7 sm:rounded-xl ${
                       brushSize === sz
                         ? "border-[#FFD43B] bg-[#942EFF]"
                         : "border-white/15 bg-[#34145B]"
                     }`}
                   >
                     <span
-                      style={{ width: Math.min(16, sz), height: Math.min(16, sz) }}
+                      style={{ width: Math.min(15, sz), height: Math.min(15, sz) }}
                       className="rounded-full bg-white"
                     />
                   </button>
                 ))}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setBrushColor("#FFFDF9")}
-                  className="rounded-xl bg-[#34145B] p-2 text-white active:scale-95"
+                  onClick={() => {
+                    playSound("select");
+                    setBrushColor("#FFFDF9");
+                  }}
+                  className="rounded-xl bg-[#34145B] p-1.5 text-white active:scale-95 sm:p-2"
                   title="Eraser"
                 >
-                  <Eraser className="h-4 w-4" />
+                  <Eraser className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendGameAction({ type: "undo_stroke" })}
-                  className="rounded-xl bg-[#34145B] p-2 text-white active:scale-95"
+                  onClick={() => {
+                    playSound("move");
+                    sendGameAction({ type: "undo_stroke" });
+                  }}
+                  className="rounded-xl bg-[#34145B] p-1.5 text-white active:scale-95 sm:p-2"
                   title="Undo stroke"
                 >
-                  <Undo2 className="h-4 w-4" />
+                  <Undo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendGameAction({ type: "clear_canvas" })}
-                  className="rounded-xl bg-[#FF304D]/80 p-2 text-white active:scale-95"
+                  onClick={() => {
+                    playSound("move");
+                    sendGameAction({ type: "clear_canvas" });
+                  }}
+                  className="rounded-xl bg-[#FF304D]/80 p-1.5 text-white active:scale-95 sm:p-2"
                   title="Clear canvas"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
               </div>
             </div>

@@ -197,7 +197,7 @@ export const dotsModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 700;
+    return 1700;
   },
 
   getActiveTurnPlayerIds(state): string[] {

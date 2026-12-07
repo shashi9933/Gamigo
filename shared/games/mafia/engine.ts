@@ -711,9 +711,9 @@ export const mafiaModule: GameModule<
   },
 
   getBotDelayMs(state: MafiaMasterState): number {
-    if (state.phase === "night") return 900;
-    if (state.phase === "voting") return 750;
-    return 950;
+    if (state.phase === "night") return 1800;
+    if (state.phase === "voting") return 1700;
+    return 1850;
   },
 
   getBotAction(state: MafiaMasterState, botId: string): MafiaAction | null {

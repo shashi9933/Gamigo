@@ -407,7 +407,7 @@ export const teenpattiModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 1150;
+    return 1800;
   },
 
   getActiveTurnPlayerIds(state): string[] {

@@ -375,7 +375,7 @@ export const carromModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 1000;
+    return 1850;
   },
 
   getActiveTurnPlayerIds(state): string[] {

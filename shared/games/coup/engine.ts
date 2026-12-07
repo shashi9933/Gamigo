@@ -460,7 +460,7 @@ export const coupModule: GameModule<
     return null;
   },
 
-  getBotDelayMs: () => 850,
+  getBotDelayMs: () => 1800,
   isMatchOver: (state) => state.phase === "match_over",
   getMatchWinners: (state) => (state.winnerId ? [state.winnerId] : [])
 };

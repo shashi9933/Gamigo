@@ -341,7 +341,7 @@ export const bluffModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 1100;
+    return 1800;
   },
 
   getActiveTurnPlayerIds(state): string[] {

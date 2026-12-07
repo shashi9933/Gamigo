@@ -41,7 +41,8 @@ function StrokePreview({ strokes }: { strokes: GarticStroke[] }) {
   return (
     <svg
       viewBox="0 0 320 220"
-      className="h-44 w-full rounded-xl border border-slate-300 bg-white shadow-inner sm:h-52"
+      preserveAspectRatio="xMidYMid meet"
+      className="min-h-[180px] w-full flex-1 rounded-xl border border-slate-300 bg-white shadow-inner"
     >
       {strokes.map((s, idx) => {
         if (!s.points.length) return null;
@@ -109,8 +110,12 @@ export function GarticBoard({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Scale logical 320x220 stroke space cleanly to crisp 2x 640x440 canvas buffer
+    ctx.scale(canvas.width / 320, canvas.height / 220);
     for (const s of strokes) {
       if (s.points.length < 1) continue;
       ctx.strokeStyle = s.color;
@@ -124,6 +129,7 @@ export function GarticBoard({
       }
       ctx.stroke();
     }
+    ctx.restore();
   }, [strokes]);
 
   const toCanvasCoords = (
@@ -132,8 +138,8 @@ export function GarticBoard({
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
     return [
-      ((e.clientX - rect.left) / rect.width) * canvas.width,
-      ((e.clientY - rect.top) / rect.height) * canvas.height
+      Math.max(0, Math.min(320, ((e.clientX - rect.left) / rect.width) * 320)),
+      Math.max(0, Math.min(220, ((e.clientY - rect.top) / rect.height) * 220))
     ];
   };
 
@@ -165,12 +171,12 @@ export function GarticBoard({
       : null;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#0F172A]">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#0F172A]">
       <ArenaBackground theme={boardTheme} />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-xl flex-col gap-3 px-3 py-2">
-        {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-slate-900/85 px-3 py-2">
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-1.5 px-2.5 py-1.5">
+        {/* Compact Header Bar */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-slate-900/85 px-3 py-1.5">
           <div>
             <p className="text-[11px] font-black uppercase tracking-wider text-fuchsia-300">
               Draw Chain · Step {Math.min(state.currentStep + 1, state.maxSteps)}/{state.maxSteps}
@@ -190,7 +196,7 @@ export function GarticBoard({
         </div>
 
         {/* Players */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5">
           {state.playerOrder.map((pid) => {
             const pl = players.find((p) => p.id === pid);
             return (
@@ -263,16 +269,16 @@ export function GarticBoard({
           </div>
         )}
 
-        {/* Drawing Phase */}
+        {/* Drawing Phase (maximizes available canvas height & width cleanly) */}
         {state.phase === "drawing" && (
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-white/15 bg-slate-900/90 p-3">
-            <div className="rounded-xl bg-fuchsia-500/20 px-3 py-2 text-center">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-2xl border border-white/15 bg-slate-900/90 p-2.5">
+            <div className="shrink-0 rounded-xl bg-fuchsia-500/20 px-3 py-1.5 text-center">
               <span className="text-[10px] font-black uppercase text-fuchsia-300">
-                Draw this prompt:
+                Draw this prompt:{" "}
               </span>
-              <p className="text-sm font-black text-white">
+              <span className="text-xs font-black text-white sm:text-sm">
                 {state.assignedInput?.text ?? "Surprise Doodle"}
-              </p>
+              </span>
             </div>
 
             {state.hasSubmitted ? (
@@ -281,22 +287,27 @@ export function GarticBoard({
               </p>
             ) : (
               <>
-                <canvas
-                  ref={canvasRef}
-                  width={320}
-                  height={220}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  className="h-52 w-full touch-none rounded-xl border-2 border-fuchsia-400/50 bg-white"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="relative min-h-[160px] flex-1 w-full overflow-hidden rounded-xl border-2 border-fuchsia-400/50 bg-white">
+                  <canvas
+                    ref={canvasRef}
+                    width={640}
+                    height={440}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    className="block h-full w-full touch-none cursor-crosshair"
+                  />
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     {PALETTE.map((c) => (
                       <button
                         key={c}
                         type="button"
-                        onClick={() => setColor(c)}
+                        onClick={() => {
+                          playSound("select");
+                          setColor(c);
+                        }}
                         style={{ backgroundColor: c }}
                         className={`h-6 w-6 rounded-full border-2 ${
                           color === c ? "scale-110 border-white" : "border-slate-500"
@@ -307,7 +318,10 @@ export function GarticBoard({
                       <button
                         key={sz}
                         type="button"
-                        onClick={() => setBrushSize(sz)}
+                        onClick={() => {
+                          playSound("select");
+                          setBrushSize(sz);
+                        }}
                         className={`rounded-md px-2 py-0.5 text-[10px] font-black ${
                           brushSize === sz
                             ? "bg-amber-400 text-slate-950"
@@ -321,7 +335,10 @@ export function GarticBoard({
                   <div className="flex gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setStrokes([])}
+                      onClick={() => {
+                        playSound("move");
+                        setStrokes([]);
+                      }}
                       className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-200"
                     >
                       Clear
@@ -330,6 +347,7 @@ export function GarticBoard({
                       type="button"
                       disabled={strokes.length === 0}
                       onClick={() => {
+                        playSound("ready");
                         triggerHaptic(10);
                         sendGameAction({ type: "submit_drawing", strokes });
                       }}
@@ -344,10 +362,10 @@ export function GarticBoard({
           </div>
         )}
 
-        {/* Guessing Phase */}
+        {/* Guessing Phase (maximizes preview space cleanly) */}
         {state.phase === "guessing" && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-white/15 bg-slate-900/90 p-3">
-            <p className="text-center text-xs font-black uppercase text-cyan-300">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-2xl border border-white/15 bg-slate-900/90 p-2.5">
+            <p className="shrink-0 text-center text-xs font-black uppercase text-cyan-300">
               What is this drawing supposed to be?
             </p>
             <StrokePreview strokes={state.assignedInput?.strokes ?? []} />

@@ -274,7 +274,7 @@ export const battleshipModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 850;
+    return 1750;
   },
 
   getActiveTurnPlayerIds(state): string[] {

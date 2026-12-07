@@ -21,7 +21,7 @@ export function useSmoothTurnHandoff({
   moveSeq,
   hasNoStepMove = false,
   isPlaying,
-  holdMs = 1550
+  holdMs = 2000
 }: UseSmoothTurnHandoffOptions) {
   const [heldTurnId, setHeldTurnId] = useState<string | null>(null);
   const prevTurnIdRef = useRef<string | undefined>(currentTurnId);

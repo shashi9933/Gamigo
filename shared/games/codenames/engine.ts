@@ -350,7 +350,7 @@ export const codenamesModule: GameModule<
     return null;
   },
 
-  getBotDelayMs: () => 950,
+  getBotDelayMs: () => 1800,
   isMatchOver: (state) => state.phase === "match_over",
   getMatchWinners: (state) => state.winnerIds
 };

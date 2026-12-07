@@ -246,7 +246,7 @@ export const dominoesModule: GameModule<
   },
 
   getBotDelayMs(): number {
-    return 800;
+    return 1750;
   },
 
   getActiveTurnPlayerIds(state): string[] {
