@@ -16,10 +16,18 @@ import {
   GAME_COLLECTIONS,
   getGamesByIds,
   RECOMMENDED_GAMES,
+  searchDashboardGames,
   type GameCollectionId
 } from "./gameCollections";
 
-export { buildRecommendedGames, DASHBOARD_GAMES, GAME_COLLECTIONS, getGamesByIds, RECOMMENDED_GAMES };
+export {
+  buildRecommendedGames,
+  DASHBOARD_GAMES,
+  GAME_COLLECTIONS,
+  getGamesByIds,
+  RECOMMENDED_GAMES,
+  searchDashboardGames
+};
 export type { GameCollectionId };
 
 interface GameCarouselProps {
@@ -48,14 +56,7 @@ export function GameCarousel({
   };
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
-  const searchResults = trimmedQuery
-    ? DASHBOARD_GAMES.filter(
-        (g) =>
-          g.title.toLowerCase().includes(trimmedQuery) ||
-          g.subtitle.toLowerCase().includes(trimmedQuery) ||
-          g.id.toLowerCase().includes(trimmedQuery)
-      )
-    : [];
+  const searchResults = trimmedQuery ? searchDashboardGames(trimmedQuery) : [];
 
   const visibleCollections = selectedFolder
     ? GAME_COLLECTIONS.filter((c) => c.id === selectedFolder)

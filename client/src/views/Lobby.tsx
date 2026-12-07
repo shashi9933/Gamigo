@@ -11,17 +11,21 @@ import {
   LayoutGrid,
   Lock,
   Megaphone,
+  Palette,
   Play,
   Radio,
   Search,
   Send,
   Shield,
   SlidersHorizontal,
+  Sparkles,
   Trophy,
   UserCheck,
   UserMinus,
   UserPlus,
   Users,
+  Vibrate,
+  Volume2,
   X,
   Zap
 } from "lucide-react";
@@ -35,7 +39,21 @@ import {
   postChannelMessage,
   type LfgPlayer
 } from "../services/communityService";
-import { loadProfile } from "../utils/profile";
+import {
+  AVATAR_CHOICES,
+  PORTRAIT_AVATARS,
+  SKIN_COLOR_OPTIONS,
+  loadProfile,
+  saveProfile,
+  type CarromStylePref,
+  type GuestProfile,
+  type TankTerrainPref
+} from "../utils/profile";
+import {
+  BOARD_THEMES,
+  DEFAULT_GAME_BOARD_THEMES,
+  type BoardThemeId
+} from "../utils/boardThemes";
 import { preloadGameAssets } from "../utils/assetPreloader";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import {
@@ -66,6 +84,10 @@ import { GOTI_PALETTE } from "@shared/games/gotiPalette";
 
 interface LobbyProps {
   snapshot: RoomSnapshot;
+  profile?: GuestProfile;
+  onUpdateProfile?: (next: GuestProfile) => void;
+  onSelectBoardTheme?: (game: GameId, id: BoardThemeId) => void;
+  quickMatchSearching?: boolean;
   send: (msg: ClientMessage) => void;
   onOpenInvite: () => void;
 }
@@ -422,8 +444,17 @@ const GAME_PRESETS: Record<
 
 const TIMER_OPTIONS: TurnTimerOption[] = [10, 15, 30, 60, 0];
 
-export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
+export function Lobby({
+  snapshot,
+  profile: propProfile,
+  onUpdateProfile,
+  onSelectBoardTheme,
+  quickMatchSearching = false,
+  send,
+  onOpenInvite
+}: LobbyProps) {
   const [showCustomizer, setShowCustomizer] = useState(false);
+  const [showMyPrefs, setShowMyPrefs] = useState(false);
   const [showGamePicker, setShowGamePicker] = useState(false);
   const [pickerFolder, setPickerFolder] = useState<GameCollectionId | "all">("all");
   const [pickerQuery, setPickerQuery] = useState("");
@@ -435,7 +466,90 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   const [showLobbyTutorial, setShowLobbyTutorial] = useState<boolean>(
     () => !hasSeenPageTutorial("lobby")
   );
-  const viewerAvatarUrl = loadProfile().avatarUrl;
+  const [localProfile, setLocalProfile] = useState<GuestProfile>(() => propProfile ?? loadProfile());
+  const activeProfile = propProfile ?? localProfile;
+  const viewerAvatarUrl = activeProfile.avatarUrl;
+
+  const [prefName, setPrefName] = useState(activeProfile.name);
+  const [prefAvatar, setPrefAvatar] = useState(activeProfile.avatar);
+  const [prefAvatarUrl, setPrefAvatarUrl] = useState(activeProfile.avatarUrl);
+  const [prefColor, setPrefColor] = useState(activeProfile.color);
+  const [prefSound, setPrefSound] = useState(activeProfile.soundEnabled);
+  const [prefHaptics, setPrefHaptics] = useState(activeProfile.hapticsEnabled);
+  const [prefCarromStyle, setPrefCarromStyle] = useState<CarromStylePref>(
+    activeProfile.preferredCarromStyle ?? "royal-neon"
+  );
+  const [prefTankTerrain, setPrefTankTerrain] = useState<TankTerrainPref>(
+    activeProfile.preferredTankTerrain ?? "classic_hills"
+  );
+  const [prefBoardTheme, setPrefBoardTheme] = useState<BoardThemeId>(
+    (snapshot.roomBoardThemes?.[snapshot.selectedGame] as BoardThemeId | undefined) ??
+      activeProfile.boardThemes?.[snapshot.selectedGame] ??
+      DEFAULT_GAME_BOARD_THEMES[snapshot.selectedGame]
+  );
+
+  useEffect(() => {
+    if (!showMyPrefs) return;
+    setPrefName(activeProfile.name);
+    setPrefAvatar(activeProfile.avatar);
+    setPrefAvatarUrl(activeProfile.avatarUrl);
+    setPrefColor(activeProfile.color);
+    setPrefSound(activeProfile.soundEnabled);
+    setPrefHaptics(activeProfile.hapticsEnabled);
+    setPrefCarromStyle(activeProfile.preferredCarromStyle ?? "royal-neon");
+    setPrefTankTerrain(activeProfile.preferredTankTerrain ?? "classic_hills");
+    setPrefBoardTheme(
+      (snapshot.roomBoardThemes?.[snapshot.selectedGame] as BoardThemeId | undefined) ??
+        activeProfile.boardThemes?.[snapshot.selectedGame] ??
+        DEFAULT_GAME_BOARD_THEMES[snapshot.selectedGame]
+    );
+  }, [showMyPrefs, activeProfile, snapshot.selectedGame, snapshot.roomBoardThemes]);
+
+  const handleSaveMyPrefs = () => {
+    const cleanName = prefName.trim().slice(0, 20) || activeProfile.name;
+    const nextProfile: GuestProfile = {
+      ...activeProfile,
+      name: cleanName,
+      avatar: prefAvatar,
+      avatarUrl: prefAvatarUrl,
+      color: prefColor,
+      soundEnabled: prefSound,
+      hapticsEnabled: prefHaptics,
+      preferredCarromStyle: prefCarromStyle,
+      preferredTankTerrain: prefTankTerrain,
+      boardThemes: {
+        ...activeProfile.boardThemes,
+        [snapshot.selectedGame]: prefBoardTheme
+      }
+    };
+    if (onUpdateProfile) {
+      onUpdateProfile(nextProfile);
+    } else {
+      saveProfile(nextProfile);
+      setLocalProfile(nextProfile);
+    }
+    send({
+      type: "update_profile",
+      name: nextProfile.name,
+      avatar: nextProfile.avatar,
+      avatarUrl: nextProfile.avatarUrl,
+      color: nextProfile.color
+    });
+    if (isHost) {
+      onSelectBoardTheme?.(snapshot.selectedGame, prefBoardTheme);
+      if (
+        snapshot.selectedGame === "pocket-tanks" ||
+        snapshot.selectedGame === "tank-ultra"
+      ) {
+        send({
+          type: "update_game_config",
+          game: snapshot.selectedGame,
+          config: { terrainTheme: prefTankTerrain }
+        });
+      }
+    }
+    setShowMyPrefs(false);
+  };
 
   useEffect(() => {
     let active = true;
@@ -530,6 +644,29 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-[#150828]">
       <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 pb-28">
+        {quickMatchSearching && (
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#19E58B]/50 bg-gradient-to-r from-[#0A2F27] via-[#13264D] to-[#230D40] px-3.5 py-2.5 shadow-lg">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-block h-3 w-3 shrink-0 animate-ping rounded-full bg-[#19E58B]" />
+              <div className="min-w-0">
+                <p className="truncate font-display text-xs font-black text-[#19E58B]">
+                  Quick Match Online · Waiting for Random Opponent
+                </p>
+                <p className="truncate text-[10.5px] font-semibold text-[#D8C9EA]">
+                  Loaded default rules, your avatar &amp; preferences — auto-starts when a player joins!
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMyPrefs(true)}
+              className="shrink-0 rounded-xl border border-[#FFD43B]/50 bg-[#2A114B] px-2.5 py-1 text-[10.5px] font-black text-[#FFD43B] active:scale-95"
+            >
+              Edit Prefs
+            </button>
+          </div>
+        )}
+
         {/* Selected Game Spotlight Card (Selected Game + "More" Switcher) */}
         <section
           className={`relative overflow-hidden rounded-[26px] border-2 border-white/25 p-3.5 shadow-[0_14px_34px_rgba(0,0,0,0.45)] ${activeDashCard.theme}`}
@@ -754,6 +891,14 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                 <UserPlus className="h-3.5 w-3.5" />
                 Invite
               </button>
+              <button
+                type="button"
+                onClick={() => setShowMyPrefs(true)}
+                className="flex items-center gap-1 rounded-xl border border-[#FFD43B]/45 bg-[#2A114B] px-2.5 py-1.5 text-xs font-extrabold text-[#FFD43B] shadow active:scale-95"
+              >
+                <Palette className="h-3.5 w-3.5" />
+                Edit My Preferences
+              </button>
             </div>
           </div>
 
@@ -972,9 +1117,22 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           </span>
                         )}
                         {p.id === snapshot.viewerId && (
-                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
-                            You
-                          </span>
+                          <>
+                            <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px]">
+                              You
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setShowMyPrefs(true);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#FFD43B]/40 bg-[#FFD43B]/15 px-2 py-0.5 text-[10px] font-black text-[#FFD43B] hover:bg-[#FFD43B]/25 active:scale-95"
+                            >
+                              <Palette className="h-2.5 w-2.5" />
+                              Edit Prefs
+                            </button>
+                          </>
                         )}
                         {!p.isHost && !p.isBot && p.isReady && (
                           <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
@@ -1237,6 +1395,287 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
           )}
         </div>
       </div>
+
+      {/* My Preferences & Avatar Customizer Modal */}
+      {showMyPrefs && (
+        <div
+          onClick={() => setShowMyPrefs(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/82 sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[#FFD43B]/35 bg-[#1B0A33] shadow-2xl sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Palette className="h-4 w-4 text-[#FFD43B]" />
+                <h3 className="font-display text-base font-black text-white">
+                  Edit My Preferences ({activeGameCard.title})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMyPrefs(false)}
+                className="rounded-full bg-white/10 p-1 text-[#D8C9EA] hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+              {/* Identity Preview + Name */}
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 p-3">
+                <div className="relative shrink-0">
+                  <img
+                    src={prefAvatarUrl}
+                    alt={prefName}
+                    className="h-14 w-14 rounded-full object-cover ring-4"
+                    style={{ borderColor: prefColor, boxShadow: `0 0 18px ${prefColor}66` }}
+                  />
+                  <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#15072A] text-sm">
+                    {prefAvatar}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-[#BD83FF]">
+                    Display Name
+                  </label>
+                  <input
+                    value={prefName}
+                    onChange={(e) => setPrefName(e.target.value)}
+                    maxLength={20}
+                    className="mt-1 w-full rounded-xl border border-white/15 bg-[#120624] px-3 py-1.5 text-sm font-bold text-white outline-none focus:border-[#FFD43B]"
+                  />
+                </div>
+              </div>
+
+              {/* Player Skin / Accent Colour */}
+              <div className="space-y-2 rounded-2xl bg-black/25 p-3">
+                <p className="flex items-center gap-1.5 font-black uppercase tracking-wider text-[#FFD43B]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Skin / Accent Colour</span>
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {SKIN_COLOR_OPTIONS.map((c) => {
+                    const selected = prefColor.toLowerCase() === c.hex.toLowerCase();
+                    return (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        onClick={() => setPrefColor(c.hex)}
+                        className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[10.5px] font-bold transition ${
+                          selected
+                            ? "border-[#FFD43B] bg-white/15 text-white shadow"
+                            : "border-white/10 bg-[#120624] text-[#D8C9EA]"
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-white/40"
+                          style={{ backgroundColor: c.hex }}
+                        />
+                        <span className="truncate">{c.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Avatar Portrait & Emoji */}
+              <div className="space-y-2 rounded-2xl bg-black/25 p-3">
+                <p className="font-black uppercase tracking-wider text-[#BD83FF]">
+                  Portrait &amp; Badge Avatar
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {PORTRAIT_AVATARS.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => setPrefAvatarUrl(a.url)}
+                      className={`shrink-0 rounded-xl border p-1 transition ${
+                        prefAvatarUrl === a.url
+                          ? "border-[#FFD43B] bg-[#FFD43B]/20"
+                          : "border-white/10 bg-[#120624]"
+                      }`}
+                    >
+                      <img
+                        src={a.url}
+                        alt={a.label}
+                        className="h-10 w-10 rounded-lg object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {AVATAR_CHOICES.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setPrefAvatar(em)}
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg border text-base ${
+                        prefAvatar === em
+                          ? "border-[#FFD43B] bg-[#FFD43B]/25"
+                          : "border-white/10 bg-[#120624]"
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Board / Arena Theme for Current Game */}
+              <div className="space-y-2 rounded-2xl bg-black/25 p-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-black uppercase tracking-wider text-[#38BDF8]">
+                    {activeGameCard.title} Arena Theme
+                  </p>
+                  {!isHost && (
+                    <span className="text-[10px] text-[#D8C9EA]/70">Saved to Profile</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {BOARD_THEMES.map((t) => {
+                    const active = prefBoardTheme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setPrefBoardTheme(t.id)}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                          active
+                            ? "border-[#38BDF8] bg-[#0B2D48] text-white"
+                            : "border-white/10 bg-[#120624] text-[#D8C9EA]"
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-4 shrink-0 rounded-full ring-1 ring-white/40"
+                          style={{
+                            background: `linear-gradient(135deg, ${t.previewSwatch[0]}, ${t.previewSwatch[2]})`
+                          }}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-[11px] font-extrabold">{t.name}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Game-Specific Finish / Terrain Preferences */}
+              {(snapshot.selectedGame === "carrom" ||
+                snapshot.selectedGame === "pocket-tanks" ||
+                snapshot.selectedGame === "tank-ultra") && (
+                <div className="space-y-2 rounded-2xl bg-black/25 p-3">
+                  {snapshot.selectedGame === "carrom" && (
+                    <>
+                      <p className="font-black uppercase tracking-wider text-[#FFD43B]">
+                        Carrom Board Surface Finish
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { id: "royal-neon", label: "Royal Neon", col: "#4C1D95" },
+                          { id: "cyber-slate", label: "Cyber Obsidian", col: "#0F172A" },
+                          { id: "emerald-plasma", label: "Emerald Plasma", col: "#065F46" },
+                          { id: "crimson-ruby", label: "Crimson Ruby", col: "#7F1D1D" },
+                          { id: "imperial-wood", label: "Imperial Maple", col: "#B45309" }
+                        ].map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setPrefCarromStyle(s.id as CarromStylePref)}
+                            className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold ${
+                              prefCarromStyle === s.id
+                                ? "border-[#FFD43B] bg-white/15 text-white"
+                                : "border-white/10 bg-[#120624] text-[#D8C9EA]"
+                            }`}
+                          >
+                            <span
+                              className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-white/40"
+                              style={{ backgroundColor: s.col }}
+                            />
+                            <span className="truncate">{s.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {(snapshot.selectedGame === "pocket-tanks" ||
+                    snapshot.selectedGame === "tank-ultra") && (
+                    <>
+                      <p className="font-black uppercase tracking-wider text-[#FFD43B]">
+                        Preferred Tank Terrain World
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { id: "classic_hills", label: "1. Classic Hills" },
+                          { id: "desert_dunes", label: "2. Desert Dunes" },
+                          { id: "lunar_craters", label: "3. Lunar Craters" },
+                          { id: "ice_world", label: "4. Ice World" },
+                          { id: "lava_land", label: "5. Lava Land" }
+                        ].map((tr) => (
+                          <button
+                            key={tr.id}
+                            type="button"
+                            onClick={() => setPrefTankTerrain(tr.id as TankTerrainPref)}
+                            className={`rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold ${
+                              prefTankTerrain === tr.id
+                                ? "border-[#FFD43B] bg-white/15 text-white"
+                                : "border-white/10 bg-[#120624] text-[#D8C9EA]"
+                            }`}
+                          >
+                            {tr.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Sound & Haptics */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-black/25 p-3">
+                <button
+                  type="button"
+                  onClick={() => setPrefSound((v) => !v)}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-extrabold ${
+                    prefSound
+                      ? "border-[#19E58B]/50 bg-[#19E58B]/15 text-[#19E58B]"
+                      : "border-white/10 bg-[#120624] text-[#D8C9EA]"
+                  }`}
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>{prefSound ? "Sound ON" : "Sound OFF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrefHaptics((v) => !v)}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-extrabold ${
+                    prefHaptics
+                      ? "border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#38BDF8]"
+                      : "border-white/10 bg-[#120624] text-[#D8C9EA]"
+                  }`}
+                >
+                  <Vibrate className="h-3.5 w-3.5" />
+                  <span>{prefHaptics ? "Haptics ON" : "Haptics OFF"}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-white/10 bg-[#15072A] p-3">
+              <button
+                type="button"
+                onClick={handleSaveMyPrefs}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF9E24] via-[#FFD43B] to-[#F59E0B] py-3 text-sm font-black text-[#170B2B] shadow-lg active:scale-[0.98]"
+              >
+                <Check className="h-4 w-4" />
+                <span>Save &amp; Apply My Preferences</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* All Games Picker Modal ("More" button beside selected game) */}
       {showGamePicker && (

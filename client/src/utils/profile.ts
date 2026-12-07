@@ -42,6 +42,31 @@ export const COSMETIC_FRAMES: {
   }
 ];
 
+export type CarromStylePref =
+  | "royal-neon"
+  | "cyber-slate"
+  | "emerald-plasma"
+  | "crimson-ruby"
+  | "imperial-wood";
+
+export type TankTerrainPref =
+  | "classic_hills"
+  | "desert_dunes"
+  | "lunar_craters"
+  | "ice_world"
+  | "lava_land";
+
+export const SKIN_COLOR_OPTIONS: { hex: string; label: string }[] = [
+  { hex: "#6366f1", label: "Indigo" },
+  { hex: "#ec4899", label: "Neon Pink" },
+  { hex: "#10b981", label: "Emerald" },
+  { hex: "#f59e0b", label: "Solar Gold" },
+  { hex: "#38bdf8", label: "Plasma Cyan" },
+  { hex: "#ef4444", label: "Crimson" },
+  { hex: "#a855f7", label: "Royal Violet" },
+  { hex: "#14b8a6", label: "Teal Wave" }
+];
+
 export interface GuestProfile {
   playerId: string;
   name: string;
@@ -54,6 +79,8 @@ export interface GuestProfile {
   hapticsEnabled: boolean;
   equippedFrame?: AvatarFrameId;
   unlockedCosmetics?: string[];
+  preferredCarromStyle?: CarromStylePref;
+  preferredTankTerrain?: TankTerrainPref;
 }
 
 export const AVATAR_CHOICES = [
@@ -78,9 +105,7 @@ export const PORTRAIT_AVATARS = [
   { id: "alien", label: "Alien", url: "/assets/avatars/avatar-alien.svg" }
 ];
 
-export const COLOR_CHOICES = [
-  "#6366f1", "#ec4899", "#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#14b8a6"
-];
+export const COLOR_CHOICES = SKIN_COLOR_OPTIONS.map((c) => c.hex);
 
 export const THEME_OPTIONS: { id: ThemeId; label: string; badge: string }[] = [
   { id: "obsidian", label: "Obsidian Glass", badge: "🌙" },
@@ -127,7 +152,13 @@ export function loadProfile(): GuestProfile {
           equippedFrame: parsed.equippedFrame ?? "default",
           unlockedCosmetics: Array.isArray(parsed.unlockedCosmetics)
             ? parsed.unlockedCosmetics
-            : ["frame:default"]
+            : ["frame:default"],
+          preferredCarromStyle:
+            parsed.preferredCarromStyle ??
+            ((typeof localStorage !== "undefined"
+              ? (localStorage.getItem("gamito.carromBoardColor") as CarromStylePref | null)
+              : null) ?? "royal-neon"),
+          preferredTankTerrain: parsed.preferredTankTerrain ?? "classic_hills"
         };
         applyTheme(profile.theme);
         return profile;
@@ -148,7 +179,9 @@ export function loadProfile(): GuestProfile {
     soundEnabled: true,
     hapticsEnabled: true,
     equippedFrame: "default",
-    unlockedCosmetics: ["frame:default"]
+    unlockedCosmetics: ["frame:default"],
+    preferredCarromStyle: "royal-neon",
+    preferredTankTerrain: "classic_hills"
   };
   saveProfile(fresh);
   applyTheme(fresh.theme);
@@ -158,6 +191,9 @@ export function loadProfile(): GuestProfile {
 export function saveProfile(profile: GuestProfile): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    if (profile.preferredCarromStyle) {
+      localStorage.setItem("gamito.carromBoardColor", profile.preferredCarromStyle);
+    }
   } catch {
     // Ignore quota errors
   }

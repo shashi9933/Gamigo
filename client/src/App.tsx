@@ -182,6 +182,11 @@ function getInitialGameFromUrl(): GameId | null {
   return g ? (g as GameId) : null;
 }
 
+export interface JoinRoomOptions {
+  quickMatch?: boolean;
+  makePublic?: boolean;
+}
+
 export function App() {
   const [profile, setProfile] = useState<GuestProfile>(() => {
     const p = loadProfile();
@@ -192,6 +197,8 @@ export function App() {
   const [roomCode, setRoomCode] = useState<string | null>(getInitialRoomFromUrl);
   const [preferredGame, setPreferredGame] = useState<GameId | null>(getInitialGameFromUrl);
   const [soloBotsTarget, setSoloBotsTarget] = useState<number>(0);
+  const [quickMatchPending, setQuickMatchPending] = useState(false);
+  const quickMatchInitRef = useRef<string | null>(null);
   const soloBotsAddedRoomRef = useRef<string | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [showChat, setShowChat] = useState(false);
@@ -439,11 +446,18 @@ export function App() {
     [handleSelectBoardTheme, activeGameForTheme]
   );
 
-  const joinRoom = (code: string, initialGame?: GameId, soloBots = 0) => {
+  const joinRoom = (
+    code: string,
+    initialGame?: GameId,
+    soloBots = 0,
+    options?: JoinRoomOptions
+  ) => {
     const upper = code.toUpperCase();
     soloBotsAddedRoomRef.current = null;
+    quickMatchInitRef.current = null;
     setPreferredGame(initialGame ?? null);
     setSoloBotsTarget(soloBots);
+    setQuickMatchPending(Boolean(options?.quickMatch || options?.makePublic));
     setRoomCode(upper);
     setReconnectHint(null);
     const url = new URL(window.location.href);
@@ -460,6 +474,8 @@ export function App() {
     setRoomCode(null);
     setPreferredGame(null);
     setSoloBotsTarget(0);
+    setQuickMatchPending(false);
+    quickMatchInitRef.current = null;
     soloBotsAddedRoomRef.current = null;
     setShowInvite(false);
     setShowChat(false);
@@ -478,8 +494,12 @@ export function App() {
 
   useEffect(() => {
     if (!snapshot) return;
+    if (snapshot.phase !== "lobby") {
+      if (quickMatchPending) setQuickMatchPending(false);
+      return;
+    }
     const me = snapshot.players.find((p) => p.id === snapshot.viewerId);
-    if (!me?.isHost || snapshot.phase !== "lobby") return;
+    if (!me?.isHost) return;
 
     if (preferredGame && snapshot.selectedGame !== preferredGame) {
       send({ type: "select_game", game: preferredGame });
@@ -489,10 +509,50 @@ export function App() {
       setPreferredGame(null);
     }
 
+    const applySavedGamePreferences = (game: GameId) => {
+      const prefTheme =
+        profile.boardThemes?.[game] ?? DEFAULT_GAME_BOARD_THEMES[game];
+      send({
+        type: "set_room_theme",
+        game,
+        boardThemeId: prefTheme
+      });
+      if (
+        (game === "pocket-tanks" || game === "tank-ultra") &&
+        profile.preferredTankTerrain
+      ) {
+        send({
+          type: "update_game_config",
+          game,
+          config: { terrainTheme: profile.preferredTankTerrain }
+        });
+      }
+    };
+
+    if (quickMatchPending && quickMatchInitRef.current !== snapshot.roomCode) {
+      quickMatchInitRef.current = snapshot.roomCode;
+      send({
+        type: "update_room_settings",
+        settings: { isPublic: true, requireJoinApproval: false }
+      });
+      applySavedGamePreferences(snapshot.selectedGame);
+      return;
+    }
+
+    if (quickMatchPending) {
+      const seatedCountNow = snapshot.players.filter((p) => !p.isSpectator).length;
+      if (seatedCountNow >= 2) {
+        setQuickMatchPending(false);
+        send({ type: "start_game" });
+        return;
+      }
+    }
+
     if (soloBotsTarget > 0) {
       const botCount = snapshot.players.filter((p) => p.isBot).length;
       if (soloBotsAddedRoomRef.current !== snapshot.roomCode && botCount < soloBotsTarget) {
         soloBotsAddedRoomRef.current = snapshot.roomCode;
+        applySavedGamePreferences(snapshot.selectedGame);
         const needed = soloBotsTarget - botCount;
         for (let i = 0; i < needed; i++) {
           send({ type: "add_bot" });
@@ -505,7 +565,15 @@ export function App() {
         send({ type: "start_game" });
       }
     }
-  }, [snapshot, preferredGame, soloBotsTarget, send]);
+  }, [
+    snapshot,
+    preferredGame,
+    soloBotsTarget,
+    quickMatchPending,
+    profile.boardThemes,
+    profile.preferredTankTerrain,
+    send
+  ]);
 
   const hasBridgeSnapshot = Boolean(snapshot);
   const bridgeMe = snapshot?.players.find((p) => p.id === snapshot.viewerId);
@@ -1025,6 +1093,10 @@ export function App() {
         {!inGameView || !snapshot.gameState ? (
           <Lobby
             snapshot={snapshot}
+            profile={profile}
+            onUpdateProfile={updateProfile}
+            onSelectBoardTheme={handleSelectBoardTheme}
+            quickMatchSearching={quickMatchPending && seatedCount < 2}
             send={send}
             onOpenInvite={openInviteModal}
           />

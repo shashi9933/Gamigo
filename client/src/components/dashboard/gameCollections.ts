@@ -114,7 +114,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "connect4",
     title: "Connect 4",
     subtitle: "4-in-a-Row Duel",
-    image: "/assets/games/connect4-card-art.svg",
+    image: "/assets/games/connect4-card-art.jpg",
     theme: "gm-connect4-card",
     buttonStyle: "bg-[#FFD43B] text-[#0F172A]"
   },
@@ -122,7 +122,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "tictactoe",
     title: "Tic-Tac-Toe",
     subtitle: "Classic & Ultimate",
-    image: "/assets/games/tictactoe-card-art.svg",
+    image: "/assets/games/tictactoe-card-art.jpg",
     theme: "gm-tictactoe-card",
     buttonStyle: "bg-[#22D3EE] text-[#042130]"
   },
@@ -130,7 +130,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "dots",
     title: "Dots & Boxes",
     subtitle: "Claim Every Box",
-    image: "/assets/games/dots-card-art.svg",
+    image: "/assets/games/dots-card-art.jpg",
     theme: "gm-dots-card",
     buttonStyle: "bg-[#38BDF8] text-[#042130]"
   },
@@ -138,7 +138,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "rps",
     title: "RPS Showdown",
     subtitle: "Fast Secret Throw",
-    image: "/assets/games/rps-card-art.svg",
+    image: "/assets/games/rps-card-art.jpg",
     theme: "gm-rps-card",
     buttonStyle: "bg-[#FDBA74] text-[#280D05]"
   },
@@ -170,7 +170,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "chess",
     title: "Chess Blitz",
     subtitle: "Checkmate 1v1",
-    image: "/assets/games/chess-card-art.svg",
+    image: "/assets/games/chess-card-art.jpg",
     theme: "gm-chess-card",
     buttonStyle: "bg-[#FDE68A] text-[#1E1B4B]"
   },
@@ -178,7 +178,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "checkers",
     title: "Checkers",
     subtitle: "Jump & Crown Kings",
-    image: "/assets/games/checkers-card-art.svg",
+    image: "/assets/games/checkers-card-art.jpg",
     theme: "gm-checkers-card",
     buttonStyle: "bg-[#FCA5A5] text-[#450A0A]"
   },
@@ -186,7 +186,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "othello",
     title: "Othello",
     subtitle: "Flip Discs 8×8",
-    image: "/assets/games/othello-card-art.svg",
+    image: "/assets/games/othello-card-art.jpg",
     theme: "gm-othello-card",
     buttonStyle: "bg-[#6EE7B7] text-[#022C22]"
   },
@@ -194,7 +194,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "battleship",
     title: "Battleship",
     subtitle: "Seek & Sink Fleet",
-    image: "/assets/games/battleship-card-art.svg",
+    image: "/assets/games/battleship-card-art.jpg",
     theme: "gm-battleship-card",
     buttonStyle: "bg-[#38BDF8] text-[#082F49]"
   },
@@ -202,7 +202,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "mancala",
     title: "Mancala",
     subtitle: "Sow & Capture Gems",
-    image: "/assets/games/mancala-card-art.svg",
+    image: "/assets/games/mancala-card-art.jpg",
     theme: "gm-mancala-card",
     buttonStyle: "bg-[#FCD34D] text-[#451A03]"
   },
@@ -210,7 +210,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "carrom",
     title: "Carrom Striker",
     subtitle: "Pocket & Queen",
-    image: "/assets/games/carrom-card-art.svg",
+    image: "/assets/games/carrom-card-art.jpg",
     theme: "gm-carrom-card",
     buttonStyle: "bg-[#7DD3FC] text-[#1C1917]"
   },
@@ -290,7 +290,7 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     id: "pocket-tanks",
     title: "Tank Blitz",
     subtitle: "Artillery 1v1 Duel",
-    image: "/assets/games/pocket-tanks-card-art.svg",
+    image: "/assets/games/pocket-tanks-card-art.jpg",
     theme: "gm-pocket-tanks-card",
     buttonStyle: "bg-[#38BDF8] text-[#020617]"
   },
@@ -442,4 +442,79 @@ export function getGamesByIds(ids: GameCardConfig["id"][]): GameCardConfig[] {
   return ids
     .map((id) => byId.get(id))
     .filter((g): g is GameCardConfig => Boolean(g));
+}
+
+export const GAME_SEARCH_KEYWORDS: Record<GameCardConfig["id"], string[]> = {
+  imposter: ["impostor", "among", "sus", "lie", "word", "spy", "deduce", "social", "party", "bluff"],
+  spyfall: ["spy", "location", "agent", "secret", "deduce", "social", "party"],
+  werewolf: ["wolf", "villager", "night", "seer", "mafia", "social", "deduction", "party"],
+  mafia: ["syndicate", "godfather", "detective", "doctor", "night", "vote", "social", "party"],
+  uno: ["cards", "card", "draw", "reverse", "skip", "wild", "color", "deck", "party"],
+  poker: ["cards", "card", "chips", "holdem", "texas", "bluff", "bet", "casino", "flush", "pot"],
+  ludo: ["dice", "goti", "token", "board", "4p", "classic", "race", "star", "king"],
+  snakes: ["snake", "ladder", "ladders", "dice", "board", "goti", "climb", "100"],
+  scribble: ["draw", "drawing", "sketch", "paint", "art", "guess", "canvas", "pictionary", "doodle"],
+  wordle: ["word", "letters", "guess", "5 letter", "puzzle", "vocab", "daily"],
+  crossword: ["word", "clue", "puzzle", "grid", "letters", "vocab"],
+  crossplay: ["scrabble", "word", "tile", "tiles", "letters", "multiplier", "board", "nyt"],
+  connect4: ["connect", "four", "4", "row", "disc", "coin", "token", "drop", "duel"],
+  tictactoe: ["xo", "xoxo", "noughts", "crosses", "grid", "3x3", "ultimate", "1v1"],
+  dots: ["boxes", "box", "grid", "line", "square", "pen", "paper"],
+  rps: ["rock", "paper", "scissors", "hand", "throw", "fast", "duel"],
+  bluff: ["cheat", "bs", "cards", "card", "lie", "stack", "poker"],
+  teenpatti: ["cards", "card", "3 patti", "flush", "blind", "chaal", "trail", "casino", "chips", "desi"],
+  blackjack: ["cards", "card", "21", "dealer", "hit", "stand", "casino", "chips", "ace"],
+  chess: ["king", "queen", "knight", "bishop", "rook", "pawn", "checkmate", "board", "1v1", "strategy"],
+  checkers: ["draughts", "jump", "king", "board", "1v1", "piece", "coin", "disc"],
+  othello: ["reversi", "flip", "disc", "coin", "board", "8x8", "1v1"],
+  battleship: ["ship", "fleet", "navy", "torpedo", "bomb", "grid", "sink", "sea", "war"],
+  mancala: ["kalah", "gems", "gem", "stone", "pebble", "pit", "sow", "seed", "board"],
+  carrom: ["coin", "coins", "goti", "striker", "queen", "pocket", "board", "flick", "rebound", "reflection", "neon", "puck", "hit"],
+  dominoes: ["tile", "tiles", "pip", "bone", "chain", "match", "board"],
+  codenames: ["word", "spymaster", "clue", "team", "agent", "grid", "secret"],
+  gartic: ["draw", "drawing", "phone", "telephone", "sketch", "art", "chain", "funny"],
+  mindsync: ["wavelength", "spectrum", "psychic", "clue", "dial", "team", "sync"],
+  coup: ["cards", "coin", "coins", "duke", "assassin", "bluff", "court", "influence"],
+  callbreak: ["cards", "card", "spades", "trump", "trick", "bid", "call", "desi", "tash"],
+  rummy: ["cards", "card", "gin", "meld", "sequence", "set", "knock", "discard"],
+  categories: ["name", "place", "animal", "thing", "alphabet", "word", "party", "letter"],
+  group4: ["connections", "4x4", "word", "category", "links", "puzzle", "groups"],
+  "pocket-tanks": ["tank", "tanks", "artillery", "missile", "bomb", "cannon", "nuke", "mud", "desert", "lava", "ice", "lunar", "pocket", "blitz", "shoot"],
+  "tank-ultra": ["tank", "tanks", "artillery", "hd", "3d", "missile", "bomb", "cannon", "nuke", "mud", "ultra", "shoot"]
+};
+
+export function searchDashboardGames(query: string): GameCardConfig[] {
+  const clean = query.trim().toLowerCase();
+  if (!clean) return [];
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  const collectionByGame = new Map<GameCardConfig["id"], string>();
+  for (const col of GAME_COLLECTIONS) {
+    for (const gid of col.gameIds) {
+      collectionByGame.set(gid, `${col.title} ${col.subtitle}`.toLowerCase());
+    }
+  }
+
+  const scored: { game: GameCardConfig; score: number }[] = [];
+  for (const game of DASHBOARD_GAMES) {
+    const titleL = game.title.toLowerCase();
+    const subL = game.subtitle.toLowerCase();
+    const idL = game.id.toLowerCase();
+    const colText = collectionByGame.get(game.id) ?? "";
+    const kws = GAME_SEARCH_KEYWORDS[game.id] ?? [];
+    const haystack = `${titleL} ${subL} ${idL} ${colText} ${kws.join(" ")}`;
+
+    if (!tokens.every((tok) => haystack.includes(tok))) continue;
+
+    let score = 0;
+    if (titleL === clean || idL === clean) score += 100;
+    else if (titleL.startsWith(clean)) score += 60;
+    else if (titleL.includes(clean)) score += 35;
+    if (kws.some((k) => k === clean)) score += 50;
+    else if (kws.some((k) => k.startsWith(clean))) score += 28;
+    else if (kws.some((k) => k.includes(clean))) score += 18;
+    if (subL.includes(clean)) score += 15;
+    scored.push({ game, score });
+  }
+
+  return scored.sort((a, b) => b.score - a.score).map((x) => x.game);
 }

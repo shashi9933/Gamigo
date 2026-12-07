@@ -9,17 +9,18 @@ import {
   Clock,
   Gamepad2,
   Globe,
-  Hash,
   Home as HomeIcon,
   MessageSquare,
   QrCode,
   Search,
   Settings as SettingsIcon,
-  Shield,
   Shuffle,
   Sparkles,
-  Users
+  Users,
+  X,
+  Zap
 } from "lucide-react";
+import type { JoinRoomOptions } from "../App";
 import type { GameId } from "@shared/engine";
 import { cryptoRandomId } from "@shared/random";
 import {
@@ -46,6 +47,7 @@ import {
   GAME_COLLECTIONS,
   GameCarousel,
   getGamesByIds,
+  searchDashboardGames,
   type GameCollectionId
 } from "../components/dashboard/GameCarousel";
 import { GameCard } from "../components/dashboard/GameCard";
@@ -71,7 +73,12 @@ interface HomeProps {
   pendingJoinRoomCode?: string | null;
   onMarkPendingJoinRoom?: (roomCode: string | null) => void;
   onUpdateProfile: (next: GuestProfile) => void;
-  onJoinRoom: (roomCode: string, preferredGame?: GameId, soloBots?: number) => void;
+  onJoinRoom: (
+    roomCode: string,
+    preferredGame?: GameId,
+    soloBots?: number,
+    options?: JoinRoomOptions
+  ) => void;
 }
 
 export function Home({
@@ -89,6 +96,7 @@ export function Home({
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [createGameChoice, setCreateGameChoice] = useState<GameId>("uno");
   const [createSearch, setCreateSearch] = useState("");
+  const [homeSearch, setHomeSearch] = useState("");
   const [createFolder, setCreateFolder] = useState<GameCollectionId | "all">("all");
   const [inviteFriendTarget, setInviteFriendTarget] = useState<Friend | null>(null);
   const [showJoinSheet, setShowJoinSheet] = useState(false);
@@ -110,6 +118,7 @@ export function Home({
   const [openPublicRooms, setOpenPublicRooms] = useState<OpenPublicRoom[]>([]);
   const [showPublicTables, setShowPublicTables] = useState(true);
   const [loadingPublicRooms, setLoadingPublicRooms] = useState(false);
+  const [quickMatchingGame, setQuickMatchingGame] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -190,11 +199,42 @@ export function Home({
 
   const myFriendCode = `GAMIGO-${profile.playerId.replace(/^p_/, "").slice(0, 5).toUpperCase()}`;
 
-  const launchNewRoom = (game: GameId, shareViaWhatsApp = false, soloBots = 0) => {
+  const getDefaultSoloBots = (game: GameId): number => {
+    if (
+      game === "wordle" ||
+      game === "crossword" ||
+      game === "crossplay" ||
+      game === "connect4" ||
+      game === "tictactoe" ||
+      game === "dots" ||
+      game === "rps" ||
+      game === "blackjack" ||
+      game === "chess" ||
+      game === "checkers" ||
+      game === "othello" ||
+      game === "battleship" ||
+      game === "mancala" ||
+      game === "carrom" ||
+      game === "rummy" ||
+      game === "group4" ||
+      game === "pocket-tanks" ||
+      game === "tank-ultra"
+    ) {
+      return 1;
+    }
+    return game === "werewolf" || game === "mafia" ? 5 : 3;
+  };
+
+  const launchNewRoom = (
+    game: GameId,
+    shareViaWhatsApp = false,
+    soloBots = 0,
+    options?: JoinRoomOptions
+  ) => {
     setHeroCelebrating(true);
     const code = cryptoRandomId(6);
     const url = `${window.location.origin}/?room=${code}`;
-    if (soloBots === 0) {
+    if (soloBots === 0 && !options?.quickMatch) {
       void navigator.clipboard?.writeText(url).catch(() => {});
     }
     if (shareViaWhatsApp) {
@@ -213,13 +253,41 @@ export function Home({
       game,
       description:
         soloBots > 0
-          ? `started Solo ${game.toUpperCase()} vs ${soloBots} AI Bot${soloBots > 1 ? "s" : ""}`
-          : `created a ${game.toUpperCase()} room`
+          ? `started Instant AI ${game.toUpperCase()} vs ${soloBots} Bot${soloBots > 1 ? "s" : ""}`
+          : options?.quickMatch
+            ? `queued Quick Online Match for ${game.toUpperCase()}`
+            : `created a ${game.toUpperCase()} room`
     });
     setTimeout(() => {
       setHeroCelebrating(false);
-      onJoinRoom(code, game, soloBots);
+      onJoinRoom(code, game, soloBots, options);
     }, 180);
+  };
+
+  const handleQuickOnlineMatch = async (game: GameId) => {
+    if (quickMatchingGame) return;
+    setQuickMatchingGame(true);
+    try {
+      const rooms = await fetchOpenPublicRooms(profile.playerId);
+      const matching = rooms.filter(
+        (r) =>
+          r.game === game &&
+          !r.requireApproval &&
+          r.playerCount < r.maxPlayers
+      );
+      if (matching.length > 0) {
+        const chosen = matching[Math.floor(Math.random() * matching.length)]!;
+        setShowCreateSheet(false);
+        setShowPlayActionSheet(false);
+        onJoinRoom(chosen.roomCode, chosen.game, 0, { quickMatch: true });
+        return;
+      }
+      setShowCreateSheet(false);
+      setShowPlayActionSheet(false);
+      launchNewRoom(game, false, 0, { quickMatch: true, makePublic: true });
+    } finally {
+      setQuickMatchingGame(false);
+    }
   };
 
   const handleJoinSubmit = (e: React.FormEvent) => {
@@ -378,6 +446,10 @@ export function Home({
               <DashboardHero
                 onCreateRoom={() => setShowCreateSheet(true)}
                 onJoinRoom={() => setShowJoinSheet(true)}
+                onOpenCommunity={() => {
+                  setLoungeInitialSection("channels");
+                  navigateTab("lounge");
+                }}
                 celebrating={heroCelebrating}
                 onlineFriends={onlineFriends}
                 totalFriendsCount={friends.length}
@@ -388,64 +460,72 @@ export function Home({
                 }}
               />
 
-              {/* Community Lounge Quick-Access Banner (Channels, Public Arena & Clubs) */}
-              <div className="mx-3 mt-3 rounded-3xl border border-[#BD83FF]/35 bg-gradient-to-r from-[#2D1057] via-[#1E144D] to-[#0D2E49] p-3 shadow-lg">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
-                      <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#19E58B]" />
-                      <span>Gamito Community Lounge</span>
-                    </p>
-                    <p className="text-[11px] font-medium text-[#D8C9EA]">
-                      Find players, post LFG tables &amp; join Request-to-Play rooms
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoungeInitialSection("channels");
-                      navigateTab("lounge");
-                    }}
-                    className="shrink-0 rounded-xl bg-[#19E58B] px-3 py-1.5 text-[11px] font-black text-[#05291C] shadow active:scale-95"
-                  >
-                    Open Lounge
-                  </button>
+              {/* Single-Column Semantic Keyword Search Bar (e.g. "coin" -> Carrom) */}
+              <div className="mx-3 mt-3">
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#BD83FF]" />
+                  <input
+                    type="text"
+                    value={homeSearch}
+                    onChange={(e) => setHomeSearch(e.target.value)}
+                    placeholder={`Search all ${DASHBOARD_GAMES.length} games or keywords (coin, tank, cards, dice...)`}
+                    className="w-full rounded-2xl border border-[#BD83FF]/35 bg-[#1B0B36]/90 py-2.5 pl-10 pr-9 text-xs font-semibold text-white placeholder:text-[#D8C9EA]/55 shadow-[0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-md outline-none transition focus:border-[#FFD43B] sm:text-sm"
+                    aria-label="Search games by name or keyword"
+                  />
+                  {homeSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setHomeSearch("")}
+                      className="absolute right-2.5 rounded-full bg-white/10 p-1 text-[#D8C9EA] hover:bg-white/20"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoungeInitialSection("channels");
-                      navigateTab("lounge");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-white/20"
-                  >
-                    <Hash className="h-3 w-3 text-[#FFD43B]" />
-                    <span>5 Game Channels</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoungeInitialSection("arena");
-                      navigateTab("lounge");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-white/20"
-                  >
-                    <Globe className="h-3 w-3 text-[#19E58B]" />
-                    <span>Public Arena &amp; LFG</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoungeInitialSection("clubs");
-                      navigateTab("lounge");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-white/20"
-                  >
-                    <Shield className="h-3 w-3 text-[#BD83FF]" />
-                    <span>Squads &amp; Clubs</span>
-                  </button>
-                </div>
+
+                {homeSearch.trim() && (() => {
+                  const matches = searchDashboardGames(homeSearch);
+                  return (
+                    <div className="mt-2 flex flex-col gap-1.5 rounded-2xl border border-[#BD83FF]/30 bg-[#180A30]/95 p-2 shadow-xl backdrop-blur-md">
+                      {matches.length > 0 ? (
+                        matches.slice(0, 8).map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleQuickGameClick(g.id)}
+                            className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-left transition hover:border-[#FFD43B]/60 hover:bg-white/10 active:scale-[0.99]"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <img
+                                src={g.image}
+                                alt={g.title}
+                                className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/20"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate font-display text-xs font-bold text-white sm:text-sm">
+                                  {g.title}
+                                </p>
+                                <p className="truncate text-[10.5px] font-medium text-[#D8C9EA]">
+                                  {g.subtitle}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-xl px-2.5 py-1 text-[10.5px] font-black shadow ${g.buttonStyle}`}
+                            >
+                              Play
+                            </span>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="py-2.5 text-center text-xs font-semibold text-[#D8C9EA]">
+                          No games found for &ldquo;{homeSearch.trim()}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <GameCarousel
@@ -998,13 +1078,43 @@ export function Home({
 
           <button
             type="button"
+            disabled={quickMatchingGame}
+            onClick={() => void handleQuickOnlineMatch(createGameChoice)}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#12C879] via-[#10B981] to-[#06B6D4] py-3.5 text-sm font-black text-[#042419] shadow-lg active:scale-[0.98] disabled:opacity-60"
+          >
+            <Zap className="h-4 w-4" />
+            <span>
+              {quickMatchingGame
+                ? "Finding Online Player..."
+                : `Quick Online Match (${createGameChoice.toUpperCase()})`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowPlayActionSheet(false);
+              launchNewRoom(
+                createGameChoice,
+                false,
+                getDefaultSoloBots(createGameChoice)
+              );
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FFD43B]/45 bg-[#2A114B] py-3 text-xs font-extrabold text-[#FFD43B] shadow active:scale-[0.98]"
+          >
+            <Bot className="h-4 w-4 text-[#FFD43B]" />
+            <span>Instant AI Match ({createGameChoice.toUpperCase()})</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setShowPlayActionSheet(false);
               setShowCreateSheet(true);
             }}
             className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold"
           >
-            <span>Create Room</span>
+            <span>Pick Game &amp; Create Room</span>
             <ArrowRight className="h-4 w-4" />
           </button>
 
@@ -1081,16 +1191,18 @@ export function Home({
         </div>
 
         <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
-          {(createFolder === "all"
-            ? DASHBOARD_GAMES
-            : getGamesByIds(
-                GAME_COLLECTIONS.find((c) => c.id === createFolder)?.gameIds ?? []
-              )
-          )
-            .filter((g) => {
-              const q = createSearch.trim().toLowerCase();
-              return !q || g.title.toLowerCase().includes(q) || g.id.includes(q);
-            })
+          {(() => {
+            const folderGames =
+              createFolder === "all"
+                ? DASHBOARD_GAMES
+                : getGamesByIds(
+                    GAME_COLLECTIONS.find((c) => c.id === createFolder)?.gameIds ?? []
+                  );
+            const matchedSet = createSearch.trim()
+              ? new Set(searchDashboardGames(createSearch).map((g) => g.id))
+              : null;
+            return folderGames.filter((g) => !matchedSet || matchedSet.has(g.id));
+          })()
             .map((g) => (
               <button
                 key={g.id}
@@ -1115,59 +1227,55 @@ export function Home({
         </div>
 
         <div className="mt-4 flex flex-col gap-2">
+          {!inviteFriendTarget && (
+            <>
+              <button
+                type="button"
+                disabled={quickMatchingGame}
+                onClick={() => void handleQuickOnlineMatch(createGameChoice)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#12C879] via-[#10B981] to-[#06B6D4] py-3.5 text-sm font-black text-[#042419] shadow-lg active:scale-[0.98] disabled:opacity-60"
+              >
+                <Zap className="h-4 w-4" />
+                <span>
+                  {quickMatchingGame
+                    ? "Matching Online Player..."
+                    : "Quick Match (Online Random)"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateSheet(false);
+                  launchNewRoom(
+                    createGameChoice,
+                    false,
+                    getDefaultSoloBots(createGameChoice)
+                  );
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FFD43B]/45 bg-[#2A114B] py-3 text-xs font-extrabold text-[#FFD43B] shadow active:scale-95"
+              >
+                <Bot className="h-4 w-4 text-[#FFD43B]" />
+                <span>Instant AI (Solo vs Bot)</span>
+              </button>
+            </>
+          )}
+
           <button
             type="button"
             onClick={() => {
               setShowCreateSheet(false);
               launchNewRoom(createGameChoice);
             }}
-            className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold"
+            className="gm-create-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-extrabold"
           >
             <span>
               {inviteFriendTarget
                 ? `Launch ${createGameChoice.toUpperCase()} & Copy Link`
-                : `Launch ${createGameChoice.toUpperCase()} Room`}
+                : "Create Private / Invite Room"}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>
-
-          {!inviteFriendTarget && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowCreateSheet(false);
-                const soloCount =
-                  createGameChoice === "wordle" ||
-                  createGameChoice === "crossword" ||
-                  createGameChoice === "crossplay" ||
-                  createGameChoice === "connect4" ||
-                  createGameChoice === "tictactoe" ||
-                  createGameChoice === "dots" ||
-                  createGameChoice === "rps" ||
-                  createGameChoice === "blackjack" ||
-                  createGameChoice === "chess" ||
-                  createGameChoice === "checkers" ||
-                  createGameChoice === "othello" ||
-                  createGameChoice === "battleship" ||
-                  createGameChoice === "mancala" ||
-                  createGameChoice === "carrom" ||
-                  createGameChoice === "rummy" ||
-                  createGameChoice === "group4" ||
-                  createGameChoice === "pocket-tanks" ||
-                  createGameChoice === "tank-ultra"
-                    ? 1
-                    : createGameChoice === "werewolf" ||
-                        createGameChoice === "mafia"
-                      ? 5
-                      : 3;
-                launchNewRoom(createGameChoice, false, soloCount);
-              }}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FFD43B]/45 bg-[#2A114B] py-3 text-xs font-extrabold text-[#FFD43B] shadow active:scale-95"
-            >
-              <Bot className="h-4 w-4 text-[#FFD43B]" />
-              <span>Play Solo vs AI Bots (Instant Start)</span>
-            </button>
-          )}
 
           {inviteFriendTarget && (
             <button

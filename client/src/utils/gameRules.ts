@@ -383,7 +383,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🔵",
     playersBadge: "2 Players",
     tagline: "Drop glowing discs to line up 4 horizontally, vertically, or diagonally!",
-    image: "/assets/games/connect4-card-art.svg",
+    image: "/assets/games/connect4-card-art.jpg",
     objective: "Be the first player to connect 4 of your colored discs in a straight line.",
     howToPlay: [
       "Take turns tapping any open column in the 7×6 rack.",
@@ -408,7 +408,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "❌",
     playersBadge: "2 Players",
     tagline: "Classic 3×3 blitz OR Ultimate 9-Board strategic routing!",
-    image: "/assets/games/tictactoe-card-art.svg",
+    image: "/assets/games/tictactoe-card-art.jpg",
     objective: "Win a row, column, or diagonal of Xs or Os (or 3 mini-boards in Ultimate mode).",
     howToPlay: [
       "Tap an empty square to place your X or O mark.",
@@ -433,7 +433,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🟦",
     playersBadge: "2–4 Players",
     tagline: "Draw edges between dots — close a box to score and move again!",
-    image: "/assets/games/dots-card-art.svg",
+    image: "/assets/games/dots-card-art.jpg",
     objective: "Capture more boxes than your opponents before all edges are filled.",
     howToPlay: [
       "Tap any dashed horizontal or vertical edge between two dots.",
@@ -458,7 +458,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "✊",
     playersBadge: "2–8 Players",
     tagline: "Secret simultaneous throws — Rock, Paper, Scissors (+ Lizard & Spock)!",
-    image: "/assets/games/rps-card-art.svg",
+    image: "/assets/games/rps-card-art.jpg",
     objective: "Outread opponents with secret simultaneous throws to reach target wins first.",
     howToPlay: [
       "Pick your secret move before opponents see anything.",
@@ -560,7 +560,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "♟️",
     playersBadge: "2 Players",
     tagline: "Outthink your rival across 64 squares and trap the enemy King!",
-    image: "/assets/games/chess-card-art.svg",
+    image: "/assets/games/chess-card-art.jpg",
     objective: "Checkmate the opponent's King before your clock runs out.",
     howToPlay: [
       "White moves first. Tap any of your pieces to see highlighted legal moves.",
@@ -586,7 +586,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🔴",
     playersBadge: "2 Players",
     tagline: "Diagonal jumps, multi-capture chains, and crowned Kings!",
-    image: "/assets/games/checkers-card-art.svg",
+    image: "/assets/games/checkers-card-art.jpg",
     objective: "Capture all opponent pieces or leave them with zero legal moves.",
     howToPlay: [
       "Move diagonally forward on dark squares one step at a time.",
@@ -612,7 +612,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "⚫",
     playersBadge: "2 Players",
     tagline: "Flank enemy lines on the 8×8 grid to flip huge chains!",
-    image: "/assets/games/othello-card-art.svg",
+    image: "/assets/games/othello-card-art.jpg",
     objective: "Finish the board with the majority of discs showing your color.",
     howToPlay: [
       "Place your disc to bracket one or more opponent discs vertically, horizontally, or diagonally.",
@@ -637,7 +637,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🚢",
     playersBadge: "2 Players",
     tagline: "Hide your naval fleet, scan the fog of war, and sink every ship!",
-    image: "/assets/games/battleship-card-art.svg",
+    image: "/assets/games/battleship-card-art.jpg",
     objective: "Locate and sink all 5 enemy vessels before your fleet goes down.",
     howToPlay: [
       "Shuffle your fleet layout on the 8×8 grid and tap Battle Ready.",
@@ -662,7 +662,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🪨",
     playersBadge: "2 Players",
     tagline: "Sow colorful stones counter-clockwise and chain free bonus turns!",
-    image: "/assets/games/mancala-card-art.svg",
+    image: "/assets/games/mancala-card-art.jpg",
     objective: "Collect the most stones in your right-hand Store before one side clears.",
     howToPlay: [
       "Tap any of your bottom 6 pits to pick up all its stones and sow 1 per pit counter-clockwise.",
@@ -687,7 +687,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🎯",
     playersBadge: "2 Players",
     tagline: "Slide the striker, pull back to aim, and sink the Red Queen!",
-    image: "/assets/games/carrom-card-art.svg",
+    image: "/assets/games/carrom-card-art.jpg",
     objective: "Pocket your color coins + Red Queen to reach the target point goal!",
     howToPlay: [
       "Use the slider to position your blue Striker along your baseline.",
@@ -939,7 +939,7 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
     emoji: "🚀",
     playersBadge: "2 Players (1v1)",
     tagline: "Draft 5 signature weapons, dial in wind & arc, and blast destructible terrain!",
-    image: "/assets/games/pocket-tanks-card-art.svg",
+    image: "/assets/games/pocket-tanks-card-art.jpg",
     objective: "Outscore your opponent over 5 rapid artillery volleys.",
     howToPlay: [
       "Alternate drafting 5 signature weapons from a randomized pool of 14 munitions.",

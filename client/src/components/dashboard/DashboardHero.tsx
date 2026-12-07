@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import type { Friend } from "../../services/friendService";
 import { CreateRoomButton } from "./CreateRoomButton";
 import { HeroCharacter } from "./HeroCharacter";
@@ -8,6 +8,7 @@ import { JoinRoomButton } from "./JoinRoomButton";
 interface DashboardHeroProps {
   onCreateRoom: () => void;
   onJoinRoom: () => void;
+  onOpenCommunity?: () => void;
   celebrating?: boolean;
   onlineFriends?: Friend[];
   totalFriendsCount?: number;
@@ -24,6 +25,7 @@ const STATUS_PRIORITY: Record<Friend["status"], number> = {
 export function DashboardHero({
   onCreateRoom,
   onJoinRoom,
+  onOpenCommunity,
   celebrating = false,
   onlineFriends = [],
   totalFriendsCount = 0,
@@ -81,6 +83,17 @@ export function DashboardHero({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <CreateRoomButton compact onClick={onCreateRoom} />
               <JoinRoomButton compact onClick={onJoinRoom} />
+              {onOpenCommunity && (
+                <button
+                  type="button"
+                  onClick={onOpenCommunity}
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-[#19E58B]/55 bg-[#0D2E49]/85 px-3 py-2 text-xs font-black text-[#19E58B] shadow-[0_6px_16px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-md transition hover:border-[#19E58B] hover:bg-[#113D5F] active:scale-95"
+                >
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#19E58B]" />
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Community</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
