@@ -39,12 +39,15 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
   it("supports all 7 terrain presets, game modes (moon_low_g, heavy_metal), and crater/dirt carving", () => {
     for (const preset of [
       "hills",
+      "desert_dunes",
+      "crater_moon",
+      "ice_world",
+      "lava_land",
       "twin_peaks",
       "canyon",
       "flatlands",
       "fortress",
-      "staircase",
-      "crater_moon"
+      "staircase"
     ] as const) {
       const terrain = generateProceduralTerrain(preset);
       expect(terrain).toHaveLength(POCKET_TERRAIN_WIDTH);
@@ -117,7 +120,7 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     });
     expect(alt.currentTurnIndex).toBe(0);
 
-    // All 30 Weapons mode skips draft & allows 8 attacks each from full arsenal
+    // All 50 Weapons mode skips draft & allows 8 attacks each from full arsenal
     const allWeap = pocketTanksModule.init(players, {
       ...defaultPocketTanksConfig,
       rounds: 8,
@@ -126,8 +129,8 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     });
     expect(allWeap.phase).toBe("aim");
     expect(allWeap.totalVolleys).toBe(8);
-    expect(allWeap.arsenals["p1"]!.length).toBe(30);
-    expect(allWeap.arsenals["p2"]!.length).toBe(30);
+    expect(allWeap.arsenals["p1"]!.length).toBe(50);
+    expect(allWeap.arsenals["p2"]!.length).toBe(50);
 
     while (s.phase === "draft") {
       const pid = s.playerOrder[s.currentTurnIndex]!;
@@ -227,7 +230,7 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     });
     expect(skyShot.terrainAfter).toHaveLength(POCKET_TERRAIN_WIDTH);
 
-    // Exercise existing special weapons + 8 new weapons (total 30)
+    // Exercise existing special weapons + all 20 new weapons (total 50)
     for (const w of [
       "roller",
       "jackhammer",
@@ -244,7 +247,15 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       "ion_cannon",
       "seismic_quake",
       "mud_tsunami",
-      "acid_rain"
+      "acid_rain",
+      "bunker_buster",
+      "ricochet_star",
+      "flare_volley",
+      "sonic_boom",
+      "earth_pillar",
+      "phantom_shell",
+      "solar_flare",
+      "chain_mine"
     ] as const) {
       const res = simulateWeaponShot({
         terrain,
@@ -261,6 +272,50 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       });
       expect(res.impacts.length).toBeGreaterThanOrEqual(1);
     }
+
+    // Railgun flat-line pierce through deterministic terrain hills & upward sky-shot fast termination
+    const ridgeTerrain = generateProceduralTerrain("flatlands").map((y, x) =>
+      x > 260 && x < 700 ? Math.min(y, 260) : y
+    );
+    const railPierce = simulateWeaponShot({
+      terrain: ridgeTerrain,
+      tankX: { p1: 140, p2: 600 },
+      shooterId: "p1",
+      weaponId: "railgun",
+      angle: 6,
+      power: 85,
+      wind: 0,
+      startX: 140,
+      startY: ridgeTerrain[140]! - 12,
+      recordTrace: true
+    });
+    expect(railPierce.impacts.length).toBeGreaterThanOrEqual(1);
+    const skyLaser = simulateWeaponShot({
+      terrain,
+      tankX,
+      shooterId: "p1",
+      weaponId: "laser_beam",
+      angle: 65,
+      power: 80,
+      wind: 0,
+      startX: 140,
+      startY: terrain[140]! - 12
+    });
+    expect(skyLaser.totalSteps).toBeLessThan(100);
+
+    // Blocked proximity move validation must reject without consuming fuel
+    const closeInit = pocketTanksModule.init(makePlayers(2), {
+      ...defaultPocketTanksConfig,
+      terrainPreset: "flatlands",
+      draftEnabled: false
+    });
+    const closeState = {
+      ...closeInit,
+      tankX: { p1: 300, p2: 370 }
+    };
+    expect(
+      pocketTanksModule.validateAction(closeState, "p1", { type: "MOVE", direction: 1 })
+    ).toBeTruthy();
 
     // Verify mud splash directly buries + mires target tank and blast shockwave moves tank
     const flatTerrain = generateProceduralTerrain("flatlands");

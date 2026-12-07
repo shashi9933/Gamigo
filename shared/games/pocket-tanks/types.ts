@@ -4,12 +4,21 @@ export const MAX_MOVES_PER_MATCH = 8;
 
 export type PocketTerrainPreset =
   | "hills"
+  | "desert_dunes"
+  | "crater_moon"
+  | "ice_world"
+  | "lava_land"
   | "twin_peaks"
   | "canyon"
   | "flatlands"
   | "fortress"
-  | "staircase"
-  | "crater_moon";
+  | "staircase";
+export type PocketTerrainBiome =
+  | "classic_hills"
+  | "desert_dunes"
+  | "lunar_craters"
+  | "ice_world"
+  | "lava_land";
 export type PocketTanksMode =
   | "classic"
   | "moon_low_g"
@@ -50,7 +59,27 @@ export type PocketWeaponId =
   | "ion_cannon"
   | "seismic_quake"
   | "mud_tsunami"
-  | "acid_rain";
+  | "acid_rain"
+  | "railgun"
+  | "mortar_barrage"
+  | "frost_bite"
+  | "lightning_rod"
+  | "black_hole"
+  | "carpet_bomb"
+  | "lava_bomb"
+  | "tornado_shell"
+  | "emp_blast"
+  | "sawblade"
+  | "mirv_pod"
+  | "quicksand"
+  | "bunker_buster"
+  | "ricochet_star"
+  | "flare_volley"
+  | "sonic_boom"
+  | "earth_pillar"
+  | "phantom_shell"
+  | "solar_flare"
+  | "chain_mine";
 
 export interface PocketWeaponDef {
   id: PocketWeaponId;
@@ -68,6 +97,7 @@ export interface PocketTanksConfig {
   draftEnabled: boolean;
   draftMode?: PocketDraftMode;
   terrainPreset?: PocketTerrainPreset;
+  terrainTheme?: PocketTerrainBiome;
   wallMode?: PocketWallMode;
   windMode?: PocketWindMode;
   suddenDeath2x?: boolean;
@@ -97,6 +127,16 @@ export interface PocketMine {
   ownerId: string;
   x: number;
   y: number;
+}
+
+export interface PocketMineBlast {
+  seq: number;
+  x: number;
+  y: number;
+  radius: number;
+  damage: number;
+  ownerId: string;
+  victimId: string;
 }
 
 export interface PocketShotReplay {
@@ -148,6 +188,7 @@ export interface PocketTanksMasterState {
   shotSeq: number;
   lastShotReplay: PocketShotReplay | null;
   bestShotReplay: PocketShotReplay | null;
+  lastMineBlast?: PocketMineBlast | null;
   featsByPlayer: Record<string, string[]>;
   winnerIds: string[];
   lastEvent: string;
@@ -183,6 +224,7 @@ export interface PocketTanksPublicState {
   myLastPower: number;
   lastShotReplay: PocketShotReplay | null;
   bestShotReplay: PocketShotReplay | null;
+  lastMineBlast?: PocketMineBlast | null;
   featsByPlayer: Record<string, string[]>;
   winnerIds: string[];
   lastEvent: string;

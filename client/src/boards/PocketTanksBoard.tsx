@@ -35,6 +35,13 @@ import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { TurnTimer } from "../components/gameplay/shared/TurnTimer";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { PocketWeaponIcon } from "./PocketTanksWeaponIcon";
+import {
+  drawBiomeBackdropExtras,
+  drawBiomeBasinLiquid,
+  drawBiomeSurfaceProps,
+  resolveTerrainBiome,
+  type TerrainBiomeTheme
+} from "./tankTerrainBiomes";
 
 interface PocketTanksBoardProps {
   state: PocketTanksPublicState;
@@ -234,7 +241,22 @@ export function PocketTanksBoard({
 }: PocketTanksBoardProps) {
   const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const boardTheme = getBoardTheme(boardThemeId);
-  const palette = ARENA_PALETTES[boardThemeId] ?? ARENA_PALETTES["cyber-cyan"];
+  const biome = resolveTerrainBiome(state.config);
+  const palette: ArenaPalette & { biome: TerrainBiomeTheme } = {
+    ...(ARENA_PALETTES[boardThemeId] ?? ARENA_PALETTES["cyber-cyan"]),
+    skyTop: biome.skyTop,
+    skyMid: biome.skyMid,
+    skyBottom: biome.skyBottom,
+    ridgeFar: biome.ridgeFar,
+    terrainTop: biome.terrainTop,
+    terrainMid: biome.terrainMid,
+    terrainBottom: biome.terrainBottom,
+    terrainCrust: biome.terrainCrust,
+    terrainStroke: biome.terrainStroke,
+    p1Tank: biome.p1Tank,
+    p2Tank: biome.p2Tank,
+    biome
+  };
 
   const [angle, setAngle] = useState<number>(state.myLastAngle ?? 45);
   const [power, setPower] = useState<number>(state.myLastPower ?? 64);
@@ -245,6 +267,11 @@ export function PocketTanksBoard({
   const [isPlayingShot, setIsPlayingShot] = useState(false);
   const [showWeaponDrawer, setShowWeaponDrawer] = useState(false);
   const [replayingHighlight, setReplayingHighlight] = useState(false);
+  const replayingHighlightRef = useRef<boolean>(false);
+  const lastMineBlastSeqRef = useRef<number>(state.lastMineBlast?.seq ?? 0);
+  const lastMoveSoundAtRef = useRef<number>(0);
+  const lastFrameTimeRef = useRef<number>(0);
+  const matchOverSoundPlayedRef = useRef<boolean>(state.phase === "match_over");
   const [showAimHud, setShowAimHud] = useState(true);
   const aimHudTimerRef = useRef<number | null>(null);
 
@@ -370,8 +397,8 @@ export function PocketTanksBoard({
     const maxImpactStep =
       sim.timedImpacts[sim.timedImpacts.length - 1]?.step ?? 0;
     const impactEndStep = Math.max(maxPointStep, maxImpactStep);
-    // Hold ~2.0 seconds after blast impacts settle before switching active turn controls
-    const maxStep = impactEndStep + 125;
+    // Crisp ~0.83s post-impact aftermath hold (under 1.5s limit) before switching turn controls
+    const maxStep = impactEndStep + 62;
 
     const wName = POCKET_WEAPONS[replay.weaponId]?.name ?? "Shell";
     const summaryText =
@@ -391,6 +418,7 @@ export function PocketTanksBoard({
 
     playWeaponLaunchSound(replay.weaponId);
     triggerHaptic(12);
+    setShowWeaponDrawer(false);
     setShotOutcomeBanner(null);
     setIsPlayingShot(true);
 
@@ -497,10 +525,16 @@ export function PocketTanksBoard({
 
   useEffect(() => {
     if (state.phase === "match_over") {
-      playSound("win");
-      triggerHaptic([15, 25, 20]);
+      if (!matchOverSoundPlayedRef.current) {
+        matchOverSoundPlayedRef.current = true;
+        const won = state.winnerIds.includes(viewerId);
+        const draw = state.winnerIds.length !== 1;
+        playSound(won ? "win" : draw ? "draw" : "loss");
+        triggerHaptic([15, 25, 20]);
+      }
       return;
     }
+    matchOverSoundPlayedRef.current = false;
     // Detect tank movement outside blast replays (human or bot MOVE)
     if (!animRef.current.active) {
       let anyMoved = false;
@@ -514,13 +548,61 @@ export function PocketTanksBoard({
           lastServerTankXRef.current[pid] = nextX;
         }
       }
-      if (anyMoved) {
+      if (anyMoved && Date.now() - lastMoveSoundAtRef.current > 240) {
         playSound("tank_move");
       }
     } else {
       lastServerTankXRef.current = { ...state.tankX };
     }
-  }, [state.phase, state.tankX, state.playerOrder]);
+  }, [state.phase, state.tankX, state.playerOrder, state.winnerIds, viewerId]);
+
+  useEffect(() => {
+    const blast = state.lastMineBlast;
+    if (!blast || blast.seq <= lastMineBlastSeqRef.current) return;
+    lastMineBlastSeqRef.current = blast.seq;
+    playWeaponImpactSound("spider_mine", "crater", true, blast.radius);
+    triggerHaptic([35, 25, 65]);
+    const anim = animRef.current;
+    anim.shake = Math.min(14, anim.shake + 7.5);
+    anim.flashes.push({
+      x: blast.x,
+      y: blast.y,
+      radius: blast.radius * 1.25,
+      life: 16,
+      maxLife: 16,
+      color: "#E879F9"
+    });
+    anim.shockwaves.push({
+      x: blast.x,
+      y: blast.y,
+      radius: 4,
+      maxRadius: blast.radius * 1.85,
+      color: "#E879F9",
+      alpha: 0.95
+    });
+    anim.floats.push({
+      x: blast.x,
+      y: blast.y - 24,
+      text: `+${blast.damage} MINE!`,
+      life: 58,
+      color: "#F0ABFC"
+    });
+    for (let k = 0; k < 20; k++) {
+      const a = (Math.PI * 2 * k) / 20 + Math.random() * 0.3;
+      const spd = 1.5 + Math.random() * 4.2;
+      anim.particles.push({
+        x: blast.x,
+        y: blast.y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 2,
+        gravity: 0.13,
+        life: 30,
+        maxLife: 30,
+        color: k % 2 === 0 ? "#E879F9" : "#FDE047",
+        size: 2.8 + Math.random() * 2.4
+      });
+    }
+  }, [state.lastMineBlast]);
 
   // Keyboard Movement & Aim
   useEffect(() => {
@@ -531,6 +613,7 @@ export function PocketTanksBoard({
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
         if ((state.movesRemaining?.[viewerId] ?? 0) > 0) {
           e.preventDefault();
+          lastMoveSoundAtRef.current = Date.now();
           playSound("tank_move");
           triggerHaptic(6);
           sendGameAction({ type: "MOVE", direction: -1 });
@@ -538,16 +621,27 @@ export function PocketTanksBoard({
       } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
         if ((state.movesRemaining?.[viewerId] ?? 0) > 0) {
           e.preventDefault();
+          lastMoveSoundAtRef.current = Date.now();
           playSound("tank_move");
           triggerHaptic(6);
           sendGameAction({ type: "MOVE", direction: 1 });
         }
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setAngle((a) => Math.min(180, a + 1));
+        setAngle((a) => {
+          const next = Math.min(180, a + 1);
+          pulseAimHud();
+          pushThrottledAim(next, latestRef.current.power);
+          return next;
+        });
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setAngle((a) => Math.max(0, a - 1));
+        setAngle((a) => {
+          const next = Math.max(0, a - 1);
+          pulseAimHud();
+          pushThrottledAim(next, latestRef.current.power);
+          return next;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -619,6 +713,9 @@ export function PocketTanksBoard({
     let rafId = 0;
 
     const renderFrame = (timeMs: number) => {
+      const rawDt = lastFrameTimeRef.current ? timeMs - lastFrameTimeRef.current : 16.667;
+      lastFrameTimeRef.current = timeMs;
+      const dt60 = Math.min(2.4, Math.max(0.25, rawDt / 16.667));
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext("2d");
@@ -678,10 +775,10 @@ export function PocketTanksBoard({
             }
           });
 
-          // Smooth shot replay stepping + ~2s post-impact aftermath hold
+          // Smooth shot replay stepping + <= 0.85s post-impact aftermath hold
           if (anim.active) {
             const prevStep = anim.step;
-            anim.step += 1.05;
+            anim.step += 1.25 * dt60;
 
             // Mid-flight special weapon cues (splits, bounces, burrows, drills, hops, mines)
             anim.timedCues.forEach((cEvt, idx) => {
@@ -705,6 +802,23 @@ export function PocketTanksBoard({
                     life: 10,
                     maxLife: 10,
                     color: cEvt.color ?? "#FDE047"
+                  });
+                } else if (cEvt.cue === "freeze" || cEvt.cue === "vortex" || cEvt.cue === "sonic" || cEvt.cue === "lightning") {
+                  anim.shockwaves.push({
+                    x: cEvt.x,
+                    y: cEvt.y,
+                    radius: 6,
+                    maxRadius: cEvt.cue === "lightning" ? 50 : 38,
+                    color: cEvt.color ?? "#38BDF8",
+                    alpha: 0.95
+                  });
+                  anim.flashes.push({
+                    x: cEvt.x,
+                    y: cEvt.y,
+                    radius: 26,
+                    life: 14,
+                    maxLife: 14,
+                    color: cEvt.color ?? "#E0F2FE"
                   });
                 } else if (cEvt.cue === "burrow" || cEvt.cue === "drill") {
                   for (let d = 0; d < 12; d++) {
@@ -855,6 +969,7 @@ export function PocketTanksBoard({
             if (anim.step >= anim.maxStep) {
               anim.active = false;
               setIsPlayingShot(false);
+              replayingHighlightRef.current = false;
               setReplayingHighlight(false);
               setShotOutcomeBanner(null);
               displayTerrainRef.current = [...s.terrain];
@@ -865,6 +980,7 @@ export function PocketTanksBoard({
           }
 
           const vp = viewportRef.current;
+          const activeBiome = (pal as typeof pal & { biome?: TerrainBiomeTheme }).biome ?? resolveTerrainBiome(s.config);
           ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
 
           // 1. Full-Bleed Sky Gradient across ENTIRE CSS viewport (ZERO black letterboxing)
@@ -875,13 +991,28 @@ export function PocketTanksBoard({
           ctx.fillStyle = sky;
           ctx.fillRect(0, 0, vp.w, vp.h);
 
-          // Twinkling stars spanning full viewport
-          for (let i = 0; i < 42; i++) {
-            const sx = ((i * 173 + 31) % 997) / 997 * vp.w;
-            const sy = ((i * 79 + 19) % 421) / 421 * (vp.h * 0.56);
-            const twinkle = 0.25 + 0.5 * Math.sin(timeMs * 0.002 + i * 1.7);
-            ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
-            ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.4, i % 4 === 0 ? 2 : 1.4);
+          // Stars for Lunar/Lava skies or soft clouds for Classic/Desert/Ice skies
+          if (activeBiome.showStars) {
+            for (let i = 0; i < 42; i++) {
+              const sx = ((i * 173 + 31) % 997) / 997 * vp.w;
+              const sy = ((i * 79 + 19) % 421) / 421 * (vp.h * 0.56);
+              const twinkle = 0.25 + 0.5 * Math.sin(timeMs * 0.002 + i * 1.7);
+              ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
+              ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.4, i % 4 === 0 ? 2 : 1.4);
+            }
+          } else if (activeBiome.showClouds) {
+            ctx.save();
+            ctx.fillStyle = activeBiome.cloudTint;
+            for (let c = 0; c < 5; c++) {
+              const cxRaw = ((c * 210 + timeMs * 0.012) % (vp.w + 180)) - 90;
+              const cyCloud = vp.h * (0.14 + (c % 3) * 0.07);
+              ctx.beginPath();
+              ctx.ellipse(cxRaw, cyCloud, 56, 14, 0, 0, Math.PI * 2);
+              ctx.ellipse(cxRaw - 26, cyCloud + 4, 34, 10, 0, 0, Math.PI * 2);
+              ctx.ellipse(cxRaw + 28, cyCloud + 3, 38, 11, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
 
           // Distant Silhouette Ridge Layer full width
@@ -919,25 +1050,39 @@ export function PocketTanksBoard({
           const worldRight = (vp.w - vp.offsetX) / vp.scaleX;
           const worldBottom = (vp.h - vp.offsetY) / vp.scaleY;
           const spriteAspectFix = vp.scaleY / Math.max(0.01, vp.scaleX);
-          const moonX = Math.min(worldRight - 72, POCKET_TERRAIN_WIDTH - 150);
-          const moonY = Math.max(54, Math.min(92, -vp.offsetY / vp.scaleY + 76));
+          const moonX = activeBiome.id === "desert_dunes"
+            ? POCKET_TERRAIN_WIDTH * 0.62
+            : Math.min(worldRight - 72, POCKET_TERRAIN_WIDTH - 150);
+          const moonY = activeBiome.id === "desert_dunes"
+            ? 132
+            : Math.max(54, Math.min(92, -vp.offsetY / vp.scaleY + 76));
 
           ctx.save();
           ctx.translate(moonX, moonY);
           ctx.scale(spriteAspectFix, 1);
-          const orbGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
-          orbGrad.addColorStop(0, "#FEF9C3");
-          orbGrad.addColorStop(0.45, "#FDE047");
+          const orbGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, activeBiome.id === "desert_dunes" ? 64 : 48);
+          orbGrad.addColorStop(0, activeBiome.orbCore);
+          orbGrad.addColorStop(0.45, activeBiome.orbOuter);
           orbGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
           ctx.fillStyle = orbGrad;
           ctx.beginPath();
-          ctx.arc(0, 0, 48, 0, Math.PI * 2);
+          ctx.arc(0, 0, activeBiome.id === "desert_dunes" ? 64 : 48, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "#FEF08A";
+          ctx.fillStyle = activeBiome.orbCore;
           ctx.beginPath();
-          ctx.arc(0, 0, 21, 0, Math.PI * 2);
+          ctx.arc(0, 0, activeBiome.id === "desert_dunes" ? 28 : 21, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
+
+          drawBiomeBackdropExtras(
+            ctx,
+            activeBiome,
+            vp.w,
+            vp.h,
+            worldRight,
+            spriteAspectFix,
+            timeMs
+          );
 
           const sampleExtendedTerrainY = (wx: number): number => {
             if (wx < 0) {
@@ -1000,6 +1145,19 @@ export function PocketTanksBoard({
           ctx.strokeStyle = pal.terrainStroke;
           ctx.lineWidth = 2.6;
           ctx.stroke();
+
+          // 2a. Valley Water / Lava Basin & Biome Surface Foliage / Cacti / Pines / Spikes
+          drawBiomeBasinLiquid(ctx, activeBiome, terr, 358, timeMs);
+          drawBiomeSurfaceProps(
+            ctx,
+            activeBiome,
+            terr,
+            s.playerOrder.map((pid) => s.tankX[pid] ?? 0),
+            [],
+            358,
+            s.wind ?? (s.windDirection ?? 0) * 10,
+            timeMs
+          );
 
           // 2b. Sticky Mud Zones on Terrain
           for (const mud of s.mudZones ?? []) {
@@ -1079,10 +1237,39 @@ export function PocketTanksBoard({
             // Tapered smooth trajectory spline (first 32% of arc)
             const isSniper = selW === "sniper";
             const isLaser = selW === "laser_beam";
-            const modeG = s.config?.mode === "moon_low_g" ? 0.52 : 1;
-            const spd = isSniper ? curPower * 6.8 : isLaser ? 980 : curPower * 6.0;
-            const wScale = isSniper || isLaser ? 0 : 1.1;
-            const gScale = (isSniper ? 0.62 : isLaser ? 0 : 1) * modeG;
+            const isRail = selW === "railgun";
+            const isSonic = selW === "sonic_boom";
+            const isPhantom = selW === "phantom_shell";
+            const modeG = activeBiome.isLowG ? 0.54 : 1;
+            const spd = isRail
+              ? 1180
+              : isLaser
+                ? 1080
+                : isSniper
+                  ? curPower * 7.3
+                  : isSonic
+                    ? curPower * 6.9
+                    : isPhantom
+                      ? curPower * 6.5
+                      : curPower * 6.3;
+            const wScale =
+              isSniper || isLaser || isRail || selW === "plasma_orb" || isPhantom
+                ? 0
+                : isSonic
+                  ? 0.25
+                  : 1.1;
+            const gScale =
+              (isLaser
+                ? 0
+                : isRail
+                  ? 0.06
+                  : isSonic
+                    ? 0.45
+                    : isSniper
+                      ? 0.62
+                      : selW === "plasma_orb" || isPhantom
+                        ? 0.82
+                        : 1) * modeG;
             const windNum = s.wind ?? ((s.windDirection ?? 0) * 10);
             let px = myX + Math.cos(rad) * 20;
             let py = myY - Math.sin(rad) * 20;
@@ -1321,14 +1508,22 @@ export function PocketTanksBoard({
             }
           });
 
-          // 6. Active Projectiles: Per-Shell Grouping + Unique Weapon Animations for all 30 Weapons
+          // 6. Active Projectiles: Per-Shell Grouping + Unique Weapon Animations for all 50 Weapons
           if (anim.active) {
-            // Sky Beam FX (Sky Laser + Orbital Ion Cannon)
-            if ((anim.weaponId === "laser_beam" || anim.weaponId === "ion_cannon") && anim.points.length > 0 && anim.step < 32) {
+            // Sky Beam FX (Sky Laser + Orbital Ion Cannon + Railgun + Tesla Lightning)
+            if (
+              (anim.weaponId === "laser_beam" ||
+                anim.weaponId === "ion_cannon" ||
+                anim.weaponId === "railgun" ||
+                anim.weaponId === "lightning_rod") &&
+              anim.points.length > 0 &&
+              anim.step <= anim.impactEndStep + 18
+            ) {
               const lastPt = anim.points[anim.points.length - 1]!;
               ctx.save();
               const pulse = 1 + Math.sin(timeMs * 0.05) * 0.25;
-              const fade = Math.max(0.15, 1 - anim.step / 32);
+              const beamSpan = Math.max(18, anim.impactEndStep + 18);
+              const fade = Math.max(0.14, 1 - anim.step / beamSpan);
               if (anim.weaponId === "ion_cannon") {
                 const impX = anim.timedImpacts[0]?.impact.x ?? lastPt.x;
                 const impY = anim.timedImpacts[0]?.impact.y ?? lastPt.y;
@@ -1346,11 +1541,39 @@ export function PocketTanksBoard({
                 ctx.strokeStyle = "#FFFFFF";
                 ctx.lineWidth = 4.5;
                 ctx.stroke();
-                // Targeting crosshair ring
                 ctx.strokeStyle = "#BAE6FD";
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.arc(impX, impY, 22 * pulse, 0, Math.PI * 2);
+                ctx.stroke();
+              } else if (anim.weaponId === "lightning_rod" && anim.step >= anim.impactEndStep - 4) {
+                for (const impEvt of anim.timedImpacts) {
+                  const lx = impEvt.impact.x;
+                  const ly = impEvt.impact.y;
+                  ctx.globalAlpha = fade;
+                  ctx.strokeStyle = "#A5F3FC";
+                  ctx.lineWidth = 5 * pulse;
+                  ctx.beginPath();
+                  ctx.moveTo(lx - 10, 0);
+                  ctx.lineTo(lx + 14, ly * 0.35);
+                  ctx.lineTo(lx - 12, ly * 0.68);
+                  ctx.lineTo(lx, ly);
+                  ctx.stroke();
+                  ctx.strokeStyle = "#FFFFFF";
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                }
+              } else if (anim.weaponId === "railgun") {
+                ctx.globalAlpha = fade * 0.45;
+                ctx.strokeStyle = "#22D3EE";
+                ctx.lineWidth = 13 * pulse;
+                ctx.beginPath();
+                ctx.moveTo(anim.startX ?? lastPt.x, anim.startY ?? lastPt.y);
+                ctx.lineTo(lastPt.x, lastPt.y);
+                ctx.stroke();
+                ctx.globalAlpha = fade;
+                ctx.strokeStyle = "#ECFEFF";
+                ctx.lineWidth = 2.8;
                 ctx.stroke();
               } else {
                 ctx.globalAlpha = fade * 0.45;
@@ -1480,11 +1703,11 @@ export function PocketTanksBoard({
                     ctx.lineTo(Math.cos(ang + 0.5) * 13, Math.sin(ang + 0.5) * 13);
                     ctx.stroke();
                   }
-                } else if (wId === "roller") {
+                } else if (wId === "roller" || wId === "sawblade") {
                   // Spinning toothed saw-wheel rolling downhill
-                  ctx.rotate(-heading + timeMs * 0.025);
+                  ctx.rotate(-heading + timeMs * (wId === "sawblade" ? 0.04 : 0.025));
                   ctx.fillStyle = "#0F172A";
-                  ctx.strokeStyle = "#2DD4BF";
+                  ctx.strokeStyle = wId === "sawblade" ? "#E2E8F0" : "#2DD4BF";
                   ctx.lineWidth = 2.4;
                   ctx.beginPath();
                   ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
@@ -1492,9 +1715,35 @@ export function PocketTanksBoard({
                   ctx.stroke();
                   for (let sp = 0; sp < 4; sp++) {
                     ctx.rotate(Math.PI / 4);
-                    ctx.fillStyle = "#99F6E4";
-                    ctx.fillRect(-1.2, -9, 2.4, 18);
+                    ctx.fillStyle = wId === "sawblade" ? "#F8FAFC" : "#99F6E4";
+                    ctx.fillRect(-1.2, -9.5, 2.4, 19);
                   }
+                } else if (wId === "black_hole" || wId === "solar_flare") {
+                  const isVoid = wId === "black_hole";
+                  ctx.fillStyle = isVoid ? "#020617" : "#FDE047";
+                  ctx.strokeStyle = isVoid ? "#C084FC" : "#FFFFFF";
+                  ctx.lineWidth = 2.2;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                } else if (wId === "phantom_shell") {
+                  ctx.globalAlpha = 0.72;
+                  ctx.fillStyle = "#C4B5FD";
+                  ctx.strokeStyle = "#FFFFFF";
+                  ctx.lineWidth = 1.6;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                } else if (wId === "frost_bite") {
+                  ctx.fillStyle = "#67E8F9";
+                  ctx.strokeStyle = "#ECFEFF";
+                  ctx.lineWidth = 1.8;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
                 } else if (wId === "sniper") {
                   // Supersonic dart + Mach shock cone
                   ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
@@ -1725,8 +1974,8 @@ export function PocketTanksBoard({
     const dx = cx - tx;
     const dy = ty - cy;
     let deg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
-    if (deg < 0) deg = dx >= 0 ? 5 : 175;
-    const clampedDeg = Math.max(5, Math.min(175, deg));
+    if (deg < 0) deg = dx >= 0 ? 0 : 180;
+    const clampedDeg = Math.max(0, Math.min(180, deg));
     const dist = Math.hypot(dx, dy);
     const nextPower = Math.max(15, Math.min(100, Math.round((dist / 260) * 100)));
     setAngle(clampedDeg);
@@ -1841,6 +2090,12 @@ export function PocketTanksBoard({
                                 ? `${state.wind} ➡`
                                 : `⬅ ${Math.abs(state.wind)}`}
                         </span>
+                        {biome.isLowG && (
+                          <>
+                            <span className="h-3 w-px bg-white/20" />
+                            <span className="text-[10px] font-black text-violet-300">🌙 LOW-G</span>
+                          </>
+                        )}
                       </div>
                       <div className="hidden sm:block">
                         <TurnTimer
@@ -1916,6 +2171,25 @@ export function PocketTanksBoard({
               >
                 {shotOutcomeBanner.text}
               </div>
+            </div>
+          )}
+
+          {replayingHighlight && (
+            <div className="absolute right-3 bottom-3 z-30 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  animRef.current.active = false;
+                  replayingHighlightRef.current = false;
+                  displayTerrainRef.current = [...state.terrain];
+                  setIsPlayingShot(false);
+                  setReplayingHighlight(false);
+                  setShotOutcomeBanner(null);
+                }}
+                className="rounded-full border border-amber-300/70 bg-slate-950/90 px-3 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur hover:bg-slate-800 active:scale-95"
+              >
+                ✕ Close Review
+              </button>
             </div>
           )}
         </div>
@@ -2057,7 +2331,7 @@ export function PocketTanksBoard({
             )}
 
             {/* Unified Bottom Fire Deck: Fuel + Weapon Selector + Angle + Power + FIRE! in one box */}
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-1.5 border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur sm:px-4">
+            <div className={`mx-auto flex w-full max-w-6xl flex-col gap-1.5 border-t ${biome.deckBorderClass} px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur sm:px-4`}>
               {/* Fuel & Weapon Selector Row inside Control Box */}
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-[#0C1538]/95 px-2 py-1">
@@ -2065,6 +2339,7 @@ export function PocketTanksBoard({
                     type="button"
                     disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
                     onClick={() => {
+                      lastMoveSoundAtRef.current = Date.now();
                       playSound("tank_move");
                       triggerHaptic(6);
                       sendGameAction({ type: "MOVE", direction: -1 });
@@ -2093,6 +2368,7 @@ export function PocketTanksBoard({
                     type="button"
                     disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
                     onClick={() => {
+                      lastMoveSoundAtRef.current = Date.now();
                       playSound("tank_move");
                       triggerHaptic(6);
                       sendGameAction({ type: "MOVE", direction: 1 });
@@ -2277,7 +2553,7 @@ export function PocketTanksBoard({
                     power
                   });
                 }}
-                className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-sm font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base"
+                className={`col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 px-6 text-sm font-black uppercase tracking-wider text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base ${biome.fireBtnClass}`}
               >
                 🎯 {isPlayingShot ? "FIRING..." : "FIRE!"}
               </button>
@@ -2307,6 +2583,7 @@ export function PocketTanksBoard({
                 type="button"
                 disabled={replayingHighlight}
                 onClick={() => {
+                  replayingHighlightRef.current = true;
                   setReplayingHighlight(true);
                   startReplayAnimation(
                     state.bestShotReplay!,
@@ -2346,6 +2623,7 @@ export function PocketTanksBoard({
         onReviewAction={
           state.bestShotReplay?.terrainBefore
             ? () => {
+                replayingHighlightRef.current = true;
                 setReplayingHighlight(true);
                 startReplayAnimation(
                   state.bestShotReplay!,

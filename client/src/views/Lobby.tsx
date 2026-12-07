@@ -404,18 +404,19 @@ const GAME_PRESETS: Record<
     { id: "standard", label: "4×4 Connections", timer: 60, patch: { mode: "standard" } }
   ],
   "pocket-tanks": [
-    { id: "blitz5", label: "Classic 5-Volley", timer: 30, patch: { mode: "classic", rounds: 5, draftEnabled: true } },
-    { id: "moon", label: "Moon Low-G", timer: 30, patch: { mode: "moon_low_g", terrainPreset: "crater_moon", rounds: 5, draftEnabled: true } },
-    { id: "heavy", label: "Heavy Metal", timer: 30, patch: { mode: "heavy_metal", terrainPreset: "fortress", rounds: 5, draftEnabled: true } },
-    { id: "sniper", label: "Sniper Duel", timer: 30, patch: { mode: "sniper_duel", terrainPreset: "canyon", windMode: "off", rounds: 3, draftEnabled: true } },
-    { id: "quick3", label: "All-In Express", timer: 30, patch: { mode: "chaos_all_in", rounds: 3, draftEnabled: false } }
+    { id: "blitz5", label: "Classic Hills", timer: 30, patch: { mode: "classic", terrainPreset: "hills", terrainTheme: "classic_hills", rounds: 5, draftEnabled: true } },
+    { id: "dunes", label: "Desert Dunes", timer: 30, patch: { mode: "classic", terrainPreset: "desert_dunes", terrainTheme: "desert_dunes", rounds: 5, draftEnabled: true } },
+    { id: "moon", label: "Lunar Craters", timer: 30, patch: { mode: "moon_low_g", terrainPreset: "crater_moon", terrainTheme: "lunar_craters", rounds: 5, draftEnabled: true } },
+    { id: "ice", label: "Ice World", timer: 30, patch: { mode: "classic", terrainPreset: "ice_world", terrainTheme: "ice_world", rounds: 5, draftEnabled: true } },
+    { id: "lava", label: "Lava Land", timer: 30, patch: { mode: "heavy_metal", terrainPreset: "lava_land", terrainTheme: "lava_land", rounds: 5, draftEnabled: true } }
   ],
   "tank-ultra": [
-    { id: "ultra5", label: "Ultra 5-Volley", timer: 60, patch: { mode: "classic", rounds: 5, draftEnabled: true } },
-    { id: "moon", label: "Aurora Moon", timer: 60, patch: { mode: "moon_low_g", terrainPreset: "crater_moon", rounds: 5, draftEnabled: true } },
-    { id: "heavy", label: "Heavy Metal", timer: 60, patch: { mode: "heavy_metal", terrainPreset: "fortress", rounds: 5, draftEnabled: true } },
-    { id: "sniper", label: "Sniper Duel", timer: 60, patch: { mode: "sniper_duel", terrainPreset: "canyon", windMode: "off", rounds: 3, draftEnabled: true } },
-    { id: "allin", label: "30 Weapons Ultra", timer: 60, patch: { mode: "classic", rounds: 5, draftEnabled: false, draftMode: "all_weapons" } }
+    { id: "ultra5", label: "Classic Hills", timer: 60, patch: { mode: "classic", terrainPreset: "hills", terrainTheme: "classic_hills", rounds: 5, draftEnabled: true } },
+    { id: "dunes", label: "Desert Dunes", timer: 60, patch: { mode: "classic", terrainPreset: "desert_dunes", terrainTheme: "desert_dunes", rounds: 5, draftEnabled: true } },
+    { id: "moon", label: "Lunar Craters", timer: 60, patch: { mode: "moon_low_g", terrainPreset: "crater_moon", terrainTheme: "lunar_craters", rounds: 5, draftEnabled: true } },
+    { id: "ice", label: "Ice World", timer: 60, patch: { mode: "classic", terrainPreset: "ice_world", terrainTheme: "ice_world", rounds: 5, draftEnabled: true } },
+    { id: "lava", label: "Lava Land", timer: 60, patch: { mode: "heavy_metal", terrainPreset: "lava_land", terrainTheme: "lava_land", rounds: 5, draftEnabled: true } },
+    { id: "allin", label: "50 Weapons Ultra", timer: 60, patch: { mode: "classic", rounds: 5, draftEnabled: false, draftMode: "all_weapons" } }
   ]
 };
 
@@ -3419,25 +3420,52 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     </select>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">Terrain Map</span>
+                    <span className="font-bold">Terrain Concept</span>
                     <select
                       disabled={!isHost}
                       value={tankCfg.terrainPreset ?? "hills"}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const preset = e.target.value as
+                          | "hills"
+                          | "desert_dunes"
+                          | "crater_moon"
+                          | "ice_world"
+                          | "lava_land"
+                          | "twin_peaks"
+                          | "canyon"
+                          | "flatlands"
+                          | "fortress"
+                          | "staircase";
+                        const themeMap: Record<
+                          string,
+                          "classic_hills" | "desert_dunes" | "lunar_craters" | "ice_world" | "lava_land"
+                        > = {
+                          hills: "classic_hills",
+                          desert_dunes: "desert_dunes",
+                          crater_moon: "lunar_craters",
+                          ice_world: "ice_world",
+                          lava_land: "lava_land"
+                        };
                         send({
                           type: "update_game_config",
                           game: tankGameId,
-                          config: { terrainPreset: e.target.value as "hills" | "twin_peaks" | "canyon" | "flatlands" | "fortress" | "staircase" | "crater_moon" }
-                        })
-                      }
+                          config: {
+                            terrainPreset: preset,
+                            terrainTheme: themeMap[preset] ?? tankCfg.terrainTheme ?? "classic_hills"
+                          }
+                        });
+                      }}
                       className="rounded-lg border border-white/20 bg-slate-900 px-2 py-1 text-xs font-bold text-white"
                     >
-                      <option value="hills">Rolling Hills</option>
+                      <option value="hills">1. Classic Hills</option>
+                      <option value="desert_dunes">2. Desert Dunes</option>
+                      <option value="crater_moon">3. Lunar Craters (Low-G)</option>
+                      <option value="ice_world">4. Ice World</option>
+                      <option value="lava_land">5. Lava Land</option>
                       <option value="twin_peaks">Twin Peaks</option>
                       <option value="canyon">Canyon Pit</option>
                       <option value="fortress">Citadel Spire</option>
                       <option value="staircase">Terraced Steps</option>
-                      <option value="crater_moon">Crater Moon</option>
                       <option value="flatlands">Flatlands</option>
                     </select>
                   </div>

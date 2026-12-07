@@ -47,6 +47,7 @@ export function BattleshipBoard({
   const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const boardTheme = getBoardTheme(boardThemeId);
   const prevEventRef = useRef<string>(state.lastEvent);
+  const prevPhaseRef = useRef(state.phase);
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -78,10 +79,11 @@ export function BattleshipBoard({
         );
       }
     }
-    if (state.phase === "match_over" && state.winnerId) {
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over" && state.winnerId) {
       playSound(state.winnerId === viewerId ? "win" : "loss");
       triggerHaptic([15, 25, 20]);
     }
+    prevPhaseRef.current = state.phase;
   }, [state.lastEvent, state.lastShot, state.phase, state.winnerId, viewerId]);
 
   const p0Id = state.playerOrder[0];

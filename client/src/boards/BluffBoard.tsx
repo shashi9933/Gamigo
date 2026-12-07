@@ -56,6 +56,7 @@ export function BluffBoard({
   const [selectedCards, setSelectedCards] = useState<string[]>([]);
   const [claimRank, setClaimRank] = useState<BluffRank>("A");
   const prevPileRef = useRef(state.pileCount);
+  const prevPhaseRef = useRef(state.phase);
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -75,10 +76,12 @@ export function BluffBoard({
       playSound("uno");
       triggerHaptic(22);
     }
-    if (state.phase === "match_over") {
-      playSound("win");
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over") {
+      playSound(state.winnerId === viewerId ? "win" : state.winnerId ? "loss" : "draw");
+      triggerHaptic([15, 25, 20]);
     }
-  }, [state.pileCount, state.lastChallenge, state.phase]);
+    prevPhaseRef.current = state.phase;
+  }, [state.pileCount, state.lastChallenge, state.phase, state.winnerId, viewerId]);
 
   const toggleCard = (card: string) => {
     if (!isMyTurn) return;

@@ -52,6 +52,36 @@ function createRack(): CarromCoin[] {
   return coins;
 }
 
+function findNonOverlappingSpot(
+  coins: CarromCoin[],
+  prefX: number,
+  prefY: number,
+  minDist = COIN_RADIUS * 2.15
+): { x: number; y: number } {
+  const active = coins.filter((c) => !c.pocketed);
+  const fits = (x: number, y: number) =>
+    x >= BOARD_MIN + COIN_RADIUS &&
+    x <= BOARD_MAX - COIN_RADIUS &&
+    y >= BOARD_MIN + COIN_RADIUS &&
+    y <= BOARD_MAX - COIN_RADIUS &&
+    active.every((c) => Math.hypot(c.x - x, c.y - y) >= minDist);
+
+  if (fits(prefX, prefY)) return { x: prefX, y: prefY };
+  for (let ring = 1; ring <= 14; ring++) {
+    const r = ring * (COIN_RADIUS * 1.15);
+    const steps = Math.max(8, ring * 8);
+    for (let k = 0; k < steps; k++) {
+      const ang = (k * Math.PI * 2) / steps;
+      const cx = prefX + Math.cos(ang) * r;
+      const cy = prefY + Math.sin(ang) * r;
+      if (fits(cx, cy)) {
+        return { x: Math.round(cx * 100) / 100, y: Math.round(cy * 100) / 100 };
+      }
+    }
+  }
+  return { x: prefX, y: prefY };
+}
+
 function simulateCarromShot(
   initialCoins: CarromCoin[],
   strikerX: number,
@@ -60,7 +90,9 @@ function simulateCarromShot(
   power: number
 ) {
   const rad = (angleDeg * Math.PI) / 180;
-  const speed = 1.4 + Math.min(1, Math.max(0.15, power)) * 3.1;
+  const clampedPower = Math.min(1, Math.max(0.15, power));
+  // Energetic speed so long cross-board & wall bank reflection shots carry crisply
+  const speed = 1.65 + clampedPower * 4.35;
 
   interface Body {
     id: string;
@@ -76,7 +108,7 @@ function simulateCarromShot(
   const striker: Body = {
     id: "striker",
     r: STRIKER_RADIUS,
-    mass: 1.85,
+    mass: 1.9,
     x: strikerX,
     y: strikerY,
     vx: Math.cos(rad) * speed,
@@ -100,104 +132,139 @@ function simulateCarromShot(
   let strikerPocketed = false;
   const frames: CarromShotFrame[] = [];
 
-  for (let step = 0; step < 95; step++) {
-    for (const b of all) {
-      if (b.pocketed) continue;
-      b.x += b.vx;
-      b.y += b.vy;
-      b.vx *= 0.962;
-      b.vy *= 0.962;
-      if (Math.hypot(b.vx, b.vy) < 0.025) {
-        b.vx = 0;
-        b.vy = 0;
-      }
+  const separateAndResolve = (applyImpulse: boolean) => {
+    const passes = applyImpulse ? 3 : 4;
+    for (let pass = 0; pass < passes; pass++) {
+      for (let i = 0; i < all.length; i++) {
+        const a = all[i]!;
+        if (a.pocketed) continue;
+        for (let j = i + 1; j < all.length; j++) {
+          const b = all[j]!;
+          if (b.pocketed) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy);
+          const minDist = a.r + b.r;
+          if (dist < minDist) {
+            const nx = dist > 0.0001 ? dx / dist : 1;
+            const ny = dist > 0.0001 ? dy / dist : 0;
+            if (dist <= 0.0001) dist = 0.0001;
+            const overlap = minDist - dist;
+            const totalM = a.mass + b.mass;
+            a.x -= nx * overlap * (b.mass / totalM);
+            a.y -= ny * overlap * (b.mass / totalM);
+            b.x += nx * overlap * (a.mass / totalM);
+            b.y += ny * overlap * (a.mass / totalM);
 
-      // Cushion bounce
-      if (b.x - b.r < BOARD_MIN) {
-        b.x = BOARD_MIN + b.r;
-        b.vx = Math.abs(b.vx) * 0.84;
-      } else if (b.x + b.r > BOARD_MAX) {
-        b.x = BOARD_MAX - b.r;
-        b.vx = -Math.abs(b.vx) * 0.84;
-      }
-      if (b.y - b.r < BOARD_MIN) {
-        b.y = BOARD_MIN + b.r;
-        b.vy = Math.abs(b.vy) * 0.84;
-      } else if (b.y + b.r > BOARD_MAX) {
-        b.y = BOARD_MAX - b.r;
-        b.vy = -Math.abs(b.vy) * 0.84;
-      }
-
-      // Corner pockets
-      for (const [px, py] of POCKETS) {
-        if (Math.hypot(b.x - px, b.y - py) <= POCKET_RADIUS) {
-          b.pocketed = true;
-          b.vx = 0;
-          b.vy = 0;
-          if (b.id === "striker") strikerPocketed = true;
-          else pocketedNow.push(b.id);
-          break;
+            if (applyImpulse && pass === 0) {
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+              if (velAlongNormal < 0) {
+                const restitution = 0.93;
+                const impulse = (-(1 + restitution) * velAlongNormal) / (1 / a.mass + 1 / b.mass);
+                a.vx -= (impulse / a.mass) * nx;
+                a.vy -= (impulse / a.mass) * ny;
+                b.vx += (impulse / b.mass) * nx;
+                b.vy += (impulse / b.mass) * ny;
+              }
+            }
+          }
         }
+        // Keep separated bodies inside rails too
+        if (a.x - a.r < BOARD_MIN) a.x = BOARD_MIN + a.r;
+        else if (a.x + a.r > BOARD_MAX) a.x = BOARD_MAX - a.r;
+        if (a.y - a.r < BOARD_MIN) a.y = BOARD_MIN + a.r;
+        else if (a.y + a.r > BOARD_MAX) a.y = BOARD_MAX - a.r;
       }
     }
+  };
 
-    // Pairwise elastic collisions
-    for (let i = 0; i < all.length; i++) {
-      const a = all[i]!;
-      if (a.pocketed) continue;
-      for (let j = i + 1; j < all.length; j++) {
-        const b = all[j]!;
+  // Ensure zero initial overlap (e.g., striker placed near a coin resting on baseline)
+  separateAndResolve(false);
+
+  const SUB_STEPS = 4;
+  const DT = 1 / SUB_STEPS;
+  const POWDER_FRICTION_PER_SUBSTEP = Math.pow(0.985, DT);
+  const WALL_RESTITUTION = 0.92;
+  const MAX_FRAMES = 180;
+
+  for (let step = 0; step < MAX_FRAMES; step++) {
+    for (let sub = 0; sub < SUB_STEPS; sub++) {
+      for (const b of all) {
         if (b.pocketed) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = a.r + b.r;
-        if (dist > 0 && dist < minDist) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          const overlap = minDist - dist;
-          const totalM = a.mass + b.mass;
-          a.x -= nx * overlap * (b.mass / totalM);
-          a.y -= ny * overlap * (b.mass / totalM);
-          b.x += nx * overlap * (a.mass / totalM);
-          b.y += ny * overlap * (a.mass / totalM);
+        b.x += b.vx * DT;
+        b.y += b.vy * DT;
+        b.vx *= POWDER_FRICTION_PER_SUBSTEP;
+        b.vy *= POWDER_FRICTION_PER_SUBSTEP;
+        if (Math.hypot(b.vx, b.vy) < 0.018) {
+          b.vx = 0;
+          b.vy = 0;
+        }
 
-          const rvx = b.vx - a.vx;
-          const rvy = b.vy - a.vy;
-          const velAlongNormal = rvx * nx + rvy * ny;
-          if (velAlongNormal < 0) {
-            const restitution = 0.88;
-            const impulse = (-(1 + restitution) * velAlongNormal) / (1 / a.mass + 1 / b.mass);
-            a.vx -= (impulse / a.mass) * nx;
-            a.vy -= (impulse / a.mass) * ny;
-            b.vx += (impulse / b.mass) * nx;
-            b.vy += (impulse / b.mass) * ny;
+        // Elastic cushion bounce for smooth wall reflection / bank shots
+        if (b.x - b.r < BOARD_MIN) {
+          b.x = BOARD_MIN + b.r;
+          b.vx = Math.abs(b.vx) * WALL_RESTITUTION;
+        } else if (b.x + b.r > BOARD_MAX) {
+          b.x = BOARD_MAX - b.r;
+          b.vx = -Math.abs(b.vx) * WALL_RESTITUTION;
+        }
+        if (b.y - b.r < BOARD_MIN) {
+          b.y = BOARD_MIN + b.r;
+          b.vy = Math.abs(b.vy) * WALL_RESTITUTION;
+        } else if (b.y + b.r > BOARD_MAX) {
+          b.y = BOARD_MAX - b.r;
+          b.vy = -Math.abs(b.vy) * WALL_RESTITUTION;
+        }
+
+        // Corner pockets
+        for (const [px, py] of POCKETS) {
+          if (Math.hypot(b.x - px, b.y - py) <= POCKET_RADIUS) {
+            b.pocketed = true;
+            b.vx = 0;
+            b.vy = 0;
+            if (b.id === "striker") strikerPocketed = true;
+            else pocketedNow.push(b.id);
+            break;
           }
         }
       }
+
+      separateAndResolve(true);
     }
 
-    if (step % 2 === 0) {
-      frames.push({
-        t: step,
-        striker: { x: striker.x, y: striker.y, visible: !striker.pocketed },
-        coins: coinBodies.map((c) => ({
-          id: c.id,
-          x: c.x,
-          y: c.y,
-          pocketed: c.pocketed
-        }))
-      });
-    }
+    frames.push({
+      t: step,
+      striker: {
+        x: Math.round(striker.x * 100) / 100,
+        y: Math.round(striker.y * 100) / 100,
+        visible: !striker.pocketed
+      },
+      coins: coinBodies.map((c) => ({
+        id: c.id,
+        x: Math.round(c.x * 100) / 100,
+        y: Math.round(c.y * 100) / 100,
+        pocketed: c.pocketed
+      }))
+    });
 
     if (all.every((b) => b.pocketed || (b.vx === 0 && b.vy === 0))) {
       break;
     }
   }
 
+  // Final overlap cleanup pass on resting coin positions
+  separateAndResolve(false);
+
   const nextCoins: CarromCoin[] = initialCoins.map((orig) => {
     const body = coinBodies.find((b) => b.id === orig.id)!;
-    return { ...orig, x: body.x, y: body.y, pocketed: body.pocketed };
+    return {
+      ...orig,
+      x: Math.round(body.x * 100) / 100,
+      y: Math.round(body.y * 100) / 100,
+      pocketed: body.pocketed
+    };
   });
 
   return { nextCoins, pocketedNow, strikerPocketed, frames };
@@ -275,9 +342,10 @@ export const carromModule: GameModule<
         pocketedQueen
       ) {
         const q = coins.find((c) => c.id === "queen")!;
+        const spot = findNonOverlappingSpot(coins, 50, 50);
         q.pocketed = false;
-        q.x = 50;
-        q.y = 50;
+        q.x = spot.x;
+        q.y = spot.y;
         queenState = "on_board";
       }
     } else {
@@ -295,9 +363,10 @@ export const carromModule: GameModule<
           queenState = slot === 0 ? "claimed_p0" : "claimed_p1";
         } else {
           const q = coins.find((c) => c.id === "queen")!;
+          const spot = findNonOverlappingSpot(coins, 50, 50);
           q.pocketed = false;
-          q.x = 50;
-          q.y = 50;
+          q.x = spot.x;
+          q.y = spot.y;
           queenState = "on_board";
         }
       }
@@ -374,8 +443,9 @@ export const carromModule: GameModule<
     return { type: "shoot", strikerX, angleDeg, power: 0.82 };
   },
 
-  getBotDelayMs(): number {
-    return 1850;
+  getBotDelayMs(state: CarromPublicState): number {
+    const frameCount = state.lastShot?.frames.length ?? 45;
+    return Math.min(4200, Math.max(1200, frameCount * 17 + 360));
   },
 
   getActiveTurnPlayerIds(state): string[] {

@@ -35,6 +35,13 @@ import { GameResultModal } from "../components/gameplay/shared/GameResultModal";
 import { TurnTimer } from "../components/gameplay/shared/TurnTimer";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import { PocketWeaponIcon } from "./PocketTanksWeaponIcon";
+import {
+  drawBiomeBackdropExtras,
+  drawBiomeBasinLiquid,
+  drawBiomeSurfaceProps,
+  resolveTerrainBiome,
+  type TerrainBiomeTheme
+} from "./tankTerrainBiomes";
 
 interface TankUltraBoardProps {
   state: PocketTanksPublicState;
@@ -291,7 +298,29 @@ export function TankUltraBoard({
 }: TankUltraBoardProps) {
   const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const boardTheme = getBoardTheme(boardThemeId);
-  const palette = ULTRA_PALETTES[boardThemeId] ?? ULTRA_PALETTES["cyber-cyan"];
+  const biome = resolveTerrainBiome(state.config);
+  const palette: UltraPalette & { biome: TerrainBiomeTheme } = {
+    ...(ULTRA_PALETTES[boardThemeId] ?? ULTRA_PALETTES["cyber-cyan"]),
+    skyTop: biome.skyTop,
+    skyMid: biome.skyMid,
+    skyBottom: biome.skyBottom,
+    auroraA: biome.auroraA,
+    auroraB: biome.auroraB,
+    ridgeFar: biome.ridgeFar,
+    ridgeNear: biome.ridgeNear,
+    terrainTop: biome.terrainTop,
+    terrainMid: biome.terrainMid,
+    terrainBottom: biome.terrainBottom,
+    terrainStrata: biome.terrainStrata,
+    terrainCrust: biome.terrainCrust,
+    terrainStroke: biome.terrainStroke,
+    grassColor: biome.grassColor,
+    p1Tank: biome.p1Tank,
+    p1Dark: biome.p1Dark,
+    p2Tank: biome.p2Tank,
+    p2Dark: biome.p2Dark,
+    biome
+  };
 
   const [angle, setAngle] = useState<number>(state.myLastAngle ?? 45);
   const [power, setPower] = useState<number>(state.myLastPower ?? 64);
@@ -308,6 +337,10 @@ export function TankUltraBoard({
   const [turnNotice, setTurnNotice] = useState<{ text: string; isMine: boolean } | null>(null);
   const [showWeaponDrawer, setShowWeaponDrawer] = useState(false);
   const [replayingHighlight, setReplayingHighlight] = useState(false);
+  const replayingHighlightRef = useRef<boolean>(false);
+  const preReviewScorchRef = useRef<ScorchMark[]>([]);
+  const lastMineBlastSeqRef = useRef<number>(state.lastMineBlast?.seq ?? 0);
+  const lastMoveSoundAtRef = useRef<number>(0);
   const [showAimHud, setShowAimHud] = useState(true);
   const aimHudTimerRef = useRef<number | null>(null);
   const turnHandoffTimerRef = useRef<number | null>(null);
@@ -350,7 +383,7 @@ export function TankUltraBoard({
           turnNoticeTimerRef.current = null;
         }, 1600);
       }
-    }, 1550);
+    }, 520);
   };
 
   const triggerMatchEndSettle = () => {
@@ -361,9 +394,13 @@ export function TankUltraBoard({
     matchEndTimerRef.current = window.setTimeout(() => {
       setMatchEndSettling(false);
       matchEndTimerRef.current = null;
-      playSound("win");
+      const curState = latestRef.current.state;
+      const curVid = latestRef.current.viewerId;
+      const won = curState.winnerIds.includes(curVid);
+      const draw = curState.winnerIds.length !== 1;
+      playSound(won ? "win" : draw ? "draw" : "loss");
       triggerHaptic([15, 25, 20]);
-    }, 1450);
+    }, 820);
   };
 
   useEffect(() => {
@@ -520,7 +557,7 @@ export function TankUltraBoard({
     const maxImpactStep =
       sim.timedImpacts[sim.timedImpacts.length - 1]?.step ?? 0;
     const impactEndStep = Math.max(maxPointStep, maxImpactStep);
-    const maxStep = impactEndStep + 76;
+    const maxStep = impactEndStep + 34;
 
     const pointsByShell = new Map<number, ProjectileTracePoint[]>();
     for (const pt of sim.points) {
@@ -565,6 +602,7 @@ export function TankUltraBoard({
     }
     setTurnHandoffHold(false);
     setMatchEndSettling(false);
+    setShowWeaponDrawer(false);
     setTurnNotice(null);
     setShotOutcomeBanner(null);
     activeReplaySeqRef.current = replay.seq;
@@ -707,13 +745,63 @@ export function TankUltraBoard({
           lastServerTankXRef.current[pid] = nextX;
         }
       }
-      if (anyMoved) {
+      if (anyMoved && Date.now() - lastMoveSoundAtRef.current > 240) {
         playSound("tank_move");
       }
     } else {
       lastServerTankXRef.current = { ...state.tankX };
     }
   }, [state.phase, state.tankX, state.playerOrder]);
+
+  useEffect(() => {
+    const blast = state.lastMineBlast;
+    if (!blast || blast.seq <= lastMineBlastSeqRef.current) return;
+    lastMineBlastSeqRef.current = blast.seq;
+    playWeaponImpactSound("spider_mine", "crater", true, blast.radius);
+    triggerHaptic([35, 25, 65]);
+    const anim = animRef.current;
+    anim.shake = Math.min(14, anim.shake + 7.5);
+    anim.flashes.push({
+      x: blast.x,
+      y: blast.y,
+      radius: blast.radius * 1.3,
+      life: 22,
+      maxLife: 22,
+      color: "#E879F9"
+    });
+    anim.shockwaves.push({
+      x: blast.x,
+      y: blast.y,
+      radius: 4,
+      maxRadius: blast.radius * 1.9,
+      color: "#E879F9",
+      alpha: 0.95
+    });
+    anim.floats.push({
+      x: blast.x,
+      y: blast.y - 24,
+      text: `+${blast.damage} MINE!`,
+      life: 62,
+      color: "#F0ABFC"
+    });
+    for (let k = 0; k < 24; k++) {
+      const a = (Math.PI * 2 * k) / 24 + Math.random() * 0.3;
+      const spd = 1.6 + Math.random() * 4.5;
+      anim.particles.push({
+        x: blast.x,
+        y: blast.y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 2,
+        gravity: 0.13,
+        life: 32,
+        maxLife: 32,
+        color: k % 2 === 0 ? "#E879F9" : "#FDE047",
+        size: 3 + Math.random() * 2.5,
+        glow: true
+      });
+    }
+    terrainDirtyRef.current = true;
+  }, [state.lastMineBlast]);
 
   // Keyboard Movement & Aim
   useEffect(() => {
@@ -724,6 +812,7 @@ export function TankUltraBoard({
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
         if ((state.movesRemaining?.[viewerId] ?? 0) > 0) {
           e.preventDefault();
+          lastMoveSoundAtRef.current = Date.now();
           playSound("tank_move");
           triggerHaptic(6);
           sendGameAction({ type: "MOVE", direction: -1 });
@@ -731,16 +820,27 @@ export function TankUltraBoard({
       } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
         if ((state.movesRemaining?.[viewerId] ?? 0) > 0) {
           e.preventDefault();
+          lastMoveSoundAtRef.current = Date.now();
           playSound("tank_move");
           triggerHaptic(6);
           sendGameAction({ type: "MOVE", direction: 1 });
         }
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setAngle((a) => Math.min(180, a + 1));
+        setAngle((a) => {
+          const next = Math.min(180, a + 1);
+          pulseAimHud();
+          pushThrottledAim(next, latestRef.current.power);
+          return next;
+        });
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setAngle((a) => Math.max(0, a - 1));
+        setAngle((a) => {
+          const next = Math.max(0, a - 1);
+          pulseAimHud();
+          pushThrottledAim(next, latestRef.current.power);
+          return next;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -902,7 +1002,7 @@ export function TankUltraBoard({
 
           if (anim.active) {
             const prevStep = anim.step;
-            anim.step += 0.40 * dt60;
+            anim.step += 0.72 * dt60;
 
             const activeFlightPts = anim.points.filter(
               (pt) => pt.step <= anim.step && pt.step >= anim.step - 6
@@ -944,6 +1044,23 @@ export function TankUltraBoard({
                     life: 12,
                     maxLife: 12,
                     color: cEvt.color ?? "#FDE047"
+                  });
+                } else if (cEvt.cue === "freeze" || cEvt.cue === "vortex" || cEvt.cue === "sonic" || cEvt.cue === "lightning") {
+                  anim.shockwaves.push({
+                    x: cEvt.x,
+                    y: cEvt.y,
+                    radius: 6,
+                    maxRadius: cEvt.cue === "lightning" ? 54 : 42,
+                    color: cEvt.color ?? "#38BDF8",
+                    alpha: 0.95
+                  });
+                  anim.flashes.push({
+                    x: cEvt.x,
+                    y: cEvt.y,
+                    radius: 30,
+                    life: 16,
+                    maxLife: 16,
+                    color: cEvt.color ?? "#E0F2FE"
                   });
                 } else if (cEvt.cue === "burrow" || cEvt.cue === "drill") {
                   for (let d = 0; d < 14; d++) {
@@ -1168,15 +1285,20 @@ export function TankUltraBoard({
             if (anim.step >= anim.maxStep) {
               anim.active = false;
               setIsPlayingShot(false);
-              setCompletedShotSeq(activeReplaySeqRef.current);
-              setReplayingHighlight(false);
               setShotOutcomeBanner(null);
               displayTerrainRef.current = [...s.terrain];
               terrainDirtyRef.current = true;
-              if (s.phase === "aim") {
-                latestRef.current.triggerTurnTransition(s.currentTurnId);
-              } else if (s.phase === "match_over") {
-                latestRef.current.triggerMatchEndSettle();
+              if (replayingHighlightRef.current) {
+                replayingHighlightRef.current = false;
+                scorchMarksRef.current = [...preReviewScorchRef.current];
+                setReplayingHighlight(false);
+              } else {
+                setCompletedShotSeq((prev) => Math.max(prev, activeReplaySeqRef.current));
+                if (s.phase === "aim") {
+                  latestRef.current.triggerTurnTransition(s.currentTurnId);
+                } else if (s.phase === "match_over") {
+                  latestRef.current.triggerMatchEndSettle();
+                }
               }
             }
           }
@@ -1193,7 +1315,8 @@ export function TankUltraBoard({
           ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
 
           // 1. Cached Static Sky, Stars & Parallax Ridges (zero per-frame gradient GC)
-          const skyKey = `${Math.round(vp.w)}_${Math.round(vp.h)}_${vp.dpr}_${Math.round(vp.offsetY)}_${vp.scaleY.toFixed(3)}_${pal.skyTop}`;
+          const activeBiome = (pal as typeof pal & { biome?: TerrainBiomeTheme }).biome ?? resolveTerrainBiome(s.config);
+          const skyKey = `${Math.round(vp.w)}_${Math.round(vp.h)}_${vp.dpr}_${Math.round(vp.offsetY)}_${vp.scaleY.toFixed(3)}_${activeBiome.id}`;
           if (!skyCacheRef.current || skyCacheRef.current.key !== skyKey) {
             const off =
               skyCacheRef.current?.canvas ?? document.createElement("canvas");
@@ -1209,11 +1332,13 @@ export function TankUltraBoard({
               sctx.fillStyle = sky;
               sctx.fillRect(0, 0, vp.w, vp.h);
 
-              for (let i = 0; i < 42; i++) {
-                const sx = (((i * 173 + 31) % 997) / 997) * vp.w;
-                const sy = (((i * 79 + 19) % 421) / 421) * (vp.h * 0.54);
-                sctx.fillStyle = `rgba(255,255,255,${(0.32 + (i % 4) * 0.14).toFixed(2)})`;
-                sctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1.3, i % 5 === 0 ? 2 : 1.3);
+              if (activeBiome.showStars) {
+                for (let i = 0; i < 48; i++) {
+                  const sx = (((i * 173 + 31) % 997) / 997) * vp.w;
+                  const sy = (((i * 79 + 19) % 421) / 421) * (vp.h * 0.54);
+                  sctx.fillStyle = `rgba(255,255,255,${(0.32 + (i % 4) * 0.14).toFixed(2)})`;
+                  sctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1.3, i % 5 === 0 ? 2 : 1.3);
+                }
               }
 
               for (const [layerIdx, color, amp] of [
@@ -1243,13 +1368,15 @@ export function TankUltraBoard({
           }
           ctx.drawImage(skyCacheRef.current.canvas, 0, 0, vp.w, vp.h);
 
-          // Twinkling highlight stars (lightweight)
-          for (let i = 0; i < 12; i++) {
-            const sx = (((i * 257 + 71) % 997) / 997) * vp.w;
-            const sy = (((i * 113 + 29) % 421) / 421) * (vp.h * 0.48);
-            const twinkle = 0.25 + 0.6 * Math.sin(timeMs * 0.0025 + i * 1.9);
-            ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
-            ctx.fillRect(sx, sy, 2, 2);
+          // Twinkling highlight stars (only night/cosmos/volcanic skies)
+          if (activeBiome.showStars) {
+            for (let i = 0; i < 12; i++) {
+              const sx = (((i * 257 + 71) % 997) / 997) * vp.w;
+              const sy = (((i * 113 + 29) % 421) / 421) * (vp.h * 0.48);
+              const twinkle = 0.25 + 0.6 * Math.sin(timeMs * 0.0025 + i * 1.9);
+              ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
+              ctx.fillRect(sx, sy, 2, 2);
+            }
           }
 
           // Lightweight Aurora Ribbons
@@ -1274,19 +1401,21 @@ export function TankUltraBoard({
 
           // Soft Layered Drifting Clouds
           const windPush = (s.wind ?? (s.windDirection ?? 0) * 8) * 0.02;
-          ctx.save();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.075)";
-          for (let c = 0; c < 5; c++) {
-            const cxRaw =
-              ((c * 210 + timeMs * (0.01 + windPush * 0.018)) % (vp.w + 180)) - 90;
-            const cyCloud = vp.h * (0.14 + (c % 3) * 0.07);
-            ctx.beginPath();
-            ctx.ellipse(cxRaw, cyCloud, 56, 14, 0, 0, Math.PI * 2);
-            ctx.ellipse(cxRaw - 26, cyCloud + 4, 34, 10, 0, 0, Math.PI * 2);
-            ctx.ellipse(cxRaw + 28, cyCloud + 3, 38, 11, 0, 0, Math.PI * 2);
-            ctx.fill();
+          if (activeBiome.showClouds) {
+            ctx.save();
+            ctx.fillStyle = activeBiome.cloudTint;
+            for (let c = 0; c < 5; c++) {
+              const cxRaw =
+                ((c * 210 + timeMs * (0.01 + windPush * 0.018)) % (vp.w + 180)) - 90;
+              const cyCloud = vp.h * (0.14 + (c % 3) * 0.07);
+              ctx.beginPath();
+              ctx.ellipse(cxRaw, cyCloud, 56, 14, 0, 0, Math.PI * 2);
+              ctx.ellipse(cxRaw - 26, cyCloud + 4, 34, 10, 0, 0, Math.PI * 2);
+              ctx.ellipse(cxRaw + 28, cyCloud + 3, 38, 11, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
-          ctx.restore();
 
           // World Coordinate Transform + Dynamic Camera Zoom (clamped cleanly)
           ctx.save();
@@ -1320,25 +1449,31 @@ export function TankUltraBoard({
           const WATER_LEVEL = 358;
           const CACHE_PAD_X = 240;
 
-          // Volumetric Moon / Sun Orb
-          const moonX = POCKET_TERRAIN_WIDTH - 165;
-          const moonY = 74;
+          // Volumetric Moon / Sun Orb + Biome Scenery Backdrop (Earth planet, volcano, glacier spires)
+          const moonX = activeBiome.id === "desert_dunes" ? POCKET_TERRAIN_WIDTH * 0.62 : POCKET_TERRAIN_WIDTH - 165;
+          const moonY = activeBiome.id === "desert_dunes" ? 132 : 74;
           ctx.save();
           ctx.translate(moonX, moonY);
           ctx.scale(spriteAspectFix, 1);
-          ctx.fillStyle = "rgba(253, 224, 71, 0.16)";
+          ctx.fillStyle = activeBiome.orbOuter;
           ctx.beginPath();
-          ctx.arc(0, 0, 52, 0, Math.PI * 2);
+          ctx.arc(0, 0, activeBiome.id === "desert_dunes" ? 64 : 48, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "rgba(253, 224, 71, 0.34)";
+          ctx.fillStyle = activeBiome.orbCore;
           ctx.beginPath();
-          ctx.arc(0, 0, 34, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#FEF08A";
-          ctx.beginPath();
-          ctx.arc(0, 0, 21, 0, Math.PI * 2);
+          ctx.arc(0, 0, activeBiome.id === "desert_dunes" ? 30 : 21, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
+
+          drawBiomeBackdropExtras(
+            ctx,
+            activeBiome,
+            vp.w,
+            vp.h,
+            POCKET_TERRAIN_WIDTH,
+            spriteAspectFix,
+            timeMs
+          );
 
           // Live Ambient Wind Motes
           const liveWind = s.wind ?? (s.windDirection ?? 0) * 10;
@@ -1471,97 +1606,20 @@ export function TankUltraBoard({
           }
           ctx.drawImage(terrainCacheRef.current.canvas, -CACHE_PAD_X, 0);
 
-          // 2a. Realistic Flooded Valley Water Basins & Shimmering Ripples
-          let waterStart: number | null = null;
-          for (let wx = 0; wx <= POCKET_TERRAIN_WIDTH; wx += 2) {
-            const deepEnough = wx < POCKET_TERRAIN_WIDTH && (terr[wx] ?? 320) > WATER_LEVEL;
-            if (deepEnough && waterStart === null) {
-              waterStart = wx;
-            } else if (!deepEnough && waterStart !== null) {
-              const spanEnd = wx - 2;
-              if (spanEnd - waterStart >= 14) {
-                ctx.save();
-                ctx.beginPath();
-                ctx.moveTo(waterStart, WATER_LEVEL);
-                for (let x = waterStart; x <= spanEnd; x += 4) {
-                  const waveY = WATER_LEVEL + Math.sin(x * 0.09 + timeMs * 0.004) * 1.3;
-                  ctx.lineTo(x, waveY);
-                }
-                for (let x = spanEnd; x >= waterStart; x -= 4) {
-                  ctx.lineTo(x, (terr[x] ?? 360) + 2);
-                }
-                ctx.closePath();
-                ctx.fillStyle = "rgba(14, 165, 233, 0.44)";
-                ctx.fill();
+          // 2a. Realistic Flooded Valley Water / Molten Lava Basins
+          drawBiomeBasinLiquid(ctx, activeBiome, terr, WATER_LEVEL, timeMs);
 
-                ctx.beginPath();
-                for (let x = waterStart; x <= spanEnd; x += 4) {
-                  const waveY = WATER_LEVEL + Math.sin(x * 0.09 + timeMs * 0.004) * 1.3;
-                  if (x === waterStart) ctx.moveTo(x, waveY);
-                  else ctx.lineTo(x, waveY);
-                }
-                ctx.strokeStyle = "rgba(224, 242, 254, 0.78)";
-                ctx.lineWidth = 1.8;
-                ctx.stroke();
-
-                // Subsurface shimmer glints
-                ctx.strokeStyle = "rgba(186, 230, 253, 0.35)";
-                ctx.lineWidth = 1.2;
-                for (let sx = waterStart + 10; sx < spanEnd - 10; sx += 26) {
-                  const shimmerOffset = Math.sin(timeMs * 0.003 + sx) * 5;
-                  ctx.beginPath();
-                  ctx.moveTo(sx + shimmerOffset, WATER_LEVEL + 8);
-                  ctx.lineTo(sx + shimmerOffset + 10, WATER_LEVEL + 8);
-                  ctx.stroke();
-                }
-                ctx.restore();
-              }
-              waterStart = null;
-            }
-          }
-
-          // Realistic swaying grass blades, pine silhouettes & shoreline reeds on unscorched terrain
-          ctx.lineWidth = 1.6;
-          for (let gx = 20; gx < POCKET_TERRAIN_WIDTH - 20; gx += 28) {
-            const isScorched = scorchMarksRef.current.some(
-              (sm) => sm.mode === "crater" && Math.abs(gx - sm.x) <= sm.radius + 6
-            );
-            if (isScorched) continue;
-            const gy = terr[gx] ?? 320;
-            const sway = Math.sin(timeMs * 0.004 + gx) * (liveWind * 0.14);
-            if (gy < WATER_LEVEL - 3) {
-              ctx.strokeStyle = pal.grassColor;
-              ctx.beginPath();
-              ctx.moveTo(gx, gy);
-              ctx.lineTo(gx - 2 + sway, gy - 6);
-              ctx.moveTo(gx + 3, gy);
-              ctx.lineTo(gx + 5 + sway, gy - 4.8);
-              ctx.stroke();
-              // Occasional pine tree silhouette & rock boulder away from spawn pads
-              const nearTank = s.playerOrder.some(
-                (pid) => Math.abs((s.tankX[pid] ?? 0) - gx) < 42
-              );
-              if (!nearTank && gx % 140 === 48) {
-                ctx.fillStyle = "#1E293B";
-                ctx.fillRect(gx - 1.5, gy - 12, 3, 12);
-                ctx.fillStyle = pal.terrainCrust;
-                ctx.globalAlpha = 0.82;
-                ctx.beginPath();
-                ctx.moveTo(gx + sway * 0.5, gy - 28);
-                ctx.lineTo(gx - 8, gy - 9);
-                ctx.lineTo(gx + 8, gy - 9);
-                ctx.closePath();
-                ctx.fill();
-                ctx.globalAlpha = 1;
-              }
-            } else if (Math.abs(gy - WATER_LEVEL) <= 10) {
-              ctx.strokeStyle = "#84CC16";
-              ctx.beginPath();
-              ctx.moveTo(gx, gy);
-              ctx.lineTo(gx + sway * 1.4, gy - 11);
-              ctx.stroke();
-            }
-          }
+          // Biome-specific surface foliage, cacti, alpine pines, moon boulders & obsidian spikes
+          drawBiomeSurfaceProps(
+            ctx,
+            activeBiome,
+            terr,
+            s.playerOrder.map((pid) => s.tankX[pid] ?? 0),
+            scorchMarksRef.current,
+            WATER_LEVEL,
+            liveWind,
+            timeMs
+          );
 
           // Persistent Glowing Scorch / Lava Craters
           for (const sm of scorchMarksRef.current) {
@@ -1680,10 +1738,39 @@ export function TankUltraBoard({
 
             const isSniper = selW === "sniper";
             const isLaser = selW === "laser_beam";
-            const modeG = s.config?.mode === "moon_low_g" ? 0.52 : 1;
-            const spd = isSniper ? curPower * 6.8 : isLaser ? 980 : curPower * 6.0;
-            const wScale = isSniper || isLaser ? 0 : 1.1;
-            const gScale = (isSniper ? 0.62 : isLaser ? 0 : 1) * modeG;
+            const isRail = selW === "railgun";
+            const isSonic = selW === "sonic_boom";
+            const isPhantom = selW === "phantom_shell";
+            const modeG = activeBiome.isLowG ? 0.54 : 1;
+            const spd = isRail
+              ? 1180
+              : isLaser
+                ? 1080
+                : isSniper
+                  ? curPower * 7.3
+                  : isSonic
+                    ? curPower * 6.9
+                    : isPhantom
+                      ? curPower * 6.5
+                      : curPower * 6.3;
+            const wScale =
+              isSniper || isLaser || isRail || selW === "plasma_orb" || isPhantom
+                ? 0
+                : isSonic
+                  ? 0.25
+                  : 1.1;
+            const gScale =
+              (isLaser
+                ? 0
+                : isRail
+                  ? 0.06
+                  : isSonic
+                    ? 0.45
+                    : isSniper
+                      ? 0.62
+                      : selW === "plasma_orb" || isPhantom
+                        ? 0.82
+                        : 1) * modeG;
             let px = myX + Math.cos(rad) * 22;
             let py = myY - Math.sin(rad) * 22;
             let vx = Math.cos(rad) * spd;
@@ -2015,14 +2102,18 @@ export function TankUltraBoard({
           // 6. Active Projectiles + Additive Glow
           if (anim.active) {
             if (
-              (anim.weaponId === "laser_beam" || anim.weaponId === "ion_cannon") &&
+              (anim.weaponId === "laser_beam" ||
+                anim.weaponId === "ion_cannon" ||
+                anim.weaponId === "railgun" ||
+                anim.weaponId === "lightning_rod") &&
               anim.points.length > 0 &&
-              anim.step < 32
+              anim.step <= anim.impactEndStep + 18
             ) {
               const lastPt = anim.points[anim.points.length - 1]!;
               ctx.save();
               const pulse = 1 + Math.sin(timeMs * 0.05) * 0.28;
-              const fade = Math.max(0.15, 1 - anim.step / 32);
+              const beamSpan = Math.max(18, anim.impactEndStep + 18);
+              const fade = Math.max(0.14, 1 - anim.step / beamSpan);
               ctx.globalCompositeOperation = "lighter";
               if (anim.weaponId === "ion_cannon") {
                 const impX = anim.timedImpacts[0]?.impact.x ?? lastPt.x;
@@ -2040,6 +2131,35 @@ export function TankUltraBoard({
                 ctx.stroke();
                 ctx.strokeStyle = "#FFFFFF";
                 ctx.lineWidth = 5;
+                ctx.stroke();
+              } else if (anim.weaponId === "lightning_rod" && anim.step >= anim.impactEndStep - 4) {
+                for (const impEvt of anim.timedImpacts) {
+                  const lx = impEvt.impact.x;
+                  const ly = impEvt.impact.y;
+                  ctx.globalAlpha = fade;
+                  ctx.strokeStyle = "#A5F3FC";
+                  ctx.lineWidth = 5 * pulse;
+                  ctx.beginPath();
+                  ctx.moveTo(lx - 10, 0);
+                  ctx.lineTo(lx + 14, ly * 0.35);
+                  ctx.lineTo(lx - 12, ly * 0.68);
+                  ctx.lineTo(lx, ly);
+                  ctx.stroke();
+                  ctx.strokeStyle = "#FFFFFF";
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                }
+              } else if (anim.weaponId === "railgun") {
+                ctx.globalAlpha = fade * 0.5;
+                ctx.strokeStyle = "#22D3EE";
+                ctx.lineWidth = 14 * pulse;
+                ctx.beginPath();
+                ctx.moveTo(anim.startX ?? lastPt.x, anim.startY ?? lastPt.y);
+                ctx.lineTo(lastPt.x, lastPt.y);
+                ctx.stroke();
+                ctx.globalAlpha = fade;
+                ctx.strokeStyle = "#ECFEFF";
+                ctx.lineWidth = 3;
                 ctx.stroke();
               } else {
                 ctx.globalAlpha = fade * 0.55;
@@ -2171,10 +2291,10 @@ export function TankUltraBoard({
                     ctx.lineTo(Math.cos(ang + 0.5) * 13, Math.sin(ang + 0.5) * 13);
                     ctx.stroke();
                   }
-                } else if (wId === "roller") {
-                  ctx.rotate(-heading + timeMs * 0.025);
+                } else if (wId === "roller" || wId === "sawblade") {
+                  ctx.rotate(-heading + timeMs * (wId === "sawblade" ? 0.04 : 0.025));
                   ctx.fillStyle = "#0F172A";
-                  ctx.strokeStyle = "#2DD4BF";
+                  ctx.strokeStyle = wId === "sawblade" ? "#E2E8F0" : "#2DD4BF";
                   ctx.lineWidth = 2.4;
                   ctx.beginPath();
                   ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
@@ -2182,9 +2302,35 @@ export function TankUltraBoard({
                   ctx.stroke();
                   for (let sp = 0; sp < 4; sp++) {
                     ctx.rotate(Math.PI / 4);
-                    ctx.fillStyle = "#99F6E4";
-                    ctx.fillRect(-1.2, -9, 2.4, 18);
+                    ctx.fillStyle = wId === "sawblade" ? "#F8FAFC" : "#99F6E4";
+                    ctx.fillRect(-1.2, -9.5, 2.4, 19);
                   }
+                } else if (wId === "black_hole" || wId === "solar_flare") {
+                  const isVoid = wId === "black_hole";
+                  ctx.fillStyle = isVoid ? "#020617" : "#FDE047";
+                  ctx.strokeStyle = isVoid ? "#C084FC" : "#FFFFFF";
+                  ctx.lineWidth = 2.2;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                } else if (wId === "phantom_shell") {
+                  ctx.globalAlpha = 0.72;
+                  ctx.fillStyle = "#C4B5FD";
+                  ctx.strokeStyle = "#FFFFFF";
+                  ctx.lineWidth = 1.6;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                } else if (wId === "frost_bite") {
+                  ctx.fillStyle = "#67E8F9";
+                  ctx.strokeStyle = "#ECFEFF";
+                  ctx.lineWidth = 1.8;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
                 } else if (wId === "sniper") {
                   ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
                   ctx.lineWidth = 1.6;
@@ -2398,8 +2544,8 @@ export function TankUltraBoard({
     const dx = cx - tx;
     const dy = ty - cy;
     let deg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
-    if (deg < 0) deg = dx >= 0 ? 5 : 175;
-    const clampedDeg = Math.max(5, Math.min(175, deg));
+    if (deg < 0) deg = dx >= 0 ? 0 : 180;
+    const clampedDeg = Math.max(0, Math.min(180, deg));
     const dist = Math.hypot(dx, dy);
     const nextPower = Math.max(15, Math.min(100, Math.round((dist / 260) * 100)));
     setAngle(clampedDeg);
@@ -2487,6 +2633,12 @@ export function TankUltraBoard({
                   </span>
                   <span className="h-2.5 w-px bg-white/20" />
                   <span className="text-cyan-300">{windLabel}</span>
+                  {biome.isLowG && (
+                    <>
+                      <span className="h-2.5 w-px bg-white/20" />
+                      <span className="text-violet-300">🌙 LOW-G</span>
+                    </>
+                  )}
                 </div>
               );
 
@@ -2630,6 +2782,27 @@ export function TankUltraBoard({
               </div>
             </div>
           )}
+
+          {replayingHighlight && (
+            <div className="absolute right-3 bottom-3 z-30 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  animRef.current.active = false;
+                  replayingHighlightRef.current = false;
+                  scorchMarksRef.current = [...preReviewScorchRef.current];
+                  displayTerrainRef.current = [...state.terrain];
+                  terrainDirtyRef.current = true;
+                  setIsPlayingShot(false);
+                  setReplayingHighlight(false);
+                  setShotOutcomeBanner(null);
+                }}
+                className="rounded-full border border-amber-300/70 bg-slate-950/90 px-3 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur hover:bg-slate-800 active:scale-95"
+              >
+                ✕ Close Review
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Weapon Draft Modal */}
@@ -2768,7 +2941,7 @@ export function TankUltraBoard({
             )}
 
             <div
-              className={`relative mx-auto flex w-full max-w-6xl flex-col gap-1.5 overflow-hidden border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur transition-all duration-700 ease-out sm:px-4 ${
+              className={`relative mx-auto flex w-full max-w-6xl flex-col gap-1.5 overflow-hidden border-t ${biome.deckBorderClass} px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur transition-all duration-500 ease-out sm:px-4 ${
                 controlsReady
                   ? "opacity-100 ring-1 ring-inset ring-cyan-400/25"
                   : "opacity-55 saturate-50"
@@ -2777,7 +2950,7 @@ export function TankUltraBoard({
               {/* Silent smooth preload progress hairline during turn handoff (no "READYING..." text) */}
               <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] origin-left bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 transition-all duration-[1500ms] ease-out ${
+                className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] origin-left bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 transition-all duration-[520ms] ease-out ${
                   turnHandoffHold
                     ? "scale-x-100 opacity-90"
                     : controlsReady
@@ -2791,6 +2964,7 @@ export function TankUltraBoard({
                     type="button"
                     disabled={!controlsReady || myMovesLeft <= 0}
                     onClick={() => {
+                      lastMoveSoundAtRef.current = Date.now();
                       playSound("tank_move");
                       triggerHaptic(6);
                       sendGameAction({ type: "MOVE", direction: -1 });
@@ -2819,6 +2993,7 @@ export function TankUltraBoard({
                     type="button"
                     disabled={!controlsReady || myMovesLeft <= 0}
                     onClick={() => {
+                      lastMoveSoundAtRef.current = Date.now();
                       playSound("tank_move");
                       triggerHaptic(6);
                       sendGameAction({ type: "MOVE", direction: 1 });
@@ -2999,7 +3174,7 @@ export function TankUltraBoard({
                       power
                     });
                   }}
-                  className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-sm font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition-all duration-500 hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base"
+                  className={`col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 px-6 text-sm font-black uppercase tracking-wider text-white transition-all duration-300 hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base ${biome.fireBtnClass}`}
                 >
                   🎯 {isPlayingShot ? "FIRING..." : "FIRE!"}
                 </button>
@@ -3028,6 +3203,9 @@ export function TankUltraBoard({
                 type="button"
                 disabled={replayingHighlight}
                 onClick={() => {
+                  preReviewScorchRef.current = [...scorchMarksRef.current];
+                  scorchMarksRef.current = [];
+                  replayingHighlightRef.current = true;
                   setReplayingHighlight(true);
                   startReplayAnimation(
                     state.bestShotReplay!,
@@ -3068,6 +3246,9 @@ export function TankUltraBoard({
         onReviewAction={
           state.bestShotReplay?.terrainBefore
             ? () => {
+                preReviewScorchRef.current = [...scorchMarksRef.current];
+                scorchMarksRef.current = [];
+                replayingHighlightRef.current = true;
                 setReplayingHighlight(true);
                 startReplayAnimation(
                   state.bestShotReplay!,

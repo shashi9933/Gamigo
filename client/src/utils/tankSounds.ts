@@ -9,7 +9,11 @@ export type WeaponSpecialCue =
   | "hopper"
   | "ion_strike"
   | "mine_plant"
-  | "knockback";
+  | "knockback"
+  | "lightning"
+  | "vortex"
+  | "freeze"
+  | "sonic";
 
 interface AudioBusNodes {
   compressor: DynamicsCompressorNode;
@@ -325,10 +329,14 @@ export function playWeaponLaunchSound(weaponId: PocketWeaponId): void {
       case "bouncer":
       case "hopper":
       case "spider_mine":
+      case "chain_mine":
+      case "ricochet_star":
+      case "sawblade":
         playRealCannonShot(ctx, { caliber: "standard" });
         break;
 
       case "three_shot":
+      case "mirv_pod":
         for (let i = 0; i < 3; i++) {
           playRealCannonShot(ctx, { delay: i * 0.1, caliber: "light" });
         }
@@ -336,6 +344,7 @@ export function playWeaponLaunchSound(weaponId: PocketWeaponId): void {
 
       case "five_shot":
       case "acid_rain":
+      case "flare_volley":
         for (let i = 0; i < 4; i++) {
           playRealCannonShot(ctx, { delay: i * 0.075, caliber: "light" });
         }
@@ -344,11 +353,111 @@ export function playWeaponLaunchSound(weaponId: PocketWeaponId): void {
       case "big_bertha":
       case "thermobaric":
       case "seismic_quake":
+      case "mortar_barrage":
+      case "bunker_buster":
+      case "tornado_shell":
         playRealCannonShot(ctx, { caliber: "heavy" });
         break;
 
       case "mega_nuke":
+      case "solar_flare":
         playRealCannonShot(ctx, { caliber: "super" });
+        break;
+
+      case "railgun":
+      case "lightning_rod":
+        // Electromagnetic rail discharge crack + capacitor discharge
+        playFilteredNoise(ctx, {
+          duration: 0.11,
+          filterType: "bandpass",
+          freqStart: 4800,
+          freqEnd: 480,
+          q: 0.9,
+          gainPeak: 0.46,
+          color: "white",
+          drive: true,
+          reverbMix: 0.65,
+          attack: 0.001
+        });
+        playSubPressureThump(ctx, { duration: 0.24, startHz: 118, endHz: 26, gainPeak: 0.38 });
+        break;
+
+      case "black_hole":
+      case "phantom_shell":
+        // Sub-harmonic warp launch
+        playSubPressureThump(ctx, { duration: 0.38, startHz: 66, endHz: 24, gainPeak: 0.42 });
+        playFilteredNoise(ctx, {
+          duration: 0.34,
+          filterType: "bandpass",
+          freqStart: 920,
+          freqEnd: 240,
+          q: 2.2,
+          gainPeak: 0.28,
+          color: "brown",
+          reverbMix: 0.62
+        });
+        break;
+
+      case "sonic_boom":
+      case "emp_blast":
+        // Punchy acoustic shock pulse
+        playSubPressureThump(ctx, { duration: 0.28, startHz: 112, endHz: 24, gainPeak: 0.44 });
+        playFilteredNoise(ctx, {
+          duration: 0.14,
+          filterType: "bandpass",
+          freqStart: 2200,
+          freqEnd: 320,
+          q: 1.4,
+          gainPeak: 0.34,
+          color: "white",
+          drive: true,
+          reverbMix: 0.5
+        });
+        break;
+
+      case "frost_bite":
+        playRealCannonShot(ctx, { caliber: "light" });
+        playFilteredNoise(ctx, {
+          delay: 0.02,
+          duration: 0.22,
+          filterType: "highpass",
+          freqStart: 2800,
+          freqEnd: 1100,
+          q: 1.6,
+          gainPeak: 0.22,
+          color: "crackle",
+          reverbMix: 0.48
+        });
+        break;
+
+      case "lava_bomb":
+      case "carpet_bomb":
+        playRealCannonShot(ctx, { caliber: "standard" });
+        playFilteredNoise(ctx, {
+          delay: 0.03,
+          duration: 0.5,
+          filterType: "bandpass",
+          freqStart: 1350,
+          freqEnd: 260,
+          q: 1.1,
+          gainPeak: 0.32,
+          color: "brown",
+          reverbMix: 0.48
+        });
+        break;
+
+      case "quicksand":
+      case "earth_pillar":
+        playSubPressureThump(ctx, { duration: 0.26, startHz: 90, endHz: 28, gainPeak: 0.4 });
+        playFilteredNoise(ctx, {
+          duration: 0.42,
+          filterType: "lowpass",
+          freqStart: 680,
+          freqEnd: 95,
+          gainPeak: 0.34,
+          color: "brown",
+          reverbMix: 0.35
+        });
         break;
 
       case "sniper":
@@ -594,6 +703,67 @@ export function playWeaponSpecialCue(cue: WeaponSpecialCue): void {
           reverbMix: 0.4
         });
         break;
+      case "lightning":
+        // Whipping high-voltage arc snap + crisp thunder roll
+        playFilteredNoise(ctx, {
+          duration: 0.14,
+          filterType: "bandpass",
+          freqStart: 4600,
+          freqEnd: 420,
+          q: 0.85,
+          gainPeak: 0.48,
+          color: "white",
+          drive: true,
+          reverbMix: 0.72,
+          attack: 0.001
+        });
+        playSubPressureThump(ctx, { delay: 0.03, duration: 0.48, startHz: 84, endHz: 20, gainPeak: 0.44 });
+        break;
+      case "vortex":
+        // Reverse pressure pull + deep sub-bass drop
+        playSubPressureThump(ctx, { duration: 0.55, startHz: 44, endHz: 110, gainPeak: 0.42 });
+        playFilteredNoise(ctx, {
+          duration: 0.48,
+          filterType: "bandpass",
+          freqStart: 320,
+          freqEnd: 1150,
+          q: 2.0,
+          gainPeak: 0.28,
+          color: "brown",
+          reverbMix: 0.65
+        });
+        break;
+      case "freeze":
+        // Crisp crystalline shatter + frost burst
+        playFilteredNoise(ctx, {
+          duration: 0.22,
+          filterType: "highpass",
+          freqStart: 2400,
+          freqEnd: 4800,
+          q: 2.2,
+          gainPeak: 0.34,
+          color: "crackle",
+          reverbMix: 0.52,
+          attack: 0.002
+        });
+        playSubPressureThump(ctx, { duration: 0.18, startHz: 95, endHz: 32, gainPeak: 0.26 });
+        break;
+      case "sonic":
+        // Deep punchy acoustic wave + pressure ring
+        playSubPressureThump(ctx, { duration: 0.38, startHz: 118, endHz: 22, gainPeak: 0.46 });
+        playFilteredNoise(ctx, {
+          duration: 0.28,
+          filterType: "bandpass",
+          freqStart: 1600,
+          freqEnd: 240,
+          q: 1.5,
+          gainPeak: 0.34,
+          color: "white",
+          drive: true,
+          reverbMix: 0.58,
+          attack: 0.002
+        });
+        break;
     }
   } catch {
     // Ignore
@@ -668,6 +838,7 @@ export function playWeaponImpactSound(
       });
     } else if (
       weaponId === "mega_nuke" ||
+      weaponId === "solar_flare" ||
       weaponId === "thermobaric" ||
       weaponId === "big_bertha" ||
       radius >= 44

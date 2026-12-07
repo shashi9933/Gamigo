@@ -285,5 +285,169 @@ export function PocketWeaponIcon({
           <path d="M11 10 L10 17 M18 8 L17 17 M25 10 L24 17 M14 20 L13 26 M22 20 L21 26" stroke="#BEF264" strokeWidth="2.3" strokeLinecap="round" />
         </svg>
       );
+    case "railgun":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#083344" stroke="#22D3EE" strokeWidth="1.5" />
+          <line x1="7" y1="26" x2="29" y2="10" stroke="#22D3EE" strokeWidth="4" strokeLinecap="round" />
+          <line x1="7" y1="26" x2="29" y2="10" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+          <polygon points="29,10 22,10 27,16" fill="#67E8F9" />
+        </svg>
+      );
+    case "mortar_barrage":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#451A03" stroke="#F59E0B" strokeWidth="1.5" />
+          <path d="M10 10 L13 23 M18 8 L18 24 M26 10 L23 23" stroke="#FDE68A" strokeWidth="2.3" strokeLinecap="round" />
+          <circle cx="13" cy="24" r="2.5" fill="#F59E0B" />
+          <circle cx="18" cy="25" r="2.8" fill="#FB923C" />
+          <circle cx="23" cy="24" r="2.5" fill="#F59E0B" />
+        </svg>
+      );
+    case "frost_bite":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#082F49" stroke="#67E8F9" strokeWidth="1.5" />
+          <path d="M18 7 L18 29 M7 18 L29 18 M10 10 L26 26 M26 10 L10 26" stroke="#A5F3FC" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="18" cy="18" r="3" fill="#ECFEFF" />
+        </svg>
+      );
+    case "lightning_rod":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#083344" stroke="#A5F3FC" strokeWidth="1.5" />
+          <path d="M20 7 L12 18 L18 18 L15 29 L24 16 L18 16 Z" fill="#A5F3FC" stroke="#FFFFFF" strokeWidth="1" />
+        </svg>
+      );
+    case "black_hole":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#1E1B4B" stroke="#C084FC" strokeWidth="1.5" />
+          <circle cx="18" cy="18" r="9" fill="none" stroke="#A855F7" strokeWidth="2" strokeDasharray="4 2" />
+          <circle cx="18" cy="18" r="5" fill="#020617" stroke="#E9D5FF" strokeWidth="1.5" />
+        </svg>
+      );
+    case "carpet_bomb":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#4C0519" stroke="#F43F5E" strokeWidth="1.5" />
+          <path d="M8 12 L28 12" stroke="#FDA4AF" strokeWidth="2" strokeDasharray="3 2" />
+          <circle cx="10" cy="22" r="2.3" fill="#F43F5E" />
+          <circle cx="15" cy="22" r="2.3" fill="#FB7185" />
+          <circle cx="21" cy="22" r="2.3" fill="#F43F5E" />
+          <circle cx="26" cy="22" r="2.3" fill="#FB7185" />
+        </svg>
+      );
+    case "lava_bomb":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#431407" stroke="#EA580C" strokeWidth="1.5" />
+          <circle cx="18" cy="19" r="7.5" fill="#EA580C" stroke="#FDE047" strokeWidth="1.4" />
+          <circle cx="11" cy="11" r="2.2" fill="#F97316" />
+          <circle cx="25" cy="11" r="2.2" fill="#FACC15" />
+        </svg>
+      );
+    case "tornado_shell":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#042F2E" stroke="#99F6E4" strokeWidth="1.5" />
+          <path d="M9 11 Q18 8 27 11 M11 16 Q18 14 25 16 M13 21 Q18 19 23 21 M16 26 L20 26" fill="none" stroke="#99F6E4" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      );
+    case "emp_blast":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#082F49" stroke="#38BDF8" strokeWidth="1.5" />
+          <circle cx="18" cy="18" r="10" fill="none" stroke="#7DD3FC" strokeWidth="1.8" />
+          <circle cx="18" cy="18" r="6" fill="none" stroke="#38BDF8" strokeWidth="1.8" />
+          <circle cx="18" cy="18" r="2.5" fill="#FFFFFF" />
+        </svg>
+      );
+    case "sawblade":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#1E293B" stroke="#E2E8F0" strokeWidth="1.5" />
+          <circle cx="18" cy="18" r="7.5" fill="#CBD5E1" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="3 2" />
+          <circle cx="18" cy="18" r="2.5" fill="#EF4444" />
+        </svg>
+      );
+    case "mirv_pod":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#431407" stroke="#FB923C" strokeWidth="1.5" />
+          <path d="M18 8 L18 15 M18 15 L10 26 M18 15 L18 27 M18 15 L26 26" stroke="#FED7AA" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="10" cy="26" r="2.2" fill="#FB923C" />
+          <circle cx="18" cy="27" r="2.2" fill="#FDE047" />
+          <circle cx="26" cy="26" r="2.2" fill="#FB923C" />
+        </svg>
+      );
+    case "quicksand":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#451A03" stroke="#D97706" strokeWidth="1.5" />
+          <ellipse cx="18" cy="21" rx="10" ry="5" fill="#B45309" stroke="#FCD34D" strokeWidth="1.4" />
+          <ellipse cx="18" cy="21" rx="5.5" ry="2.5" fill="#78350F" />
+        </svg>
+      );
+    case "bunker_buster":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#422006" stroke="#FBBF24" strokeWidth="1.5" />
+          <polygon points="18,28 12,13 24,13" fill="#FBBF24" stroke="#FEF3C7" strokeWidth="1.3" />
+          <rect x="14" y="8" width="8" height="5" rx="1" fill="#F59E0B" />
+        </svg>
+      );
+    case "ricochet_star":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#500724" stroke="#F472B6" strokeWidth="1.5" />
+          <polygon points="18,7 21,14 29,15 23,20 25,28 18,24 11,28 13,20 7,15 15,14" fill="#F472B6" stroke="#FDF2F8" strokeWidth="1.2" />
+        </svg>
+      );
+    case "flare_volley":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#4C0519" stroke="#FDA4AF" strokeWidth="1.5" />
+          <path d="M8 24 L14 13 M13 25 L17 11 M18 26 L19 10 M23 25 L23 11 M28 24 L26 14" stroke="#FDA4AF" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case "sonic_boom":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#1E1B4B" stroke="#818CF8" strokeWidth="1.5" />
+          <path d="M10 13 Q18 18 10 23 M17 10 Q25 18 17 26 M24 8 Q31 18 24 28" fill="none" stroke="#A5B4FC" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      );
+    case "earth_pillar":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#292524" stroke="#A8A29E" strokeWidth="1.5" />
+          <polygon points="12,28 15,9 21,9 24,28" fill="#78716C" stroke="#E7E5E4" strokeWidth="1.4" />
+        </svg>
+      );
+    case "phantom_shell":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#2E1065" stroke="#C4B5FD" strokeWidth="1.5" />
+          <path d="M11 26 L11 16 A7 7 0 0 1 25 16 L25 26 L21 23 L18 26 L15 23 Z" fill="#C4B5FD" fillOpacity="0.82" stroke="#FFFFFF" strokeWidth="1.2" />
+        </svg>
+      );
+    case "solar_flare":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#422006" stroke="#FACC15" strokeWidth="1.5" />
+          <circle cx="18" cy="18" r="7" fill="#FDE047" stroke="#FFFFFF" strokeWidth="1.5" />
+          <path d="M18 6 L18 9 M18 27 L18 30 M6 18 L9 18 M27 18 L30 18 M9.5 9.5 L12 12 M24 24 L26.5 26.5 M26.5 9.5 L24 12 M12 24 L9.5 26.5" stroke="#FACC15" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case "chain_mine":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#3B0764" stroke="#D946EF" strokeWidth="1.5" />
+          <circle cx="11" cy="21" r="3" fill="#D946EF" stroke="#FDF4FF" strokeWidth="1" />
+          <circle cx="18" cy="14" r="3.4" fill="#E879F9" stroke="#FDF4FF" strokeWidth="1.2" />
+          <circle cx="25" cy="21" r="3" fill="#D946EF" stroke="#FDF4FF" strokeWidth="1" />
+        </svg>
+      );
   }
 }

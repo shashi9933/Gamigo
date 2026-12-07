@@ -23,12 +23,12 @@ export const tankUltraModule = {
     });
   },
   getBotDelayMs: (state: PocketTanksMasterState) => {
-    if (state.phase === "draft") return 1900;
+    if (state.phase === "draft") return 1150;
     if (state.lastShotReplay) {
-      // Matches Tank Ultra's 0.40x projectile speed + 3.16s aftermath hold + 1.55s silent preload
-      const flightMs = Math.round(((state.lastShotReplay.flightSteps ?? 95) / (60 * 0.40)) * 1000);
-      return Math.min(18000, Math.max(6500, flightMs + 5000));
+      // Matches Tank Ultra's 0.72x projectile playback + <= 1.3s post-damage aftermath & transition
+      const flightMs = Math.round(((state.lastShotReplay.flightSteps ?? 85) / (60 * 0.72)) * 1000);
+      return Math.min(8200, Math.max(2600, flightMs + 1350));
     }
-    return 2200;
+    return 1400;
   }
 };

@@ -48,6 +48,7 @@ export function DotsBoard({
   const voiceSpeakingIds = useVoiceSpeakingIds(voice);
   const boardTheme = getBoardTheme(boardThemeId);
   const prevBoxesCountRef = useRef(0);
+  const prevPhaseRef = useRef(state.phase);
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -69,10 +70,14 @@ export function DotsBoard({
       playSound("wood_tap");
     }
     prevBoxesCountRef.current = claimed;
-    if (state.phase === "match_over") {
-      playSound("win");
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over") {
+      const won = state.winnerIds.includes(viewerId);
+      const draw = state.winnerIds.length !== 1;
+      playSound(won ? "win" : draw ? "draw" : "loss");
+      triggerHaptic([15, 25, 20]);
     }
-  }, [state.lastEdge, state.scores, state.phase]);
+    prevPhaseRef.current = state.phase;
+  }, [state.lastEdge, state.scores, state.phase, state.winnerIds, viewerId]);
 
   const winnerId = state.winnerIds[0] ?? null;
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;

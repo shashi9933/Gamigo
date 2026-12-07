@@ -88,6 +88,7 @@ export function DominoesBoard({
   const boardTheme = getBoardTheme(boardThemeId);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const prevEventRef = useRef<string>(state.lastEvent);
+  const prevPhaseRef = useRef(state.phase);
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -100,11 +101,14 @@ export function DominoesBoard({
       prevEventRef.current = state.lastEvent;
       playSound("wood_tap");
     }
-    if (state.phase === "match_over") {
-      playSound("win");
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over") {
+      const won = state.winnerIds.includes(viewerId);
+      const draw = state.winnerIds.length !== 1;
+      playSound(won ? "win" : draw ? "draw" : "loss");
       triggerHaptic([15, 25, 20]);
     }
-  }, [state.lastEvent, state.phase]);
+    prevPhaseRef.current = state.phase;
+  }, [state.lastEvent, state.phase, state.winnerIds, viewerId]);
 
   const playableIds = useMemo(() => {
     const set = new Set<string>();

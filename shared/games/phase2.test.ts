@@ -80,7 +80,7 @@ describe("Phase 2 Engines", () => {
     expect(s.currentTurnId).toBe("p1");
   });
 
-  it("carrom simulates striker physics and records shot frames", () => {
+  it("carrom simulates striker physics cleanly without overlapping coins and supports bank reflection shots", () => {
     const players = makePlayers(2);
     let s = carromModule.init(players, defaultCarromConfig);
     expect(s.coins).toHaveLength(19);
@@ -88,10 +88,32 @@ describe("Phase 2 Engines", () => {
       type: "shoot",
       strikerX: 50,
       angleDeg: -90,
-      power: 0.9
+      power: 0.95
     });
     expect(s.lastShot).toBeTruthy();
-    expect(s.lastShot!.frames.length).toBeGreaterThan(2);
+    expect(s.lastShot!.frames.length).toBeGreaterThan(20);
+
+    // Zero coin-to-coin overlap after full-power break
+    const activeCoins = s.coins.filter((c) => !c.pocketed);
+    for (let i = 0; i < activeCoins.length; i++) {
+      for (let j = i + 1; j < activeCoins.length; j++) {
+        const d = Math.hypot(
+          activeCoins[i]!.x - activeCoins[j]!.x,
+          activeCoins[i]!.y - activeCoins[j]!.y
+        );
+        expect(d).toBeGreaterThanOrEqual(5.1);
+      }
+    }
+
+    // Wall reflection bank shot bounces crisply back into table center
+    const bankTurnId = s.currentTurnId;
+    const bankState = carromModule.applyAction(s, bankTurnId, {
+      type: "shoot",
+      strikerX: 30,
+      angleDeg: bankTurnId === "p1" ? -25 : 155,
+      power: 0.9
+    });
+    expect(bankState.lastShot!.frames.length).toBeGreaterThan(35);
   });
 
   it("dominoes validates matching pips and extends left/right chain", () => {

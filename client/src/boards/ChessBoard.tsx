@@ -66,6 +66,7 @@ export function ChessBoard({
   const [selectedSq, setSelectedSq] = useState<Square | null>(null);
   const [promoMove, setPromoMove] = useState<{ from: Square; to: Square } | null>(null);
   const prevMovesLenRef = useRef<number>(state.pgnMoves.length);
+  const prevPhaseRef = useRef(state.phase);
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -106,12 +107,13 @@ export function ChessBoard({
         playSound("wood_tap");
       }
     }
-    if (state.phase === "match_over") {
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over") {
       const won = state.winnerIds.includes(viewerId);
       const draw = state.winnerIds.length !== 1;
       playSound(won ? "win" : draw ? "draw" : "loss");
       triggerHaptic([15, 25, 20]);
     }
+    prevPhaseRef.current = state.phase;
   }, [state.pgnMoves, state.pgnMoves.length, state.phase, state.fen, state.winnerIds, viewerId]);
 
   const p0Id = state.playerOrder[0];

@@ -47,6 +47,7 @@ export function CheckersBoard({
   const boardTheme = getBoardTheme(boardThemeId);
   const [selected, setSelected] = useState<[number, number] | null>(state.chainPiece);
   const prevEventRef = useRef<string>(state.lastEvent);
+  const prevPhaseRef = useRef(state.phase);
   const prevCapturesRef = useRef<number>(
     Object.values(state.captures ?? {}).reduce((a, b) => a + b, 0)
   );
@@ -94,10 +95,11 @@ export function CheckersBoard({
       }
     }
     prevCapturesRef.current = totalCaptures;
-    if (state.phase === "match_over" && state.winnerId) {
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over" && state.winnerId) {
       playSound(state.winnerId === viewerId ? "win" : "loss");
       triggerHaptic([15, 25, 20]);
     }
+    prevPhaseRef.current = state.phase;
   }, [state.chainPiece, state.lastEvent, state.captures, state.phase, state.winnerId, viewerId]);
 
   const p0Id = state.playerOrder[0];

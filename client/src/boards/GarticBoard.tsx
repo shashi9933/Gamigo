@@ -98,13 +98,16 @@ export function GarticBoard({
     drawingRef.current = null;
     if (state.phase !== prevPhaseRef.current) {
       prevPhaseRef.current = state.phase;
-      playSound("turn");
+      if (state.phase === "match_over") {
+        const won = state.winnerIds.includes(viewerId);
+        const draw = state.winnerIds.length !== 1;
+        playSound(won ? "win" : draw ? "draw" : "loss");
+        triggerHaptic([15, 25, 20]);
+      } else {
+        playSound("turn");
+      }
     }
-    if (state.phase === "match_over") {
-      playSound("win");
-      triggerHaptic([15, 25, 20]);
-    }
-  }, [state.phase, state.currentStep]);
+  }, [state.phase, state.currentStep, state.winnerIds, viewerId]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

@@ -283,6 +283,186 @@ export const POCKET_WEAPONS: Record<PocketWeaponId, PocketWeaponDef> = {
     radius: 20,
     color: "#84CC16",
     badge: "7X"
+  },
+  railgun: {
+    id: "railgun",
+    name: "Railgun Slug",
+    shortDesc: "Hyper-velocity EM slug pierces hill crests",
+    damage: 68,
+    radius: 22,
+    color: "#22D3EE",
+    badge: "PIERCE"
+  },
+  mortar_barrage: {
+    id: "mortar_barrage",
+    name: "Mortar Barrage",
+    shortDesc: "Airbursts into 4 heavy plunging siege mortars",
+    damage: 22,
+    radius: 24,
+    color: "#F59E0B",
+    badge: "4X"
+  },
+  frost_bite: {
+    id: "frost_bite",
+    name: "Cryo Freeze",
+    shortDesc: "Icy warhead bursts into 3 frost shards",
+    damage: 26,
+    radius: 26,
+    color: "#67E8F9",
+    badge: "ICE"
+  },
+  lightning_rod: {
+    id: "lightning_rod",
+    name: "Tesla Coil",
+    shortDesc: "Calls 3 sky lightning bolts onto beacon zone",
+    damage: 26,
+    radius: 22,
+    color: "#A5F3FC",
+    badge: "VOLT"
+  },
+  black_hole: {
+    id: "black_hole",
+    name: "Singularity",
+    shortDesc: "Gravity implosion pulls rival tanks inward",
+    damage: 60,
+    radius: 46,
+    color: "#C084FC",
+    badge: "VOID"
+  },
+  carpet_bomb: {
+    id: "carpet_bomb",
+    name: "Carpet Bomber",
+    shortDesc: "Drops 6 sequential sky bombs across ridge",
+    damage: 18,
+    radius: 21,
+    color: "#F43F5E",
+    badge: "6X SKY"
+  },
+  lava_bomb: {
+    id: "lava_bomb",
+    name: "Magma Core",
+    shortDesc: "Erupts 5 blazing lava globs on impact",
+    damage: 18,
+    radius: 19,
+    color: "#EA580C",
+    badge: "LAVA"
+  },
+  tornado_shell: {
+    id: "tornado_shell",
+    name: "Whirlwind",
+    shortDesc: "Extreme vortex blast hurls tanks far away",
+    damage: 36,
+    radius: 40,
+    color: "#99F6E4",
+    badge: "GALE"
+  },
+  emp_blast: {
+    id: "emp_blast",
+    name: "EMP Overload",
+    shortDesc: "Huge pulse wave clears enemy Spider Mines",
+    damage: 42,
+    radius: 52,
+    color: "#38BDF8",
+    badge: "EMP"
+  },
+  sawblade: {
+    id: "sawblade",
+    name: "Ripper Disc",
+    shortDesc: "Saws & carves terrain downhill before booming",
+    damage: 58,
+    radius: 28,
+    color: "#E2E8F0",
+    badge: "SAW"
+  },
+  mirv_pod: {
+    id: "mirv_pod",
+    name: "MIRV Warhead",
+    shortDesc: "Splits at apex into 3 precision warheads",
+    damage: 28,
+    radius: 24,
+    color: "#FB923C",
+    badge: "MIRV"
+  },
+  quicksand: {
+    id: "quicksand",
+    name: "Quicksand Trap",
+    shortDesc: "Wide desert sinkhole slows & traps rival (+15)",
+    damage: 16,
+    radius: 48,
+    color: "#D97706",
+    badge: "SINK"
+  },
+  bunker_buster: {
+    id: "bunker_buster",
+    name: "Bunker Buster",
+    shortDesc: "Drills deep beneath hills before detonating",
+    damage: 74,
+    radius: 38,
+    color: "#FBBF24",
+    badge: "DEEP"
+  },
+  ricochet_star: {
+    id: "ricochet_star",
+    name: "Pinball Star",
+    shortDesc: "Hyper-elastic plasma star ricochets 4 times",
+    damage: 48,
+    radius: 26,
+    color: "#F472B6",
+    badge: "4X BNC"
+  },
+  flare_volley: {
+    id: "flare_volley",
+    name: "Phalanx Swarm",
+    shortDesc: "7-rocket saturation fan across target hills",
+    damage: 13,
+    radius: 15,
+    color: "#FDA4AF",
+    badge: "7X"
+  },
+  sonic_boom: {
+    id: "sonic_boom",
+    name: "Shock Cannon",
+    shortDesc: "Flat acoustic wave knocks enemy off cover",
+    damage: 54,
+    radius: 46,
+    color: "#818CF8",
+    badge: "SONIC"
+  },
+  earth_pillar: {
+    id: "earth_pillar",
+    name: "Rock Spire",
+    shortDesc: "Raises a tall protective/blocking stone pillar",
+    damage: 18,
+    radius: 26,
+    color: "#A8A29E",
+    badge: "SPIRE"
+  },
+  phantom_shell: {
+    id: "phantom_shell",
+    name: "Phase Ghost",
+    shortDesc: "Spectral shell passes straight through cover",
+    damage: 60,
+    radius: 30,
+    color: "#C4B5FD",
+    badge: "PHASE"
+  },
+  solar_flare: {
+    id: "solar_flare",
+    name: "Solar Flare",
+    shortDesc: "Blinding coronal sphere with colossal blast",
+    damage: 82,
+    radius: 48,
+    color: "#FACC15",
+    badge: "SOLAR"
+  },
+  chain_mine: {
+    id: "chain_mine",
+    name: "Cluster Mines",
+    shortDesc: "Blankets 5 proximity Spider Mines across zone",
+    damage: 16,
+    radius: 22,
+    color: "#D946EF",
+    badge: "5X TRP"
   }
 };
 
@@ -328,6 +508,21 @@ export function generateProceduralTerrain(preset: PocketTerrainPreset = "hills")
       const c2 = Math.exp(-Math.pow((t - 0.52) * 9, 2)) * 68;
       const c3 = Math.exp(-Math.pow((t - 0.72) * 12, 2)) * 42;
       y = 305 + c1 + c2 + c3 + Math.sin(t * Math.PI * 4 + p1) * 18;
+    } else if (preset === "desert_dunes") {
+      const dune1 = Math.sin(t * Math.PI * 3.1 + p1) * 42;
+      const dune2 = Math.sin(t * Math.PI * 6.4 + p2 + Math.sin(t * 9) * 0.4) * 18;
+      const centerMesa = Math.exp(-Math.pow((t - 0.5) * 6.5, 2)) * -44;
+      y = 302 + dune1 + dune2 + centerMesa;
+    } else if (preset === "ice_world") {
+      const driftL = Math.exp(-Math.pow((t - 0.25) * 5.2, 2)) * -46;
+      const driftR = Math.exp(-Math.pow((t - 0.75) * 5.2, 2)) * -46;
+      const glacier = Math.abs(Math.sin(t * Math.PI * 4.5 + p1)) * -32;
+      y = 330 + driftL + driftR + glacier + Math.cos(t * Math.PI * 7 + p2) * 12;
+    } else if (preset === "lava_land") {
+      const caldera = Math.exp(-Math.pow((t - 0.5) * 5.2, 2)) * 102;
+      const ridgeL = Math.exp(-Math.pow((t - 0.28) * 8.2, 2)) * -74;
+      const ridgeR = Math.exp(-Math.pow((t - 0.72) * 8.2, 2)) * -74;
+      y = 312 + caldera + ridgeL + ridgeR + Math.sin(t * Math.PI * 10 + p1) * 14;
     } else {
       const ridgeBoost = Math.sin(t * Math.PI) * -42;
       y =
@@ -392,7 +587,11 @@ export type ProjectileSpecialCueKind =
   | "drill"
   | "hopper"
   | "ion_strike"
-  | "mine_plant";
+  | "mine_plant"
+  | "lightning"
+  | "vortex"
+  | "freeze"
+  | "sonic";
 
 export interface TimedSpecialCue {
   step: number;
@@ -413,6 +612,7 @@ export interface ShotSimulationResult {
   unburiedTargets: string[];
   muddiedTargets: string[];
   plantedMud: { x: number; radius: number }[];
+  mineClearZones?: { x: number; radius: number }[];
   bouncedOffWall: boolean;
   plantedMines: { x: number; y: number }[];
   points: ProjectileTracePoint[];
@@ -466,8 +666,12 @@ interface ActiveShell {
   color: string;
   bouncesLeft: number;
   digStepsLeft: number;
+  pierceStepsLeft?: number;
+  phantomStepsLeft?: number;
   wormStepsLeft?: number;
   rollStepsLeft: number;
+  sawCarve?: boolean;
+  bounceRestitution?: number;
   maxDmg: number;
   radius: number;
   damageRadius?: number;
@@ -486,14 +690,26 @@ interface ActiveShell {
     | "hopper"
     | "pineapple_parent"
     | "roller"
+    | "sawblade"
     | "jackhammer"
-    | "spider_mine";
+    | "bunker_buster"
+    | "spider_mine"
+    | "chain_mine"
+    | "frost_parent"
+    | "lightning_beacon"
+    | "carpet_beacon"
+    | "lava_parent"
+    | "emp"
+    | "vortex"
+    | "sonic";
   hopsLeft?: number;
   drillsLeft?: number;
   quakesLeft?: number;
   homing?: boolean;
   splitAtApex?: boolean;
   acidSplit?: boolean;
+  mortarSplit?: boolean;
+  mirvSplit?: boolean;
 }
 
 export function simulateWeaponShot(params: {
@@ -524,27 +740,44 @@ export function simulateWeaponShot(params: {
   const oppX = oppId ? tankXs[oppId] : undefined;
 
   const baseSpeed =
-    params.weaponId === "sniper"
-      ? params.power * 6.8
+    params.weaponId === "railgun"
+      ? 1180
       : params.weaponId === "laser_beam"
-        ? 980
-        : params.power * 6.0;
+        ? 1080
+        : params.weaponId === "sniper"
+          ? params.power * 7.3
+          : params.weaponId === "sonic_boom"
+            ? params.power * 6.9
+            : params.weaponId === "phantom_shell"
+              ? params.power * 6.5
+              : params.power * 6.3;
   const windFactor =
     params.weaponId === "sniper" ||
     params.weaponId === "laser_beam" ||
-    params.weaponId === "plasma_orb"
+    params.weaponId === "railgun" ||
+    params.weaponId === "plasma_orb" ||
+    params.weaponId === "phantom_shell"
       ? 0
-      : 1.1;
+      : params.weaponId === "sonic_boom"
+        ? 0.25
+        : 1.1;
   const gravityFactor =
-    (params.weaponId === "sniper"
-      ? 0.62
-      : params.weaponId === "laser_beam"
-        ? 0
-        : params.weaponId === "plasma_orb"
-          ? 0.82
-          : params.weaponId === "big_bertha" || params.weaponId === "mega_nuke"
-            ? 1.15
-            : 1) * gravityMult;
+    (params.weaponId === "laser_beam"
+      ? 0
+      : params.weaponId === "railgun"
+        ? 0.06
+        : params.weaponId === "sonic_boom"
+          ? 0.45
+          : params.weaponId === "sniper"
+            ? 0.62
+            : params.weaponId === "plasma_orb" || params.weaponId === "phantom_shell"
+              ? 0.82
+              : params.weaponId === "big_bertha" ||
+                  params.weaponId === "mega_nuke" ||
+                  params.weaponId === "solar_flare" ||
+                  params.weaponId === "bunker_buster"
+                ? 1.15
+                : 1) * gravityMult;
 
   const shells: ActiveShell[] = [];
   let nextShellId = 1;
@@ -552,7 +785,8 @@ export function simulateWeaponShot(params: {
   const isMudWeapon =
     params.weaponId === "mud_splash" ||
     params.weaponId === "mud_geyser" ||
-    params.weaponId === "mud_tsunami";
+    params.weaponId === "mud_tsunami" ||
+    params.weaponId === "quicksand";
   const effectiveRadius =
     ultraMud && params.weaponId === "mud_splash"
       ? 68
@@ -560,7 +794,9 @@ export function simulateWeaponShot(params: {
         ? 48
         : ultraMud && params.weaponId === "mud_tsunami"
           ? 96
-          : weapon.radius;
+          : ultraMud && params.weaponId === "quicksand"
+            ? 72
+            : weapon.radius;
 
   const spawnAtAngle = (degOffset: number, overrides: Partial<ActiveShell> = {}) => {
     const a = ((params.angle + degOffset) * Math.PI) / 180;
@@ -573,7 +809,12 @@ export function simulateWeaponShot(params: {
       gravityScale: gravityFactor,
       windScale: windFactor,
       color: weapon.color,
-      bouncesLeft: params.weaponId === "bouncer" ? 3 : 0,
+      bouncesLeft:
+        params.weaponId === "ricochet_star"
+          ? 4
+          : params.weaponId === "bouncer"
+            ? 3
+            : 0,
       digStepsLeft: 0,
       rollStepsLeft: 0,
       maxDmg: weapon.damage,
@@ -581,26 +822,47 @@ export function simulateWeaponShot(params: {
       damageRadius: weapon.radius,
       mode: isMudWeapon
         ? "mud"
-        : params.weaponId === "dirt_mover" || params.weaponId === "dirt_ball"
+        : params.weaponId === "dirt_mover" ||
+            params.weaponId === "dirt_ball" ||
+            params.weaponId === "earth_pillar"
           ? "dirt"
           : "crater",
       heightDelta:
-        ultraMud && params.weaponId === "mud_tsunami"
-          ? 102
-          : ultraMud && params.weaponId === "mud_splash"
-            ? 82
-            : ultraMud && params.weaponId === "mud_geyser"
-              ? 68
-              : ultraMud && params.weaponId === "dirt_ball"
-                ? 88
-                : ultraMud && params.weaponId === "dirt_mover"
-                  ? 66
-                  : params.weaponId === "dirt_ball" || params.weaponId === "mud_tsunami"
-                    ? 68
-                    : params.weaponId === "mud_splash" || params.weaponId === "mud_geyser"
-                      ? 44
-                      : 50,
-      knockbackScale: params.weaponId === "thermobaric" ? 1.65 : params.weaponId === "mega_nuke" ? 1.35 : 1,
+        params.weaponId === "earth_pillar"
+          ? 96
+          : ultraMud && params.weaponId === "mud_tsunami"
+            ? 102
+            : ultraMud && params.weaponId === "mud_splash"
+              ? 82
+              : ultraMud && params.weaponId === "quicksand"
+                ? 44
+                : ultraMud && params.weaponId === "mud_geyser"
+                  ? 68
+                  : ultraMud && params.weaponId === "dirt_ball"
+                    ? 88
+                    : ultraMud && params.weaponId === "dirt_mover"
+                      ? 66
+                      : params.weaponId === "dirt_ball" || params.weaponId === "mud_tsunami"
+                        ? 68
+                        : params.weaponId === "mud_splash" ||
+                            params.weaponId === "mud_geyser" ||
+                            params.weaponId === "quicksand"
+                          ? 44
+                          : 50,
+      knockbackScale:
+        params.weaponId === "black_hole"
+          ? -1.45
+          : params.weaponId === "tornado_shell"
+            ? 1.95
+            : params.weaponId === "sonic_boom"
+              ? 1.8
+              : params.weaponId === "thermobaric"
+                ? 1.65
+                : params.weaponId === "solar_flare"
+                  ? 1.4
+                  : params.weaponId === "mega_nuke"
+                    ? 1.35
+                    : 1,
       onImpactKind: "normal",
       ...overrides
     });
@@ -612,20 +874,34 @@ export function simulateWeaponShot(params: {
     spawnAtAngle(6);
   } else if (params.weaponId === "five_shot") {
     for (const off of [-10, -5, 0, 5, 10]) spawnAtAngle(off);
+  } else if (params.weaponId === "flare_volley") {
+    for (const off of [-12, -8, -4, 0, 4, 8, 12]) spawnAtAngle(off);
   } else if (params.weaponId === "napalm") {
     spawnAtAngle(0, { onImpactKind: "napalm_parent" });
+  } else if (params.weaponId === "lava_bomb") {
+    spawnAtAngle(0, { onImpactKind: "lava_parent" });
   } else if (params.weaponId === "mud_geyser") {
     spawnAtAngle(0, { onImpactKind: "mud_geyser_parent" });
+  } else if (params.weaponId === "frost_bite") {
+    spawnAtAngle(0, { onImpactKind: "frost_parent" });
   } else if (params.weaponId === "cluster_bomb") {
     spawnAtAngle(0, { splitAtApex: true });
   } else if (params.weaponId === "acid_rain") {
     spawnAtAngle(0, { acidSplit: true });
+  } else if (params.weaponId === "mortar_barrage") {
+    spawnAtAngle(0, { mortarSplit: true });
+  } else if (params.weaponId === "mirv_pod") {
+    spawnAtAngle(0, { mirvSplit: true });
   } else if (params.weaponId === "air_strike") {
     spawnAtAngle(0, { onImpactKind: "air_strike_beacon" });
   } else if (params.weaponId === "meteor_shower") {
     spawnAtAngle(0, { onImpactKind: "meteor_beacon" });
   } else if (params.weaponId === "ion_cannon") {
     spawnAtAngle(0, { onImpactKind: "ion_beacon" });
+  } else if (params.weaponId === "lightning_rod") {
+    spawnAtAngle(0, { onImpactKind: "lightning_beacon" });
+  } else if (params.weaponId === "carpet_bomb") {
+    spawnAtAngle(0, { onImpactKind: "carpet_beacon" });
   } else if (params.weaponId === "seismic_quake") {
     spawnAtAngle(0, { onImpactKind: "quake_parent", quakesLeft: 3 });
   } else if (params.weaponId === "sand_worm") {
@@ -636,12 +912,30 @@ export function simulateWeaponShot(params: {
     spawnAtAngle(0, { onImpactKind: "pineapple_parent" });
   } else if (params.weaponId === "roller") {
     spawnAtAngle(0, { onImpactKind: "roller" });
+  } else if (params.weaponId === "sawblade") {
+    spawnAtAngle(0, { onImpactKind: "sawblade", sawCarve: true });
   } else if (params.weaponId === "jackhammer") {
     spawnAtAngle(0, { onImpactKind: "jackhammer", drillsLeft: 4 });
+  } else if (params.weaponId === "bunker_buster") {
+    spawnAtAngle(0, { onImpactKind: "bunker_buster" });
   } else if (params.weaponId === "spider_mine") {
     spawnAtAngle(0, { onImpactKind: "spider_mine" });
+  } else if (params.weaponId === "chain_mine") {
+    spawnAtAngle(0, { onImpactKind: "chain_mine" });
   } else if (params.weaponId === "heat_seeker") {
     spawnAtAngle(0, { homing: true });
+  } else if (params.weaponId === "ricochet_star") {
+    spawnAtAngle(0, { bouncesLeft: 4, bounceRestitution: 0.7 });
+  } else if (params.weaponId === "phantom_shell") {
+    spawnAtAngle(0, { phantomStepsLeft: 26 });
+  } else if (params.weaponId === "railgun") {
+    spawnAtAngle(0, { pierceStepsLeft: 8 });
+  } else if (params.weaponId === "emp_blast") {
+    spawnAtAngle(0, { onImpactKind: "emp" });
+  } else if (params.weaponId === "black_hole") {
+    spawnAtAngle(0, { onImpactKind: "vortex" });
+  } else if (params.weaponId === "tornado_shell" || params.weaponId === "sonic_boom") {
+    spawnAtAngle(0, { onImpactKind: "sonic" });
   } else {
     spawnAtAngle(0);
   }
@@ -661,6 +955,7 @@ export function simulateWeaponShot(params: {
   const damageTotals: Record<string, number> = { [params.shooterId]: 0 };
   const plantedMines: { x: number; y: number }[] = [];
   const plantedMud: { x: number; radius: number }[] = [];
+  const mineClearZones: { x: number; radius: number }[] = [];
   let selfDamageTotal = 0;
   let buryBonus = 0;
   const buriedTargets: string[] = [];
@@ -710,7 +1005,7 @@ export function simulateWeaponShot(params: {
         const dist = Math.hypot(tx - bx, ty - by);
         if (dist <= shockRange) {
           const pushRatio = Math.max(0.18, 1 - dist / shockRange);
-          const dir =
+          const outwardDir =
             Math.abs(tx - bx) < 3
               ? tx < POCKET_TERRAIN_WIDTH / 2
                 ? 1
@@ -718,7 +1013,10 @@ export function simulateWeaponShot(params: {
               : tx >= bx
                 ? 1
                 : -1;
-          const pushPx = Math.round(pushRatio * radius * 0.56 * knockbackScale);
+          const dir = knockbackScale < 0 ? -outwardDir : outwardDir;
+          const rawPush = Math.round(pushRatio * radius * 0.56 * Math.abs(knockbackScale));
+          const pushPx =
+            knockbackScale < 0 ? Math.min(Math.round(Math.abs(tx - bx)), rawPush) : rawPush;
           if (pushPx > 0) {
             const candidate = Math.max(
               26,
@@ -843,8 +1141,11 @@ export function simulateWeaponShot(params: {
         const yL = getTerrainY(terrain, curX - 3);
         const yR = getTerrainY(terrain, curX + 3);
         const slopeDir = yR > yL ? 1 : yL > yR ? -1 : Math.sign(s.vx) || 1;
-        s.x += slopeDir * 3.5;
+        s.x += slopeDir * (s.sawCarve ? 4.2 : 3.5);
         s.y = getTerrainY(terrain, s.x) - 3;
+        if (s.sawCarve) {
+          applyTerrainMod(terrain, s.x, 7, "crater");
+        }
         if (params.recordTrace && step % 2 === 0) {
           points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
         }
@@ -857,6 +1158,10 @@ export function simulateWeaponShot(params: {
         continue;
       }
 
+      if (s.phantomStepsLeft && s.phantomStepsLeft > 0) {
+        s.phantomStepsLeft -= 1;
+      }
+
       // Homing guidance past arc apex (vy > 0)
       if (s.homing && s.vy > 0 && oppX !== undefined) {
         const oppY = getTerrainY(terrain, oppX) - 10;
@@ -867,6 +1172,8 @@ export function simulateWeaponShot(params: {
         s.vy += (dy / len) * 140 * DT;
       }
 
+      const prevX = s.x;
+      const prevY = s.y;
       s.vx += params.wind * s.windScale * DT;
       s.vy += GRAVITY * s.gravityScale * DT;
       s.x += s.vx * DT;
@@ -885,6 +1192,56 @@ export function simulateWeaponShot(params: {
             gravityScale: gravityFactor,
             windScale: 0.45,
             color: "#84CC16",
+            bouncesLeft: 0,
+            digStepsLeft: 0,
+            rollStepsLeft: 0,
+            maxDmg: weapon.damage,
+            radius: weapon.radius,
+            mode: "crater",
+            onImpactKind: "normal"
+          });
+        }
+        continue;
+      }
+
+      if (s.mortarSplit && s.vy > 15) {
+        s.mortarSplit = false;
+        pushCue(step, s.x, s.y, "split", "#F59E0B");
+        triggerBlast(step, s.x, s.y, 14, 0, "crater", "#F59E0B");
+        for (const mvx of [-88, -28, 28, 88]) {
+          pushShell(nextWave, {
+            x: s.x,
+            y: s.y,
+            vx: s.vx * 0.72 + mvx,
+            vy: s.vy + 52,
+            gravityScale: gravityFactor * 1.12,
+            windScale: 0.3,
+            color: "#F59E0B",
+            bouncesLeft: 0,
+            digStepsLeft: 0,
+            rollStepsLeft: 0,
+            maxDmg: weapon.damage,
+            radius: weapon.radius,
+            mode: "crater",
+            onImpactKind: "normal"
+          });
+        }
+        continue;
+      }
+
+      if (s.mirvSplit && s.vy > 12) {
+        s.mirvSplit = false;
+        pushCue(step, s.x, s.y, "split", "#FB923C");
+        triggerBlast(step, s.x, s.y, 14, 0, "crater", "#FB923C");
+        for (const mvx of [-70, 0, 70]) {
+          pushShell(nextWave, {
+            x: s.x,
+            y: s.y,
+            vx: s.vx * 0.92 + mvx,
+            vy: s.vy + 18,
+            gravityScale: gravityFactor,
+            windScale: 0.25,
+            color: "#FB923C",
             bouncesLeft: 0,
             digStepsLeft: 0,
             rollStepsLeft: 0,
@@ -922,12 +1279,11 @@ export function simulateWeaponShot(params: {
         continue;
       }
 
-      if (params.recordTrace && step % 2 === 0) {
-        points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
-      }
-
       // Side Wall rules
       if (s.x < 0 || s.x >= POCKET_TERRAIN_WIDTH) {
+        if (params.recordTrace && step % 2 === 0) {
+          points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
+        }
         if (wallMode === "wrap") {
           s.x = s.x < 0 ? POCKET_TERRAIN_WIDTH - 2 : 1;
           nextWave.push(s);
@@ -946,15 +1302,62 @@ export function simulateWeaponShot(params: {
       }
 
       if (s.y > POCKET_TERRAIN_HEIGHT + 20) continue;
+      if (s.y < -220 && s.vy < 0 && s.gravityScale <= 0.15) continue;
 
-      const groundY = getTerrainY(terrain, s.x);
-      const directHitTank = Object.values(tankXs).some((tx) => {
-        const ty = getTerrainY(terrain, tx) - 10;
-        return Math.hypot(tx - s.x, ty - s.y) <= 13;
-      });
+      // Swept segment collision check to eliminate tunneling on fast shots (Laser/Railgun/Sniper)
+      const isPhasing = Boolean(s.phantomStepsLeft && s.phantomStepsLeft > 0);
+      const segLen = Math.hypot(s.x - prevX, s.y - prevY);
+      const subSteps = Math.max(1, Math.ceil(segLen / 5));
+      let hitGround = false;
+      let directHitTank = false;
+      let hitX = s.x;
+      let hitY = getTerrainY(terrain, s.x);
 
-      if (s.y >= groundY || directHitTank) {
-        const hitY = Math.min(s.y, groundY);
+      for (let sub = 1; sub <= subSteps; sub++) {
+        const t = sub / subSteps;
+        const sx = prevX + (s.x - prevX) * t;
+        const sy = prevY + (s.y - prevY) * t;
+        if (sx < 0 || sx >= POCKET_TERRAIN_WIDTH) break;
+        const tankHitHere = Object.values(tankXs).some((tx) => {
+          const ty = getTerrainY(terrain, tx) - 10;
+          return Math.hypot(tx - sx, ty - sy) <= 13;
+        });
+        const gYHere = getTerrainY(terrain, sx);
+        if (tankHitHere) {
+          directHitTank = true;
+          hitX = sx;
+          hitY = Math.min(sy, gYHere);
+          break;
+        }
+        if (!isPhasing && sy >= gYHere) {
+          hitGround = true;
+          hitX = sx;
+          hitY = sy < gYHere + 8 ? gYHere : sy;
+          break;
+        }
+      }
+
+      if (hitGround && s.pierceStepsLeft && s.pierceStepsLeft > 0 && !directHitTank) {
+        s.pierceStepsLeft -= 1;
+        pushCue(step, hitX, hitY, "drill", s.color);
+        applyTerrainMod(terrain, hitX, 11, "crater");
+        if (params.recordTrace && step % 2 === 0) {
+          points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
+        }
+        nextWave.push(s);
+        continue;
+      }
+
+      if (hitGround || directHitTank) {
+        s.x = hitX;
+        s.y = hitY;
+      }
+
+      if (params.recordTrace && (step % 2 === 0 || hitGround || directHitTank)) {
+        points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
+      }
+
+      if (hitGround || directHitTank) {
 
         if (s.onImpactKind === "worm") {
           s.onImpactKind = "normal";
@@ -995,6 +1398,108 @@ export function simulateWeaponShot(params: {
           continue;
         }
 
+        if (s.onImpactKind === "lightning_beacon") {
+          pushCue(step, s.x, hitY, "lightning", "#A5F3FC");
+          for (const offset of [-32, 0, 32]) {
+            const lx = Math.max(18, Math.min(POCKET_TERRAIN_WIDTH - 18, s.x + offset));
+            const ly = getTerrainY(terrain, lx);
+            triggerBlast(step, lx, ly, weapon.radius, weapon.damage, "crater", "#A5F3FC", undefined, 1.1);
+          }
+          continue;
+        }
+
+        if (s.onImpactKind === "carpet_beacon") {
+          pushCue(step, s.x, hitY, "ion_strike", "#F43F5E");
+          const dirSign = Math.sign(s.vx) || 1;
+          [-90, -54, -18, 18, 54, 90].forEach((offset, idx) => {
+            const dropX = Math.max(18, Math.min(POCKET_TERRAIN_WIDTH - 18, s.x + offset * dirSign));
+            pushShell(nextWave, {
+              x: dropX,
+              y: -8 - idx * 32,
+              vx: dirSign * 42,
+              vy: 240,
+              gravityScale: 0.9,
+              windScale: 0.08,
+              color: "#F43F5E",
+              bouncesLeft: 0,
+              digStepsLeft: 0,
+              rollStepsLeft: 0,
+              maxDmg: weapon.damage,
+              radius: weapon.radius,
+              mode: "crater",
+              onImpactKind: "normal"
+            });
+          });
+          continue;
+        }
+
+        if (s.onImpactKind === "frost_parent") {
+          pushCue(step, s.x, hitY, "freeze", "#67E8F9");
+          triggerBlast(step, s.x, hitY, weapon.radius, weapon.damage, "crater", "#67E8F9", undefined, 1.15);
+          for (const fvx of [-92, 92]) {
+            pushShell(nextWave, {
+              x: s.x,
+              y: hitY - 6,
+              vx: fvx,
+              vy: -135,
+              gravityScale: 1,
+              windScale: 0.2,
+              color: "#A5F3FC",
+              bouncesLeft: 0,
+              digStepsLeft: 0,
+              rollStepsLeft: 0,
+              maxDmg: weapon.damage,
+              radius: weapon.radius - 4,
+              mode: "crater",
+              onImpactKind: "normal"
+            });
+          }
+          continue;
+        }
+
+        if (s.onImpactKind === "lava_parent") {
+          pushCue(step, s.x, hitY, "split", "#EA580C");
+          triggerBlast(step, s.x, hitY, 18, 12, "crater", "#EA580C");
+          for (const lvx of [-95, -48, 0, 48, 95]) {
+            pushShell(nextWave, {
+              x: s.x,
+              y: hitY - 5,
+              vx: lvx,
+              vy: -125 - Math.abs(lvx) * 0.2,
+              gravityScale: 1.1,
+              windScale: 0.15,
+              color: "#F97316",
+              bouncesLeft: 0,
+              digStepsLeft: 0,
+              rollStepsLeft: 0,
+              maxDmg: weapon.damage,
+              radius: weapon.radius,
+              mode: "crater",
+              onImpactKind: "normal"
+            });
+          }
+          continue;
+        }
+
+        if (s.onImpactKind === "emp") {
+          pushCue(step, s.x, hitY, "sonic", "#38BDF8");
+          mineClearZones.push({ x: Math.round(s.x), radius: s.radius + 26 });
+          triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", "#38BDF8", undefined, 1.25);
+          continue;
+        }
+
+        if (s.onImpactKind === "vortex") {
+          pushCue(step, s.x, hitY, "vortex", "#C084FC");
+          triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", "#C084FC", undefined, -1.45);
+          continue;
+        }
+
+        if (s.onImpactKind === "sonic") {
+          pushCue(step, s.x, hitY, "sonic", s.color);
+          triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", s.color, undefined, s.knockbackScale ?? 1.8);
+          continue;
+        }
+
         if (s.onImpactKind === "quake_parent") {
           triggerBlast(step, s.x, hitY, weapon.radius, weapon.damage, "crater", weapon.color, undefined, 1.3);
           const qLeft = (s.quakesLeft ?? 3) - 1;
@@ -1027,12 +1532,39 @@ export function simulateWeaponShot(params: {
           continue;
         }
 
+        if (s.onImpactKind === "bunker_buster" && !directHitTank && hitY < POCKET_TERRAIN_HEIGHT - 60) {
+          pushCue(step, s.x, hitY, "drill", s.color);
+          s.onImpactKind = "normal";
+          s.digStepsLeft = 22;
+          nextWave.push(s);
+          continue;
+        }
+
+        if (s.onImpactKind === "sawblade" && !directHitTank) {
+          pushCue(step, s.x, hitY, "drill", s.color);
+          s.onImpactKind = "normal";
+          s.rollStepsLeft = 52;
+          s.y = hitY - 3;
+          nextWave.push(s);
+          continue;
+        }
+
         if (s.onImpactKind === "roller" && !directHitTank) {
           pushCue(step, s.x, hitY, "bounce", s.color);
           s.onImpactKind = "normal";
           s.rollStepsLeft = 42;
           s.y = hitY - 3;
           nextWave.push(s);
+          continue;
+        }
+
+        if (s.onImpactKind === "chain_mine") {
+          pushCue(step, s.x, hitY, "mine_plant", s.color);
+          for (const offset of [-68, -34, 0, 34, 68]) {
+            const mx = Math.max(20, Math.min(POCKET_TERRAIN_WIDTH - 20, Math.round(s.x + offset)));
+            plantedMines.push({ x: mx, y: getTerrainY(terrain, mx) });
+          }
+          triggerBlast(step, s.x, hitY, 14, 10, "crater", s.color);
           continue;
         }
 
@@ -1059,10 +1591,11 @@ export function simulateWeaponShot(params: {
 
         if (s.bouncesLeft > 0) {
           bouncedOffWall = true;
-          pushCue(step, s.x, groundY, "bounce", s.color);
+          const rest = s.bounceRestitution ?? 0.72;
+          pushCue(step, s.x, hitY, "bounce", s.color);
           s.bouncesLeft -= 1;
-          s.y = groundY - 3;
-          s.vy = -Math.max(120, Math.abs(s.vy) * 0.72);
+          s.y = hitY - 3;
+          s.vy = -Math.max(120, Math.abs(s.vy) * rest);
           s.vx *= 0.85;
           nextWave.push(s);
           continue;
@@ -1221,6 +1754,7 @@ export function simulateWeaponShot(params: {
     unburiedTargets,
     muddiedTargets,
     plantedMud,
+    mineClearZones,
     bouncedOffWall,
     plantedMines,
     points,
