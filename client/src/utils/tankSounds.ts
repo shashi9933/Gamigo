@@ -1,5 +1,5 @@
 import type { PocketWeaponId } from "@shared/games/pocket-tanks/types";
-import { getAudioContext, playNoiseBurst, playTone } from "./sound";
+import { getAudioContext } from "./sound";
 
 export type WeaponSpecialCue =
   | "bounce"
@@ -11,431 +11,483 @@ export type WeaponSpecialCue =
   | "mine_plant"
   | "knockback";
 
-let cachedDriveCurve: Float32Array<ArrayBuffer> | null = null;
-function getSaturationCurve(): Float32Array<ArrayBuffer> {
-  if (cachedDriveCurve) return cachedDriveCurve;
-  const samples = 256;
+interface AudioBusNodes {
+  compressor: DynamicsCompressorNode;
+  reverbSend: GainNode;
+  driveCurve: Float32Array<ArrayBuffer>;
+}
+
+const busCache = new WeakMap<AudioContext, AudioBusNodes>();
+
+function createDriveCurve(): Float32Array<ArrayBuffer> {
+  const samples = 512;
   const curve = new Float32Array(new ArrayBuffer(samples * 4));
-  const deg = 18;
+  // Asymmetric warm propellant/tube saturation
   for (let i = 0; i < samples; i++) {
     const x = (i * 2) / samples - 1;
-    curve[i] = ((3 + deg) * x * 20 * (Math.PI / 180)) / (Math.PI + deg * Math.abs(x));
+    curve[i] = x >= 0 ? Math.tanh(x * 3.8) : Math.tanh(x * 2.9);
   }
-  cachedDriveCurve = curve;
   return curve;
 }
 
-/**
- * Generates a realistic heavy saturated rumble/explosion/cannon boom with sweeping lowpass filter.
- */
-function playHeavyBoomLayer(
+function getBattlefieldBus(ctx: AudioContext): AudioBusNodes {
+  const existing = busCache.get(ctx);
+  if (existing) return existing;
+
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-13, ctx.currentTime);
+  compressor.knee.setValueAtTime(10, ctx.currentTime);
+  compressor.ratio.setValueAtTime(6, ctx.currentTime);
+  compressor.attack.setValueAtTime(0.002, ctx.currentTime);
+  compressor.release.setValueAtTime(0.24, ctx.currentTime);
+  compressor.connect(ctx.destination);
+
+  // Synthesize outdoor valley / canyon impulse response (early ridge echoes + warm tail)
+  const irDur = 1.65;
+  const irLen = Math.max(1, Math.floor(ctx.sampleRate * irDur));
+  const irBuffer = ctx.createBuffer(2, irLen, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const chan = irBuffer.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < irLen; i++) {
+      const t = i / ctx.sampleRate;
+      const decay = Math.exp(-t * 3.2);
+      const raw = (Math.random() * 2 - 1) * decay;
+      lp = lp * 0.72 + raw * 0.28;
+      // Sparse canyon slapback peaks around ~55ms, ~115ms, ~210ms
+      const echo =
+        (Math.abs(t - 0.055) < 0.004 ? 0.55 : 0) +
+        (Math.abs(t - 0.118) < 0.005 ? 0.35 : 0) +
+        (Math.abs(t - 0.215) < 0.006 ? 0.2 : 0);
+      chan[i] = (lp + echo * (Math.random() * 2 - 1)) * 0.42;
+    }
+  }
+
+  const convolver = ctx.createConvolver();
+  convolver.buffer = irBuffer;
+
+  const reverbLowpass = ctx.createBiquadFilter();
+  reverbLowpass.type = "lowpass";
+  reverbLowpass.frequency.setValueAtTime(980, ctx.currentTime);
+
+  const reverbSend = ctx.createGain();
+  reverbSend.gain.setValueAtTime(0.42, ctx.currentTime);
+
+  reverbSend.connect(convolver);
+  convolver.connect(reverbLowpass);
+  reverbLowpass.connect(compressor);
+
+  const nodes: AudioBusNodes = {
+    compressor,
+    reverbSend,
+    driveCurve: createDriveCurve()
+  };
+  busCache.set(ctx, nodes);
+  return nodes;
+}
+
+function createSculptedNoiseBuffer(
+  ctx: AudioContext,
+  duration: number,
+  color: "white" | "brown" | "crackle"
+): AudioBuffer {
+  const count = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let brown = 0;
+  for (let i = 0; i < count; i++) {
+    const w = Math.random() * 2 - 1;
+    if (color === "white") {
+      data[i] = w;
+    } else if (color === "brown") {
+      brown = (brown + 0.075 * w) / 1.075;
+      data[i] = brown * 2.4 + w * 0.18;
+    } else {
+      // Crackle / shrapnel spikes
+      data[i] = Math.random() < 0.06 ? (Math.random() * 2 - 1) * 1.4 : w * 0.16;
+    }
+  }
+  return buf;
+}
+
+function playFilteredNoise(
   ctx: AudioContext,
   options: {
     delay?: number;
     duration: number;
-    subStartHz: number;
-    subEndHz: number;
-    noiseStartHz: number;
-    noiseEndHz: number;
+    filterType: BiquadFilterType;
+    freqStart: number;
+    freqEnd: number;
+    q?: number;
     gainPeak: number;
+    color?: "white" | "brown" | "crackle";
     drive?: boolean;
+    reverbMix?: number;
+    attack?: number;
   }
 ): void {
+  const bus = getBattlefieldBus(ctx);
   const delay = options.delay ?? 0;
-  const dur = Math.max(0.15, options.duration);
+  const dur = Math.max(0.015, options.duration);
   const t0 = ctx.currentTime + delay;
 
-  // 1. Sub-bass chest punch oscillator
-  const sub = ctx.createOscillator();
-  const subGain = ctx.createGain();
-  sub.type = "sine";
-  sub.frequency.setValueAtTime(options.subStartHz, t0);
-  sub.frequency.exponentialRampToValueAtTime(Math.max(20, options.subEndHz), t0 + dur * 0.72);
-  subGain.gain.setValueAtTime(0.001, t0);
-  subGain.gain.linearRampToValueAtTime(options.gainPeak * 0.9, t0 + 0.014);
-  subGain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur * 0.85);
-  sub.connect(subGain);
-  subGain.connect(ctx.destination);
-  sub.start(t0);
-  sub.stop(t0 + dur);
-
-  // 2. Shaped broadband noise -> saturation waveshaper -> sweeping lowpass tail
-  const count = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buffer = ctx.createBuffer(1, count, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  let lastOut = 0;
-  for (let i = 0; i < count; i++) {
-    const white = Math.random() * 2 - 1;
-    // Slight pink/brown warmth mix so blasts sound full-bodied instead of harsh static
-    lastOut = (lastOut + 0.12 * white) / 1.12;
-    data[i] = (white * 0.45 + lastOut * 1.45) * 0.85;
-  }
-
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  src.buffer = createSculptedNoiseBuffer(ctx, dur + 0.02, options.color ?? "brown");
 
   const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(options.noiseStartHz, t0);
-  filter.frequency.exponentialRampToValueAtTime(Math.max(45, options.noiseEndHz), t0 + dur);
-  filter.Q.setValueAtTime(0.95, t0);
+  filter.type = options.filterType;
+  filter.frequency.setValueAtTime(Math.max(30, options.freqStart), t0);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(30, options.freqEnd), t0 + dur);
+  filter.Q.setValueAtTime(options.q ?? 0.9, t0);
 
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(0.001, t0);
-  noiseGain.gain.linearRampToValueAtTime(options.gainPeak, t0 + 0.012);
-  noiseGain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  const gain = ctx.createGain();
+  const atk = Math.min(options.attack ?? 0.008, dur * 0.35);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(options.gainPeak, t0 + atk);
+  gain.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
 
-  if (options.drive !== false) {
+  if (options.drive) {
     const shaper = ctx.createWaveShaper();
-    shaper.curve = getSaturationCurve();
+    shaper.curve = bus.driveCurve;
     shaper.oversample = "2x";
     src.connect(shaper);
     shaper.connect(filter);
   } else {
     src.connect(filter);
   }
-  filter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+
+  filter.connect(gain);
+  gain.connect(bus.compressor);
+
+  const rMix = options.reverbMix ?? 0.35;
+  if (rMix > 0) {
+    const revTap = ctx.createGain();
+    revTap.gain.setValueAtTime(rMix, t0);
+    gain.connect(revTap);
+    revTap.connect(bus.reverbSend);
+  }
+
   src.start(t0);
-  src.stop(t0 + dur + 0.02);
+  src.stop(t0 + dur + 0.025);
+}
+
+function playSubPressureThump(
+  ctx: AudioContext,
+  options: {
+    delay?: number;
+    duration: number;
+    startHz: number;
+    endHz: number;
+    gainPeak: number;
+  }
+): void {
+  const bus = getBattlefieldBus(ctx);
+  const dur = Math.max(0.04, options.duration);
+  const t0 = ctx.currentTime + (options.delay ?? 0);
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(options.startHz, t0);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(18, options.endHz), t0 + dur * 0.85);
+
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(options.gainPeak, t0 + 0.007);
+  gain.gain.exponentialRampToValueAtTime(0.0004, t0 + dur);
+
+  osc.connect(gain);
+  gain.connect(bus.compressor);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
 }
 
 /**
- * Distinct realistic cannon/artillery launch SFX for all 30 Tank Blitz / Tank Ultra weapons.
+ * Physical 120mm tank cannon muzzle blast + mechanical breech snap + valley echo.
+ */
+function playRealCannonShot(
+  ctx: AudioContext,
+  options: {
+    delay?: number;
+    caliber?: "light" | "standard" | "heavy" | "super";
+  } = {}
+): void {
+  const d = options.delay ?? 0;
+  const cal = options.caliber ?? "standard";
+  const tailDur = cal === "super" ? 1.25 : cal === "heavy" ? 0.98 : cal === "light" ? 0.42 : 0.72;
+  const gainScale = cal === "super" ? 1.15 : cal === "heavy" ? 1.0 : cal === "light" ? 0.72 : 0.9;
+
+  // 1. Heavy steel breech lock transient (no pitch-toy chirp)
+  playFilteredNoise(ctx, {
+    delay: d,
+    duration: 0.022,
+    filterType: "bandpass",
+    freqStart: 460,
+    freqEnd: 290,
+    q: 2.8,
+    gainPeak: 0.24 * gainScale,
+    color: "white",
+    reverbMix: 0.08,
+    attack: 0.002
+  });
+
+  // 2. Sharp propellant supersonic crack
+  playFilteredNoise(ctx, {
+    delay: d + 0.005,
+    duration: 0.085,
+    filterType: "bandpass",
+    freqStart: 2800,
+    freqEnd: 340,
+    q: 0.7,
+    gainPeak: 0.42 * gainScale,
+    color: "white",
+    drive: true,
+    reverbMix: 0.55,
+    attack: 0.002
+  });
+
+  // 3. Chest recoil pressure thump + canyon blast roar
+  playSubPressureThump(ctx, {
+    delay: d + 0.004,
+    duration: cal === "light" ? 0.16 : 0.28,
+    startHz: cal === "super" ? 84 : cal === "heavy" ? 92 : 108,
+    endHz: 22,
+    gainPeak: 0.46 * gainScale
+  });
+  playFilteredNoise(ctx, {
+    delay: d + 0.006,
+    duration: tailDur,
+    filterType: "lowpass",
+    freqStart: cal === "super" ? 1150 : 1450,
+    freqEnd: 52,
+    q: 0.8,
+    gainPeak: 0.42 * gainScale,
+    color: "brown",
+    drive: true,
+    reverbMix: 0.72,
+    attack: 0.004
+  });
+}
+
+/**
+ * Inharmonic steel armor ring when an AP/HE shell physically strikes a tank hull.
+ */
+function playArmorHitClang(ctx: AudioContext): void {
+  const bus = getBattlefieldBus(ctx);
+  const t0 = ctx.currentTime + 0.015;
+
+  // Metallic armor crack transient
+  playFilteredNoise(ctx, {
+    delay: 0.012,
+    duration: 0.045,
+    filterType: "bandpass",
+    freqStart: 2100,
+    freqEnd: 780,
+    q: 2.2,
+    gainPeak: 0.26,
+    color: "white",
+    drive: true,
+    reverbMix: 0.3,
+    attack: 0.002
+  });
+
+  // Inharmonic damped steel hull resonance partials (no major/minor chord!)
+  for (const [hz, amp, len] of [
+    [227, 0.14, 0.22],
+    [543, 0.11, 0.18],
+    [889, 0.07, 0.13]
+  ] as const) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(hz, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(amp, t0 + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0004, t0 + len);
+    osc.connect(g);
+    g.connect(bus.compressor);
+    osc.start(t0);
+    osc.stop(t0 + len + 0.015);
+  }
+}
+
+/**
+ * Authentic artillery / launcher firing SFX for all 30 weapons (zero arcade chirps).
  */
 export function playWeaponLaunchSound(weaponId: PocketWeaponId): void {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
 
-    // Subtle mechanical steel breech slam present on all physical launchers
-    const isEnergy =
-      weaponId === "laser_beam" || weaponId === "plasma_orb" || weaponId === "ion_cannon";
-    if (!isEnergy) {
-      playTone(ctx, { duration: 0.045, type: "triangle", freqStart: 380, freqEnd: 120, gainPeak: 0.14 });
-    }
-
     switch (weaponId) {
       case "single_shot":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.58,
-          subStartHz: 145,
-          subEndHz: 34,
-          noiseStartHz: 2100,
-          noiseEndHz: 110,
-          gainPeak: 0.34
-        });
-        playTone(ctx, { delay: 0.06, duration: 0.65, type: "sine", freqStart: 880, freqEnd: 340, gainPeak: 0.045 });
+      case "cluster_bomb":
+      case "pineapple":
+      case "bouncer":
+      case "hopper":
+      case "spider_mine":
+        playRealCannonShot(ctx, { caliber: "standard" });
         break;
 
       case "three_shot":
         for (let i = 0; i < 3; i++) {
-          playHeavyBoomLayer(ctx, {
-            delay: i * 0.11,
-            duration: 0.32,
-            subStartHz: 165 + i * 18,
-            subEndHz: 42,
-            noiseStartHz: 1950,
-            noiseEndHz: 150,
-            gainPeak: 0.24
-          });
+          playRealCannonShot(ctx, { delay: i * 0.1, caliber: "light" });
         }
         break;
 
       case "five_shot":
-        for (let i = 0; i < 5; i++) {
-          playHeavyBoomLayer(ctx, {
-            delay: i * 0.075,
-            duration: 0.25,
-            subStartHz: 185 + i * 15,
-            subEndHz: 48,
-            noiseStartHz: 2100,
-            noiseEndHz: 180,
-            gainPeak: 0.19
-          });
+      case "acid_rain":
+        for (let i = 0; i < 4; i++) {
+          playRealCannonShot(ctx, { delay: i * 0.075, caliber: "light" });
         }
         break;
 
       case "big_bertha":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.95,
-          subStartHz: 118,
-          subEndHz: 24,
-          noiseStartHz: 1850,
-          noiseEndHz: 75,
-          gainPeak: 0.42
-        });
-        playTone(ctx, { delay: 0.1, duration: 0.9, type: "sine", freqStart: 540, freqEnd: 170, gainPeak: 0.05 });
+      case "thermobaric":
+      case "seismic_quake":
+        playRealCannonShot(ctx, { caliber: "heavy" });
+        break;
+
+      case "mega_nuke":
+        playRealCannonShot(ctx, { caliber: "super" });
         break;
 
       case "sniper":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.38,
-          subStartHz: 210,
-          subEndHz: 45,
-          noiseStartHz: 4200,
-          noiseEndHz: 280,
-          gainPeak: 0.36
+        // Sharp high-velocity AP sabot rifle crack
+        playFilteredNoise(ctx, {
+          duration: 0.06,
+          filterType: "bandpass",
+          freqStart: 4200,
+          freqEnd: 620,
+          q: 0.75,
+          gainPeak: 0.45,
+          color: "white",
+          drive: true,
+          reverbMix: 0.65,
+          attack: 0.001
         });
-        playTone(ctx, { duration: 0.12, type: "sawtooth", freqStart: 1800, freqEnd: 140, gainPeak: 0.22 });
-        break;
-
-      case "bouncer":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.36,
-          subStartHz: 155,
-          subEndHz: 48,
-          noiseStartHz: 1400,
-          noiseEndHz: 180,
-          gainPeak: 0.24
-        });
-        playTone(ctx, { delay: 0.02, duration: 0.26, type: "sine", freqStart: 240, freqEnd: 740, gainPeak: 0.16 });
+        playRealCannonShot(ctx, { delay: 0.004, caliber: "light" });
         break;
 
       case "digger":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.46,
-          subStartHz: 140,
-          subEndHz: 40,
-          noiseStartHz: 1300,
-          noiseEndHz: 120,
-          gainPeak: 0.28
-        });
-        playTone(ctx, { delay: 0.04, duration: 0.32, type: "sawtooth", freqStart: 240, freqEnd: 92, gainPeak: 0.14 });
-        break;
-
+      case "sand_worm":
+      case "roller":
       case "dirt_mover":
       case "dirt_ball":
-        playHeavyBoomLayer(ctx, {
+        // Deep muffled mortar thump
+        playFilteredNoise(ctx, {
           duration: 0.56,
-          subStartHz: 125,
-          subEndHz: 32,
-          noiseStartHz: 950,
-          noiseEndHz: 95,
-          gainPeak: 0.32
+          filterType: "lowpass",
+          freqStart: 780,
+          freqEnd: 58,
+          gainPeak: 0.44,
+          color: "brown",
+          drive: true,
+          reverbMix: 0.55,
+          attack: 0.006
         });
+        playSubPressureThump(ctx, { duration: 0.24, startHz: 88, endHz: 26, gainPeak: 0.4 });
         break;
 
       case "mud_splash":
       case "mud_geyser":
       case "mud_tsunami":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.44,
-          subStartHz: 140,
-          subEndHz: 46,
-          noiseStartHz: 1100,
-          noiseEndHz: 160,
-          gainPeak: 0.25,
-          drive: false
+        // Pressurized pneumatic sludge launcher thump
+        playSubPressureThump(ctx, { duration: 0.22, startHz: 96, endHz: 32, gainPeak: 0.38 });
+        playFilteredNoise(ctx, {
+          duration: 0.38,
+          filterType: "bandpass",
+          freqStart: 620,
+          freqEnd: 140,
+          q: 1.8,
+          gainPeak: 0.36,
+          color: "brown",
+          reverbMix: 0.32,
+          attack: 0.008
         });
-        playTone(ctx, { duration: 0.24, type: "sine", freqStart: 185, freqEnd: 370, gainPeak: 0.15 });
         break;
 
       case "napalm":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.68,
-          subStartHz: 135,
-          subEndHz: 34,
-          noiseStartHz: 2400,
-          noiseEndHz: 180,
-          gainPeak: 0.33
+        // Incendiary rocket whoosh + propellant roar
+        playRealCannonShot(ctx, { caliber: "standard" });
+        playFilteredNoise(ctx, {
+          delay: 0.03,
+          duration: 0.48,
+          filterType: "bandpass",
+          freqStart: 1200,
+          freqEnd: 290,
+          q: 1.1,
+          gainPeak: 0.28,
+          color: "white",
+          reverbMix: 0.4
         });
-        playNoiseBurst(ctx, { delay: 0.05, duration: 0.52, filterType: "bandpass", freqStart: 1350, freqEnd: 420, gainPeak: 0.18 });
         break;
 
       case "air_strike":
-        playTone(ctx, { duration: 0.1, type: "sine", freqStart: 1320, freqEnd: 1320, gainPeak: 0.11 });
-        playTone(ctx, { delay: 0.12, duration: 0.12, type: "sine", freqStart: 1760, freqEnd: 1760, gainPeak: 0.12 });
-        playHeavyBoomLayer(ctx, {
-          delay: 0.06,
-          duration: 0.48,
-          subStartHz: 150,
-          subEndHz: 42,
-          noiseStartHz: 1700,
-          noiseEndHz: 160,
-          gainPeak: 0.24
+      case "meteor_shower":
+      case "heat_seeker":
+        // Tactical rocket tube launch whoosh + crisp ignition
+        playFilteredNoise(ctx, {
+          duration: 0.055,
+          filterType: "bandpass",
+          freqStart: 1850,
+          freqEnd: 520,
+          q: 1.2,
+          gainPeak: 0.32,
+          color: "white",
+          drive: true,
+          reverbMix: 0.45,
+          attack: 0.002
         });
-        break;
-
-      case "hopper":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.34,
-          subStartHz: 160,
-          subEndHz: 48,
-          noiseStartHz: 1400,
-          noiseEndHz: 180,
-          gainPeak: 0.24
+        playFilteredNoise(ctx, {
+          delay: 0.02,
+          duration: 0.52,
+          filterType: "bandpass",
+          freqStart: 980,
+          freqEnd: 240,
+          q: 1.3,
+          gainPeak: 0.34,
+          color: "brown",
+          reverbMix: 0.55
         });
-        playTone(ctx, { duration: 0.22, type: "sine", freqStart: 280, freqEnd: 760, gainPeak: 0.16 });
-        break;
-
-      case "laser_beam":
-        playTone(ctx, { duration: 0.42, type: "sawtooth", freqStart: 2150, freqEnd: 260, gainPeak: 0.22 });
-        playTone(ctx, { duration: 0.38, type: "sine", freqStart: 2800, freqEnd: 480, gainPeak: 0.16 });
-        playNoiseBurst(ctx, { duration: 0.3, filterType: "highpass", freqStart: 2400, freqEnd: 950, gainPeak: 0.16 });
-        break;
-
-      case "pineapple":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.48,
-          subStartHz: 165,
-          subEndHz: 40,
-          noiseStartHz: 1950,
-          noiseEndHz: 150,
-          gainPeak: 0.3
-        });
-        playTone(ctx, { delay: 0.04, duration: 0.16, type: "sine", freqStart: 1560, freqEnd: 880, gainPeak: 0.08 });
-        break;
-
-      case "cluster_bomb":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.65,
-          subStartHz: 138,
-          subEndHz: 32,
-          noiseStartHz: 1850,
-          noiseEndHz: 110,
-          gainPeak: 0.34
-        });
-        break;
-
-      case "plasma_orb":
-        playTone(ctx, { duration: 0.46, type: "sawtooth", freqStart: 170, freqEnd: 560, gainPeak: 0.18 });
-        playTone(ctx, { duration: 0.46, type: "sine", freqStart: 680, freqEnd: 1240, gainPeak: 0.16 });
-        playNoiseBurst(ctx, { duration: 0.34, filterType: "bandpass", freqStart: 1900, freqEnd: 820, q: 2.0, gainPeak: 0.16 });
-        break;
-
-      case "roller":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.45,
-          subStartHz: 150,
-          subEndHz: 42,
-          noiseStartHz: 1600,
-          noiseEndHz: 180,
-          gainPeak: 0.26
-        });
-        playTone(ctx, { duration: 0.34, type: "sawtooth", freqStart: 175, freqEnd: 380, gainPeak: 0.14 });
         break;
 
       case "jackhammer":
         for (let i = 0; i < 3; i++) {
-          playHeavyBoomLayer(ctx, {
-            delay: i * 0.08,
-            duration: 0.22,
-            subStartHz: 185,
-            subEndHz: 52,
-            noiseStartHz: 1750,
-            noiseEndHz: 220,
-            gainPeak: 0.22
-          });
+          playRealCannonShot(ctx, { delay: i * 0.09, caliber: "light" });
         }
         break;
 
-      case "spider_mine":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.35,
-          subStartHz: 165,
-          subEndHz: 52,
-          noiseStartHz: 1500,
-          noiseEndHz: 220,
-          gainPeak: 0.22
-        });
-        playTone(ctx, { delay: 0.08, duration: 0.09, type: "sine", freqStart: 1220, freqEnd: 1580, gainPeak: 0.1 });
-        playTone(ctx, { delay: 0.17, duration: 0.09, type: "sine", freqStart: 1580, freqEnd: 1940, gainPeak: 0.1 });
-        break;
-
-      case "heat_seeker":
-        playTone(ctx, { duration: 0.1, type: "square", freqStart: 1020, freqEnd: 1180, gainPeak: 0.08 });
-        playTone(ctx, { delay: 0.11, duration: 0.12, type: "square", freqStart: 1420, freqEnd: 1680, gainPeak: 0.09 });
-        playHeavyBoomLayer(ctx, {
-          delay: 0.06,
-          duration: 0.56,
-          subStartHz: 145,
-          subEndHz: 38,
-          noiseStartHz: 2200,
-          noiseEndHz: 180,
-          gainPeak: 0.28
-        });
-        break;
-
-      case "sand_worm":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.62,
-          subStartHz: 118,
-          subEndHz: 32,
-          noiseStartHz: 1150,
-          noiseEndHz: 95,
-          gainPeak: 0.32
-        });
-        break;
-
-      case "mega_nuke":
-        playTone(ctx, { duration: 0.18, type: "sawtooth", freqStart: 520, freqEnd: 780, gainPeak: 0.13 });
-        playHeavyBoomLayer(ctx, {
-          delay: 0.06,
-          duration: 1.05,
-          subStartHz: 112,
-          subEndHz: 22,
-          noiseStartHz: 1900,
-          noiseEndHz: 68,
-          gainPeak: 0.44
-        });
-        break;
-
-      case "thermobaric":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.86,
-          subStartHz: 124,
-          subEndHz: 26,
-          noiseStartHz: 2200,
-          noiseEndHz: 85,
-          gainPeak: 0.4
-        });
-        break;
-
-      case "meteor_shower":
-        playTone(ctx, { duration: 0.12, type: "sine", freqStart: 1180, freqEnd: 1640, gainPeak: 0.1 });
-        playHeavyBoomLayer(ctx, {
-          delay: 0.04,
-          duration: 0.62,
-          subStartHz: 150,
-          subEndHz: 36,
-          noiseStartHz: 2300,
-          noiseEndHz: 150,
-          gainPeak: 0.3
-        });
-        break;
-
+      case "laser_beam":
       case "ion_cannon":
-        playTone(ctx, { duration: 0.16, type: "sine", freqStart: 880, freqEnd: 1760, gainPeak: 0.13 });
-        playTone(ctx, { delay: 0.14, duration: 0.32, type: "sawtooth", freqStart: 440, freqEnd: 1560, gainPeak: 0.12 });
-        playNoiseBurst(ctx, { delay: 0.08, duration: 0.34, filterType: "highpass", freqStart: 2200, freqEnd: 950, gainPeak: 0.14 });
-        break;
-
-      case "seismic_quake":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.78,
-          subStartHz: 108,
-          subEndHz: 25,
-          noiseStartHz: 950,
-          noiseEndHz: 65,
-          gainPeak: 0.38
+      case "plasma_orb":
+        // High-energy capacitor discharge snap + sub-bass air ionization crack
+        playFilteredNoise(ctx, {
+          duration: 0.14,
+          filterType: "bandpass",
+          freqStart: 3200,
+          freqEnd: 260,
+          q: 1.1,
+          gainPeak: 0.42,
+          color: "white",
+          drive: true,
+          reverbMix: 0.55,
+          attack: 0.002
         });
-        break;
-
-      case "acid_rain":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.45,
-          subStartHz: 155,
-          subEndHz: 46,
-          noiseStartHz: 2400,
-          noiseEndHz: 260,
-          gainPeak: 0.24
+        playSubPressureThump(ctx, { duration: 0.26, startHz: 115, endHz: 28, gainPeak: 0.36 });
+        playFilteredNoise(ctx, {
+          delay: 0.03,
+          duration: 0.42,
+          filterType: "lowpass",
+          freqStart: 880,
+          freqEnd: 110,
+          gainPeak: 0.3,
+          color: "brown",
+          reverbMix: 0.65
         });
-        playNoiseBurst(ctx, { delay: 0.05, duration: 0.36, filterType: "highpass", freqStart: 2600, freqEnd: 1300, gainPeak: 0.16 });
         break;
     }
   } catch {
-    // Ignore mobile audio restrictions
+    // Ignore audio context restrictions
   }
 }
 
@@ -446,59 +498,101 @@ export function playWeaponSpecialCue(cue: WeaponSpecialCue): void {
 
     switch (cue) {
       case "bounce":
-        playTone(ctx, { duration: 0.18, type: "sine", freqStart: 300, freqEnd: 780, gainPeak: 0.18 });
-        playNoiseBurst(ctx, { duration: 0.1, filterType: "bandpass", freqStart: 950, freqEnd: 420, gainPeak: 0.12 });
+      case "hopper":
+        // Crisp metallic rock/shell ricochet transient (no rubber boing)
+        playFilteredNoise(ctx, {
+          duration: 0.08,
+          filterType: "bandpass",
+          freqStart: 1650,
+          freqEnd: 540,
+          q: 3.4,
+          gainPeak: 0.24,
+          color: "white",
+          drive: true,
+          reverbMix: 0.35,
+          attack: 0.002
+        });
         break;
       case "split":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.34,
-          subStartHz: 190,
-          subEndHz: 55,
-          noiseStartHz: 2800,
-          noiseEndHz: 320,
-          gainPeak: 0.26
+        // Crisp mid-air flak/airburst detonation crack
+        playFilteredNoise(ctx, {
+          duration: 0.16,
+          filterType: "bandpass",
+          freqStart: 2400,
+          freqEnd: 320,
+          q: 0.9,
+          gainPeak: 0.3,
+          color: "white",
+          drive: true,
+          reverbMix: 0.5,
+          attack: 0.002
         });
+        playSubPressureThump(ctx, { duration: 0.12, startHz: 98, endHz: 34, gainPeak: 0.24 });
         break;
       case "burrow":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.46,
-          subStartHz: 120,
-          subEndHz: 40,
-          noiseStartHz: 850,
-          noiseEndHz: 110,
-          gainPeak: 0.26
-        });
-        break;
       case "drill":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.22,
-          subStartHz: 175,
-          subEndHz: 55,
-          noiseStartHz: 1600,
-          noiseEndHz: 280,
-          gainPeak: 0.25
+        // Subterranean muffled seismic thump
+        playSubPressureThump(ctx, { duration: 0.24, startHz: 85, endHz: 26, gainPeak: 0.34 });
+        playFilteredNoise(ctx, {
+          duration: 0.36,
+          filterType: "lowpass",
+          freqStart: 420,
+          freqEnd: 70,
+          gainPeak: 0.28,
+          color: "brown",
+          reverbMix: 0.25
         });
-        break;
-      case "hopper":
-        playTone(ctx, { duration: 0.18, type: "sine", freqStart: 280, freqEnd: 720, gainPeak: 0.16 });
         break;
       case "ion_strike":
-        playHeavyBoomLayer(ctx, {
-          duration: 0.85,
-          subStartHz: 135,
-          subEndHz: 28,
-          noiseStartHz: 3200,
-          noiseEndHz: 140,
-          gainPeak: 0.38
+        // Thunderclap atmospheric strike
+        playFilteredNoise(ctx, {
+          duration: 0.14,
+          filterType: "bandpass",
+          freqStart: 3600,
+          freqEnd: 420,
+          q: 0.8,
+          gainPeak: 0.46,
+          color: "white",
+          drive: true,
+          reverbMix: 0.72,
+          attack: 0.002
         });
-        playTone(ctx, { duration: 0.56, type: "sawtooth", freqStart: 2200, freqEnd: 180, gainPeak: 0.22 });
+        playSubPressureThump(ctx, { duration: 0.42, startHz: 94, endHz: 21, gainPeak: 0.46 });
+        playFilteredNoise(ctx, {
+          delay: 0.04,
+          duration: 1.15,
+          filterType: "lowpass",
+          freqStart: 950,
+          freqEnd: 52,
+          gainPeak: 0.36,
+          color: "brown",
+          reverbMix: 0.75
+        });
         break;
       case "mine_plant":
-        playTone(ctx, { duration: 0.08, type: "sine", freqStart: 1280, freqEnd: 1620, gainPeak: 0.11 });
-        playTone(ctx, { delay: 0.1, duration: 0.08, type: "sine", freqStart: 1620, freqEnd: 1980, gainPeak: 0.11 });
+        // Heavy mechanical latch click
+        playFilteredNoise(ctx, {
+          duration: 0.025,
+          filterType: "bandpass",
+          freqStart: 1200,
+          freqEnd: 480,
+          q: 2.5,
+          gainPeak: 0.18,
+          color: "white",
+          reverbMix: 0.1,
+          attack: 0.001
+        });
         break;
       case "knockback":
-        playNoiseBurst(ctx, { duration: 0.24, filterType: "bandpass", freqStart: 920, freqEnd: 260, gainPeak: 0.16 });
+        playFilteredNoise(ctx, {
+          duration: 0.26,
+          filterType: "lowpass",
+          freqStart: 560,
+          freqEnd: 110,
+          gainPeak: 0.2,
+          color: "brown",
+          reverbMix: 0.4
+        });
         break;
     }
   } catch {
@@ -507,7 +601,7 @@ export function playWeaponSpecialCue(cue: WeaponSpecialCue): void {
 }
 
 /**
- * Heavy multi-stage explosion & blast impact SFX (sub-bass shockwave + saturated fireball rumble + debris crackle + armor clang on hit).
+ * Physical multi-stage explosion & impact acoustics (shockwave crack + canyon sub-rumble + falling dirt/debris + steel armor clang on hit).
  */
 export function playWeaponImpactSound(
   weaponId: PocketWeaponId | undefined,
@@ -520,112 +614,169 @@ export function playWeaponImpactSound(
     if (!ctx) return;
 
     if (mode === "mud") {
-      playHeavyBoomLayer(ctx, {
-        duration: 0.58,
-        subStartHz: 145,
-        subEndHz: 48,
-        noiseStartHz: 850,
-        noiseEndHz: 135,
-        gainPeak: 0.3,
-        drive: false
+      // Heavy dense wet mud slam + viscous squelch + dripping sludge fallout
+      playSubPressureThump(ctx, { duration: 0.24, startHz: 78, endHz: 26, gainPeak: 0.42 });
+      playFilteredNoise(ctx, {
+        duration: 0.44,
+        filterType: "bandpass",
+        freqStart: 780,
+        freqEnd: 145,
+        q: 3.4,
+        gainPeak: 0.4,
+        color: "brown",
+        reverbMix: 0.28,
+        attack: 0.006
       });
-      playTone(ctx, { duration: 0.28, type: "sine", freqStart: 210, freqEnd: 74, gainPeak: 0.22 });
+      for (let s = 0; s < 3; s++) {
+        playFilteredNoise(ctx, {
+          delay: 0.1 + s * 0.095,
+          duration: 0.12,
+          filterType: "bandpass",
+          freqStart: 580 - s * 90,
+          freqEnd: 180,
+          q: 4.0,
+          gainPeak: 0.18 - s * 0.03,
+          color: "white",
+          reverbMix: 0.18,
+          attack: 0.004
+        });
+      }
     } else if (mode === "dirt") {
-      playHeavyBoomLayer(ctx, {
-        duration: 0.62,
-        subStartHz: 130,
-        subEndHz: 36,
-        noiseStartHz: 1050,
-        noiseEndHz: 95,
-        gainPeak: 0.34
+      // Deep packed earth detonation + cascading rock/soil shower
+      playSubPressureThump(ctx, { duration: 0.34, startHz: 86, endHz: 24, gainPeak: 0.44 });
+      playFilteredNoise(ctx, {
+        duration: 0.72,
+        filterType: "lowpass",
+        freqStart: 920,
+        freqEnd: 62,
+        gainPeak: 0.42,
+        color: "brown",
+        drive: true,
+        reverbMix: 0.55,
+        attack: 0.004
       });
-      // Falling rock/dirt clod scatter
-      playNoiseBurst(ctx, { delay: 0.16, duration: 0.32, filterType: "bandpass", freqStart: 1200, freqEnd: 420, gainPeak: 0.14 });
+      playFilteredNoise(ctx, {
+        delay: 0.16,
+        duration: 0.54,
+        filterType: "bandpass",
+        freqStart: 1350,
+        freqEnd: 320,
+        q: 1.2,
+        gainPeak: 0.22,
+        color: "crackle",
+        reverbMix: 0.35
+      });
     } else if (
       weaponId === "mega_nuke" ||
       weaponId === "thermobaric" ||
       weaponId === "big_bertha" ||
       radius >= 44
     ) {
-      // Massive nuclear / thermobaric blast + double rolling echo + debris rain
-      playHeavyBoomLayer(ctx, {
-        duration: 1.65,
-        subStartHz: 108,
-        subEndHz: 20,
-        noiseStartHz: 2400,
-        noiseEndHz: 55,
-        gainPeak: 0.48
+      // Massive heavy warhead blast + double shockwave crack + long rolling valley rumble + shrapnel fallout
+      playFilteredNoise(ctx, {
+        duration: 0.12,
+        filterType: "bandpass",
+        freqStart: 3000,
+        freqEnd: 360,
+        q: 0.7,
+        gainPeak: 0.48,
+        color: "white",
+        drive: true,
+        reverbMix: 0.75,
+        attack: 0.002
       });
-      playHeavyBoomLayer(ctx, {
-        delay: 0.18,
-        duration: 1.35,
-        subStartHz: 82,
-        subEndHz: 24,
-        noiseStartHz: 1200,
-        noiseEndHz: 60,
-        gainPeak: 0.28
+      playSubPressureThump(ctx, { duration: 0.65, startHz: 86, endHz: 18, gainPeak: 0.52 });
+      playFilteredNoise(ctx, {
+        delay: 0.01,
+        duration: 1.85,
+        filterType: "lowpass",
+        freqStart: 1350,
+        freqEnd: 44,
+        q: 0.85,
+        gainPeak: 0.5,
+        color: "brown",
+        drive: true,
+        reverbMix: 0.82,
+        attack: 0.004
       });
-      playNoiseBurst(ctx, { delay: 0.35, duration: 0.55, filterType: "bandpass", freqStart: 1900, freqEnd: 360, gainPeak: 0.16 });
-    } else if (
-      weaponId === "laser_beam" ||
-      weaponId === "ion_cannon" ||
-      weaponId === "plasma_orb"
-    ) {
-      playHeavyBoomLayer(ctx, {
-        duration: 0.72,
-        subStartHz: 145,
-        subEndHz: 34,
-        noiseStartHz: 2800,
-        noiseEndHz: 120,
+      playSubPressureThump(ctx, {
+        delay: 0.2,
+        duration: 0.55,
+        startHz: 68,
+        endHz: 20,
         gainPeak: 0.34
       });
-      playTone(ctx, { duration: 0.34, type: "sawtooth", freqStart: 1550, freqEnd: 145, gainPeak: 0.19 });
-    } else if (weaponId === "acid_rain") {
-      playHeavyBoomLayer(ctx, {
-        duration: 0.46,
-        subStartHz: 155,
-        subEndHz: 46,
-        noiseStartHz: 2200,
-        noiseEndHz: 220,
-        gainPeak: 0.22
-      });
-      playNoiseBurst(ctx, { delay: 0.08, duration: 0.48, filterType: "highpass", freqStart: 2500, freqEnd: 950, gainPeak: 0.18 });
+      // Debris & rock rain
+      for (let d = 0; d < 5; d++) {
+        playFilteredNoise(ctx, {
+          delay: 0.3 + d * 0.14,
+          duration: 0.18,
+          filterType: "bandpass",
+          freqStart: 1700 - d * 180,
+          freqEnd: 380,
+          q: 1.4,
+          gainPeak: 0.15,
+          color: "crackle",
+          reverbMix: 0.45,
+          attack: 0.003
+        });
+      }
     } else if (weaponId === "seismic_quake") {
-      playHeavyBoomLayer(ctx, {
-        duration: 1.1,
-        subStartHz: 96,
-        subEndHz: 22,
-        noiseStartHz: 980,
-        noiseEndHz: 58,
-        gainPeak: 0.42
+      playSubPressureThump(ctx, { duration: 0.68, startHz: 74, endHz: 19, gainPeak: 0.5 });
+      playFilteredNoise(ctx, {
+        duration: 1.25,
+        filterType: "lowpass",
+        freqStart: 540,
+        freqEnd: 42,
+        gainPeak: 0.46,
+        color: "brown",
+        drive: true,
+        reverbMix: 0.62,
+        attack: 0.005
       });
-    } else if (weaponId === "spider_mine") {
-      playHeavyBoomLayer(ctx, {
-        duration: 0.4,
-        subStartHz: 175,
-        subEndHz: 48,
-        noiseStartHz: 1450,
-        noiseEndHz: 160,
-        gainPeak: 0.24
-      });
-      playWeaponSpecialCue("mine_plant");
     } else {
-      // Standard high-explosive artillery shell blast + rolling echo + shrapnel dirt shower
-      playHeavyBoomLayer(ctx, {
-        duration: 0.92,
-        subStartHz: 132,
-        subEndHz: 28,
-        noiseStartHz: 2150,
-        noiseEndHz: 85,
-        gainPeak: 0.38
+      // Standard HE artillery shell detonation + canyon boom + scattered dirt/shrapnel crackle
+      playFilteredNoise(ctx, {
+        duration: 0.075,
+        filterType: "bandpass",
+        freqStart: 2500,
+        freqEnd: 380,
+        q: 0.8,
+        gainPeak: 0.4,
+        color: "white",
+        drive: true,
+        reverbMix: 0.65,
+        attack: 0.002
       });
-      playNoiseBurst(ctx, { delay: 0.18, duration: 0.38, filterType: "bandpass", freqStart: 1550, freqEnd: 380, gainPeak: 0.14 });
+      playSubPressureThump(ctx, { duration: 0.42, startHz: 94, endHz: 22, gainPeak: 0.45 });
+      playFilteredNoise(ctx, {
+        delay: 0.01,
+        duration: 1.05,
+        filterType: "lowpass",
+        freqStart: 1180,
+        freqEnd: 52,
+        q: 0.85,
+        gainPeak: 0.42,
+        color: "brown",
+        drive: true,
+        reverbMix: 0.72,
+        attack: 0.004
+      });
+      playFilteredNoise(ctx, {
+        delay: 0.2,
+        duration: 0.45,
+        filterType: "bandpass",
+        freqStart: 1500,
+        freqEnd: 360,
+        q: 1.3,
+        gainPeak: 0.18,
+        color: "crackle",
+        reverbMix: 0.42
+      });
     }
 
-    // Steel tank armor clang + hit confirm ping when damage actually lands on a tank
     if (didHit) {
-      playTone(ctx, { delay: 0.02, duration: 0.22, type: "triangle", freqStart: 940, freqEnd: 410, gainPeak: 0.18 });
-      playTone(ctx, { delay: 0.08, duration: 0.18, type: "sine", freqStart: 784, freqEnd: 1175, gainPeak: 0.13 });
+      playArmorHitClang(ctx);
     }
   } catch {
     // Ignore

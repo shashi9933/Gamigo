@@ -240,13 +240,43 @@ export function playSound(effect: SoundEffect): void {
       case "whoosh":
         playNoiseBurst(ctx, { duration: 0.16, filterType: "bandpass", freqStart: 520, freqEnd: 1850, q: 1.8, gainPeak: 0.1 });
         break;
-      case "tank_move":
-        playNoiseBurst(ctx, { duration: 0.44, filterType: "lowpass", freqStart: 420, freqEnd: 170, gainPeak: 0.16 });
-        playTone(ctx, { duration: 0.42, type: "sawtooth", freqStart: 68, freqEnd: 54, gainPeak: 0.1 });
-        playTone(ctx, { delay: 0.06, duration: 0.07, type: "triangle", freqStart: 165, freqEnd: 105, gainPeak: 0.085 });
-        playTone(ctx, { delay: 0.17, duration: 0.07, type: "triangle", freqStart: 155, freqEnd: 95, gainPeak: 0.085 });
-        playTone(ctx, { delay: 0.29, duration: 0.07, type: "triangle", freqStart: 160, freqEnd: 98, gainPeak: 0.08 });
+      case "tank_move": {
+        // Real heavy armored diesel engine lowpass growl + steel track link & earth crunch (zero synth beeps)
+        const lpEngine = ctx.createBiquadFilter();
+        lpEngine.type = "lowpass";
+        lpEngine.frequency.setValueAtTime(115, now);
+        lpEngine.Q.setValueAtTime(1.4, now);
+        const engGain = ctx.createGain();
+        engGain.gain.setValueAtTime(0.001, now);
+        engGain.gain.linearRampToValueAtTime(0.16, now + 0.045);
+        engGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        lpEngine.connect(engGain);
+        engGain.connect(ctx.destination);
+        for (const hz of [36, 40]) {
+          const osc = ctx.createOscillator();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(hz + 6, now);
+          osc.frequency.linearRampToValueAtTime(hz, now + 0.46);
+          osc.connect(lpEngine);
+          osc.start(now);
+          osc.stop(now + 0.49);
+        }
+        // Gravel/soil track roll
+        playNoiseBurst(ctx, { duration: 0.44, filterType: "lowpass", freqStart: 360, freqEnd: 150, gainPeak: 0.14 });
+        // Mechanical steel track-link clatter transients
+        for (let t = 0; t < 4; t++) {
+          playNoiseBurst(ctx, {
+            delay: 0.03 + t * 0.105,
+            duration: 0.022,
+            filterType: "bandpass",
+            freqStart: 640 + (t % 2) * 180,
+            freqEnd: 290,
+            q: 3.2,
+            gainPeak: 0.12
+          });
+        }
         break;
+      }
       case "tick":
         playTone(ctx, { duration: 0.032, type: "sine", freqStart: 880, freqEnd: 640, gainPeak: 0.04 });
         break;

@@ -470,6 +470,7 @@ interface ActiveShell {
   rollStepsLeft: number;
   maxDmg: number;
   radius: number;
+  damageRadius?: number;
   mode: "crater" | "dirt" | "mud";
   heightDelta?: number;
   knockbackScale?: number;
@@ -552,14 +553,6 @@ export function simulateWeaponShot(params: {
     params.weaponId === "mud_splash" ||
     params.weaponId === "mud_geyser" ||
     params.weaponId === "mud_tsunami";
-  const effectiveDamage =
-    ultraMud && params.weaponId === "mud_splash"
-      ? 34
-      : ultraMud && params.weaponId === "mud_geyser"
-        ? 26
-        : ultraMud && params.weaponId === "mud_tsunami"
-          ? 44
-          : weapon.damage;
   const effectiveRadius =
     ultraMud && params.weaponId === "mud_splash"
       ? 68
@@ -583,8 +576,9 @@ export function simulateWeaponShot(params: {
       bouncesLeft: params.weaponId === "bouncer" ? 3 : 0,
       digStepsLeft: 0,
       rollStepsLeft: 0,
-      maxDmg: effectiveDamage,
+      maxDmg: weapon.damage,
       radius: effectiveRadius,
+      damageRadius: weapon.radius,
       mode: isMudWeapon
         ? "mud"
         : params.weaponId === "dirt_mover" || params.weaponId === "dirt_ball"
@@ -683,7 +677,8 @@ export function simulateWeaponShot(params: {
     mode: "crater" | "dirt" | "mud",
     color: string,
     heightDelta?: number,
-    knockbackScale = 1
+    knockbackScale = 1,
+    damageRadius?: number
   ) => {
     const beforeYs: Record<string, number> = {};
     for (const [pid, tx] of Object.entries(tankXs)) {
@@ -693,7 +688,7 @@ export function simulateWeaponShot(params: {
     const { byPlayer, shooterTotal, selfDmg } = computeSplashDamage(
       bx,
       by,
-      radius,
+      damageRadius ?? radius,
       dmg,
       terrain,
       tankXs,
@@ -746,7 +741,6 @@ export function simulateWeaponShot(params: {
     if (mode === "mud") {
       plantedMud.push({ x: Math.round(bx), radius });
       const mudCoverRange = ultraMud ? radius + 28 : radius + 18;
-      const mudBonusAmt = ultraMud ? 25 : 15;
       for (const [pid, tx] of Object.entries(tankXs)) {
         if (pid === params.shooterId) continue;
         const lifted = (beforeYs[pid] ?? 300) - getTerrainY(terrain, tx);
@@ -754,9 +748,9 @@ export function simulateWeaponShot(params: {
           if (!muddiedTargets.includes(pid)) muddiedTargets.push(pid);
           if (!buriedTargets.includes(pid)) {
             buriedTargets.push(pid);
-            buryBonus += mudBonusAmt;
+            buryBonus += 15;
             damageTotals[params.shooterId] =
-              (damageTotals[params.shooterId] ?? 0) + mudBonusAmt;
+              (damageTotals[params.shooterId] ?? 0) + 15;
           }
         }
       }
@@ -1153,10 +1147,12 @@ export function simulateWeaponShot(params: {
             s.x,
             hitY,
             ultraMud ? 42 : 26,
-            ultraMud ? 22 : 12,
+            12,
             "mud",
             "#78350F",
-            ultraMud ? 56 : 28
+            ultraMud ? 56 : 28,
+            1,
+            26
           );
           const globVxs = ultraMud ? [-105, -35, 35, 105] : [-75, 0, 75];
           for (const mvx of globVxs) {
@@ -1171,8 +1167,9 @@ export function simulateWeaponShot(params: {
               bouncesLeft: 0,
               digStepsLeft: 0,
               rollStepsLeft: 0,
-              maxDmg: effectiveDamage,
+              maxDmg: weapon.damage,
               radius: effectiveRadius,
+              damageRadius: weapon.radius,
               mode: "mud",
               heightDelta: ultraMud ? 66 : 34,
               onImpactKind: "normal"
@@ -1201,7 +1198,8 @@ export function simulateWeaponShot(params: {
           s.mode,
           s.color,
           s.heightDelta,
-          s.knockbackScale ?? 1
+          s.knockbackScale ?? 1,
+          s.damageRadius
         );
       } else {
         nextWave.push(s);
