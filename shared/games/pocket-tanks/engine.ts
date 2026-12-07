@@ -102,7 +102,10 @@ function addFeat(list: string[], badge: string): string[] {
   return list.includes(badge) ? list : [...list, badge];
 }
 
-function advanceAfterShot(state: PocketTanksMasterState): PocketTanksMasterState {
+function advanceAfterShot(
+  state: PocketTanksMasterState,
+  gameLabel = "Tank Blitz"
+): PocketTanksMasterState {
   const [p1, p2] = state.playerOrder;
   const s1 = state.shotsTaken[p1] ?? 0;
   const s2 = state.shotsTaken[p2] ?? 0;
@@ -118,8 +121,8 @@ function advanceAfterShot(state: PocketTanksMasterState): PocketTanksMasterState
       winnerIds,
       lastEvent:
         winnerIds.length === 2
-          ? `Tank Blitz tied at ${score1} – ${score2}!`
-          : `Tank Blitz finished! Final Score ${score1} – ${score2}.`
+          ? `${gameLabel} tied at ${score1} – ${score2}!`
+          : `${gameLabel} finished! Final Score ${score1} – ${score2}.`
     };
   }
 
@@ -131,6 +134,267 @@ function advanceAfterShot(state: PocketTanksMasterState): PocketTanksMasterState
     volleyNumber: nextVolley,
     wind: nextWind(state.config.windMode)
   };
+}
+
+export function applyPocketTanksAction(
+  state: PocketTanksMasterState,
+  playerId: string,
+  action: PocketTanksAction,
+  options: { ultraMud?: boolean; gameLabel?: string } = {}
+): PocketTanksMasterState {
+  if (action.type === "pick_weapon") {
+    const removeIdx = state.draftPool.indexOf(action.weaponId);
+    const nextPool =
+      removeIdx >= 0
+        ? [
+            ...state.draftPool.slice(0, removeIdx),
+            ...state.draftPool.slice(removeIdx + 1)
+          ]
+        : state.draftPool;
+    const nextArsenal = [...(state.arsenals[playerId] ?? []), action.weaponId];
+    const arsenals = { ...state.arsenals, [playerId]: nextArsenal };
+    const doneDraft = nextPool.length === 0;
+    const nextStep = state.draftStep + 1;
+    const weaponName = POCKET_WEAPONS[action.weaponId].name;
+
+    return {
+      ...state,
+      draftPool: nextPool,
+      draftStep: nextStep,
+      arsenals,
+      phase: doneDraft ? "aim" : "draft",
+      currentTurnIndex: doneDraft
+        ? 0
+        : draftTurnIndex(nextStep, state.config.draftMode ?? "alternating"),
+      lastEvent: doneDraft
+        ? `Arsenal locked! Volley 1/${state.totalVolleys}: Fire at will!`
+        : `Drafted ${weaponName}.`
+    };
+  }
+
+  if (action.type === "AIM") {
+    return {
+      ...state,
+      lastAngle: { ...state.lastAngle, [playerId]: Math.round(action.angle) },
+      lastPower: { ...state.lastPower, [playerId]: Math.round(action.power) }
+    };
+  }
+
+  if (action.type === "MOVE") {
+    const currentX = state.tankX[playerId] ?? 120;
+    const oppId = state.playerOrder.find((id) => id !== playerId)!;
+    const oppX = state.tankX[oppId] ?? 680;
+    const stuckInMud =
+      Boolean(state.muddiedPlayers?.[playerId]) ||
+      isInMudZone(currentX, state.mudZones);
+    const stepPx = stuckInMud ? 26 : 56;
+    let candidate = Math.max(
+      26,
+      Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * stepPx)
+    );
+    if (Math.abs(candidate - oppX) < 34) {
+      candidate = currentX;
+    }
+
+    let nextTerrain = state.terrain;
+    const nextScores = { ...state.scores };
+    const remainingMines: PocketMine[] = [];
+    let mineNote = "";
+
+    for (const m of state.mines) {
+      if (Math.abs(m.x - candidate) <= 24 && m.ownerId !== playerId) {
+        nextTerrain = [...nextTerrain];
+        applyTerrainMod(nextTerrain, m.x, 22, "crater");
+        nextScores[m.ownerId] = (nextScores[m.ownerId] ?? 0) + 25;
+        mineNote = " Triggers Spider Mine (+25 to trapper)!";
+      } else {
+        remainingMines.push(m);
+      }
+    }
+
+    const stillMuddy = isInMudZone(candidate, state.mudZones);
+    return {
+      ...state,
+      terrain: nextTerrain,
+      mines: remainingMines,
+      scores: nextScores,
+      tankX: { ...state.tankX, [playerId]: candidate },
+      buriedPlayers: { ...state.buriedPlayers, [playerId]: false },
+      muddiedPlayers: { ...(state.muddiedPlayers ?? {}), [playerId]: stillMuddy },
+      movesRemaining: {
+        ...state.movesRemaining,
+        [playerId]: Math.max(0, (state.movesRemaining[playerId] ?? 0) - 1)
+      },
+      lastEvent: `Tank moved ${stuckInMud ? "slowly through mud " : ""}(${candidate < currentX ? "Left" : "Right"}).${mineNote}`
+    };
+  }
+
+  if (action.type === "FIRE") {
+    const arsenal = state.arsenals[playerId] ?? [];
+    const removeIdx = arsenal.indexOf(action.weaponId);
+    const nextArsenal =
+      removeIdx >= 0
+        ? [...arsenal.slice(0, removeIdx), ...arsenal.slice(removeIdx + 1)]
+        : arsenal;
+
+    const angle = Math.round(action.angle);
+    const startX = state.tankX[playerId] ?? 120;
+    const isBuried = Boolean(state.buriedPlayers[playerId]);
+    const isMuddied =
+      Boolean(state.muddiedPlayers?.[playerId]) ||
+      isInMudZone(startX, state.mudZones);
+    const rawPower = Math.round(action.power);
+    const effectivePower =
+      isBuried || isMuddied ? Math.max(15, Math.round(rawPower * 0.8)) : rawPower;
+    const startY = getTerrainY(state.terrain, startX) - 12;
+    const isFinalVolley2x =
+      state.config.suddenDeath2x && state.volleyNumber >= state.totalVolleys;
+    const multiplier = isFinalVolley2x ? 2 : 1;
+
+    const gravityMult = gravityForMode(state.config?.mode);
+    const terrainSnapshot = [...state.terrain];
+    const sim = simulateWeaponShot({
+      terrain: state.terrain,
+      tankX: state.tankX,
+      shooterId: playerId,
+      weaponId: action.weaponId,
+      angle,
+      power: effectivePower,
+      wind: state.wind,
+      startX,
+      startY,
+      wallMode: state.config.wallMode,
+      gravityMultiplier: gravityMult,
+      multiplier,
+      recordTrace: false,
+      ultraMud: Boolean(options.ultraMud)
+    });
+
+    const shotDmg = sim.damageTotals[playerId] ?? 0;
+    const oppId = state.playerOrder.find((id) => id !== playerId)!;
+    const distBetween = Math.abs((state.tankX[oppId] ?? 680) - startX);
+    const nextScores = {
+      ...state.scores,
+      [playerId]: (state.scores[playerId] ?? 0) + shotDmg
+    };
+    const nextHits = {
+      ...state.hitsLanded,
+      [playerId]: (state.hitsLanded[playerId] ?? 0) + (shotDmg > 0 ? 1 : 0)
+    };
+
+    const nextBuried = { ...state.buriedPlayers, [playerId]: false };
+    for (const uId of sim.unburiedTargets) {
+      nextBuried[uId] = false;
+    }
+    for (const bId of sim.buriedTargets) {
+      nextBuried[bId] = true;
+    }
+    const nextMuddied = { ...(state.muddiedPlayers ?? {}), [playerId]: false };
+    for (const uId of sim.unburiedTargets) {
+      nextMuddied[uId] = isInMudZone(sim.tankXAfter[uId] ?? state.tankX[uId] ?? 120, state.mudZones);
+    }
+    for (const mId of sim.muddiedTargets) {
+      nextMuddied[mId] = true;
+    }
+
+    const newMudZones: PocketMudZone[] = sim.plantedMud.map((pt, i) => ({
+      id: `mud_${state.shotSeq + 1}_${i}`,
+      ownerId: playerId,
+      x: pt.x,
+      radius: pt.radius
+    }));
+    const allMudZones = [...(state.mudZones ?? []), ...newMudZones].slice(-12);
+
+    const newMines: PocketMine[] = sim.plantedMines.map((pt, i) => ({
+      id: `m_${state.shotSeq + 1}_${i}`,
+      ownerId: playerId,
+      x: pt.x,
+      y: pt.y
+    }));
+    const allMines = [...state.mines, ...newMines];
+
+    let myFeats = [...(state.featsByPlayer[playerId] ?? [])];
+    if (shotDmg > 0 && distBetween > 475 && !sim.bouncedOffWall) {
+      myFeats = addFeat(myFeats, "🎯 Sniper Elite");
+    }
+    if (sim.buryBonus > 0) {
+      myFeats = addFeat(myFeats, "⛏️ Grave Digger");
+    }
+    if (shotDmg > 0 && sim.bouncedOffWall) {
+      myFeats = addFeat(myFeats, "🔁 Bank Shot");
+    }
+    if (isFinalVolley2x && shotDmg > 0) {
+      myFeats = addFeat(myFeats, "⚡ 2× Sudden Death");
+    }
+
+    const nextSeq = state.shotSeq + 1;
+    const weaponName = POCKET_WEAPONS[action.weaponId].name;
+    const replay: PocketShotReplay = {
+      seq: nextSeq,
+      shooterId: playerId,
+      weaponId: action.weaponId,
+      angle,
+      power: effectivePower,
+      wind: state.wind,
+      wallMode: state.config.wallMode,
+      gravityMultiplier: gravityMult,
+      multiplier,
+      startX,
+      startY,
+      tankXsBefore: { ...state.tankX },
+      tankXsAfter: { ...sim.tankXAfter },
+      terrainBefore: terrainSnapshot,
+      flightSteps: sim.totalSteps,
+      lastHitTotalDamage: shotDmg,
+      buryBonus: sim.buryBonus,
+      selfDamage: sim.selfDamageTotal,
+      bouncedOffWall: sim.bouncedOffWall,
+      impacts: sim.impacts
+    };
+
+    const isNewBest =
+      !state.bestShotReplay || shotDmg > state.bestShotReplay.lastHitTotalDamage;
+    const nextBest: PocketShotReplay | null = isNewBest
+      ? replay
+      : state.bestShotReplay;
+
+    const nextState: PocketTanksMasterState = {
+      ...state,
+      terrain: sim.terrainAfter,
+      tankX: sim.tankXAfter,
+      arsenals: { ...state.arsenals, [playerId]: nextArsenal },
+      scores: nextScores,
+      hitsLanded: nextHits,
+      buriedPlayers: nextBuried,
+      muddiedPlayers: nextMuddied,
+      mudZones: allMudZones,
+      mines: allMines,
+      shotsTaken: {
+        ...state.shotsTaken,
+        [playerId]: (state.shotsTaken[playerId] ?? 0) + 1
+      },
+      lastAngle: { ...state.lastAngle, [playerId]: angle },
+      lastPower: { ...state.lastPower, [playerId]: rawPower },
+      shotSeq: nextSeq,
+      lastShotReplay: replay,
+      bestShotReplay: nextBest,
+      featsByPlayer: { ...state.featsByPlayer, [playerId]: myFeats },
+      lastEvent:
+        sim.muddiedTargets.length > 0
+          ? `${weaponName} mud-engulfed rival (+${sim.buryBonus} Mud Bonus)!`
+          : sim.buryBonus > 0
+            ? `${weaponName} buried rival (+${sim.buryBonus} Tactical Bonus)!`
+            : shotDmg > 0
+              ? `${weaponName}${multiplier === 2 ? " (2×!)" : ""} hit for +${shotDmg} pts!`
+              : shotDmg < 0
+                ? `${weaponName} self-hit (${shotDmg} pts)!`
+                : `${weaponName} missed (${angle}° / ${rawPower}%)`
+    };
+
+    return advanceAfterShot(nextState, options.gameLabel);
+  }
+
+  return state;
 }
 
 export const pocketTanksModule: GameModule<
@@ -318,263 +582,7 @@ export const pocketTanksModule: GameModule<
   },
 
   applyAction(state, playerId, action): PocketTanksMasterState {
-    if (action.type === "pick_weapon") {
-      const removeIdx = state.draftPool.indexOf(action.weaponId);
-      const nextPool =
-        removeIdx >= 0
-          ? [
-              ...state.draftPool.slice(0, removeIdx),
-              ...state.draftPool.slice(removeIdx + 1)
-            ]
-          : state.draftPool;
-      const nextArsenal = [...(state.arsenals[playerId] ?? []), action.weaponId];
-      const arsenals = { ...state.arsenals, [playerId]: nextArsenal };
-      const doneDraft = nextPool.length === 0;
-      const nextStep = state.draftStep + 1;
-      const weaponName = POCKET_WEAPONS[action.weaponId].name;
-
-      return {
-        ...state,
-        draftPool: nextPool,
-        draftStep: nextStep,
-        arsenals,
-        phase: doneDraft ? "aim" : "draft",
-        currentTurnIndex: doneDraft
-          ? 0
-          : draftTurnIndex(nextStep, state.config.draftMode ?? "alternating"),
-        lastEvent: doneDraft
-          ? `Arsenal locked! Volley 1/${state.totalVolleys}: Fire at will!`
-          : `Drafted ${weaponName}.`
-      };
-    }
-
-    if (action.type === "AIM") {
-      return {
-        ...state,
-        lastAngle: { ...state.lastAngle, [playerId]: Math.round(action.angle) },
-        lastPower: { ...state.lastPower, [playerId]: Math.round(action.power) }
-      };
-    }
-
-    if (action.type === "MOVE") {
-      const currentX = state.tankX[playerId] ?? 120;
-      const oppId = state.playerOrder.find((id) => id !== playerId)!;
-      const oppX = state.tankX[oppId] ?? 680;
-      const stuckInMud =
-        Boolean(state.muddiedPlayers?.[playerId]) ||
-        isInMudZone(currentX, state.mudZones);
-      const stepPx = stuckInMud ? 26 : 56;
-      let candidate = Math.max(
-        26,
-        Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * stepPx)
-      );
-      if (Math.abs(candidate - oppX) < 34) {
-        candidate = currentX;
-      }
-
-      // Check proximity Spider Mines triggered by moving
-      let nextTerrain = state.terrain;
-      let nextScores = { ...state.scores };
-      const remainingMines: PocketMine[] = [];
-      let mineNote = "";
-
-      for (const m of state.mines) {
-        if (Math.abs(m.x - candidate) <= 24 && m.ownerId !== playerId) {
-          nextTerrain = [...nextTerrain];
-          applyTerrainMod(nextTerrain, m.x, 22, "crater");
-          nextScores[m.ownerId] = (nextScores[m.ownerId] ?? 0) + 25;
-          mineNote = " Triggers Spider Mine (+25 to trapper)!";
-        } else {
-          remainingMines.push(m);
-        }
-      }
-
-      const stillMuddy = isInMudZone(candidate, state.mudZones);
-      return {
-        ...state,
-        terrain: nextTerrain,
-        mines: remainingMines,
-        scores: nextScores,
-        tankX: { ...state.tankX, [playerId]: candidate },
-        buriedPlayers: { ...state.buriedPlayers, [playerId]: false },
-        muddiedPlayers: { ...(state.muddiedPlayers ?? {}), [playerId]: stillMuddy },
-        movesRemaining: {
-          ...state.movesRemaining,
-          [playerId]: Math.max(0, (state.movesRemaining[playerId] ?? 0) - 1)
-        },
-        lastEvent: `Tank moved ${stuckInMud ? "slowly through mud " : ""}(${candidate < currentX ? "Left" : "Right"}).${mineNote}`
-      };
-    }
-
-    if (action.type === "FIRE") {
-      const arsenal = state.arsenals[playerId] ?? [];
-      const removeIdx = arsenal.indexOf(action.weaponId);
-      const nextArsenal =
-        removeIdx >= 0
-          ? [...arsenal.slice(0, removeIdx), ...arsenal.slice(removeIdx + 1)]
-          : arsenal;
-
-      const angle = Math.round(action.angle);
-      const startX = state.tankX[playerId] ?? 120;
-      const isBuried = Boolean(state.buriedPlayers[playerId]);
-      const isMuddied =
-        Boolean(state.muddiedPlayers?.[playerId]) ||
-        isInMudZone(startX, state.mudZones);
-      // Anti-frustration buried/muddy escape: reduce power 20% rather than soft-locking
-      const rawPower = Math.round(action.power);
-      const effectivePower =
-        isBuried || isMuddied ? Math.max(15, Math.round(rawPower * 0.8)) : rawPower;
-      const startY = getTerrainY(state.terrain, startX) - 12;
-      const isFinalVolley2x =
-        state.config.suddenDeath2x && state.volleyNumber >= state.totalVolleys;
-      const multiplier = isFinalVolley2x ? 2 : 1;
-
-      const gravityMult = gravityForMode(state.config?.mode);
-      const terrainSnapshot = [...state.terrain];
-      const sim = simulateWeaponShot({
-        terrain: state.terrain,
-        tankX: state.tankX,
-        shooterId: playerId,
-        weaponId: action.weaponId,
-        angle,
-        power: effectivePower,
-        wind: state.wind,
-        startX,
-        startY,
-        wallMode: state.config.wallMode,
-        gravityMultiplier: gravityMult,
-        multiplier,
-        recordTrace: false
-      });
-
-      const shotDmg = sim.damageTotals[playerId] ?? 0;
-      const oppId = state.playerOrder.find((id) => id !== playerId)!;
-      const distBetween = Math.abs((state.tankX[oppId] ?? 680) - startX);
-      const nextScores = {
-        ...state.scores,
-        [playerId]: (state.scores[playerId] ?? 0) + shotDmg
-      };
-      const nextHits = {
-        ...state.hitsLanded,
-        [playerId]: (state.hitsLanded[playerId] ?? 0) + (shotDmg > 0 ? 1 : 0)
-      };
-
-      // Update buried & muddied flags cleanly (craters blast tanks free; mud/dirt buries them)
-      const nextBuried = { ...state.buriedPlayers, [playerId]: false };
-      for (const uId of sim.unburiedTargets) {
-        nextBuried[uId] = false;
-      }
-      for (const bId of sim.buriedTargets) {
-        nextBuried[bId] = true;
-      }
-      const nextMuddied = { ...(state.muddiedPlayers ?? {}), [playerId]: false };
-      for (const uId of sim.unburiedTargets) {
-        nextMuddied[uId] = isInMudZone(sim.tankXAfter[uId] ?? state.tankX[uId] ?? 120, state.mudZones);
-      }
-      for (const mId of sim.muddiedTargets) {
-        nextMuddied[mId] = true;
-      }
-
-      const newMudZones: PocketMudZone[] = sim.plantedMud.map((pt, i) => ({
-        id: `mud_${state.shotSeq + 1}_${i}`,
-        ownerId: playerId,
-        x: pt.x,
-        radius: pt.radius
-      }));
-      const allMudZones = [...(state.mudZones ?? []), ...newMudZones].slice(-12);
-
-      // Plant new Spider Mines
-      const newMines: PocketMine[] = sim.plantedMines.map((pt, i) => ({
-        id: `m_${state.shotSeq + 1}_${i}`,
-        ownerId: playerId,
-        x: pt.x,
-        y: pt.y
-      }));
-      const allMines = [...state.mines, ...newMines];
-
-      // Feats & Trick-Shot Badges
-      let myFeats = [...(state.featsByPlayer[playerId] ?? [])];
-      if (shotDmg > 0 && distBetween > 475 && !sim.bouncedOffWall) {
-        myFeats = addFeat(myFeats, "🎯 Sniper Elite");
-      }
-      if (sim.buryBonus > 0) {
-        myFeats = addFeat(myFeats, "⛏️ Grave Digger");
-      }
-      if (shotDmg > 0 && sim.bouncedOffWall) {
-        myFeats = addFeat(myFeats, "🔁 Bank Shot");
-      }
-      if (isFinalVolley2x && shotDmg > 0) {
-        myFeats = addFeat(myFeats, "⚡ 2× Sudden Death");
-      }
-
-      const nextSeq = state.shotSeq + 1;
-      const weaponName = POCKET_WEAPONS[action.weaponId].name;
-      const replay: PocketShotReplay = {
-        seq: nextSeq,
-        shooterId: playerId,
-        weaponId: action.weaponId,
-        angle,
-        power: effectivePower,
-        wind: state.wind,
-        wallMode: state.config.wallMode,
-        gravityMultiplier: gravityMult,
-        multiplier,
-        startX,
-        startY,
-        tankXsBefore: { ...state.tankX },
-        tankXsAfter: { ...sim.tankXAfter },
-        terrainBefore: terrainSnapshot,
-        flightSteps: sim.totalSteps,
-        lastHitTotalDamage: shotDmg,
-        buryBonus: sim.buryBonus,
-        selfDamage: sim.selfDamageTotal,
-        bouncedOffWall: sim.bouncedOffWall,
-        impacts: sim.impacts
-      };
-
-      const isNewBest =
-        !state.bestShotReplay || shotDmg > state.bestShotReplay.lastHitTotalDamage;
-      const nextBest: PocketShotReplay | null = isNewBest
-        ? replay
-        : state.bestShotReplay;
-
-      const nextState: PocketTanksMasterState = {
-        ...state,
-        terrain: sim.terrainAfter,
-        tankX: sim.tankXAfter,
-        arsenals: { ...state.arsenals, [playerId]: nextArsenal },
-        scores: nextScores,
-        hitsLanded: nextHits,
-        buriedPlayers: nextBuried,
-        muddiedPlayers: nextMuddied,
-        mudZones: allMudZones,
-        mines: allMines,
-        shotsTaken: {
-          ...state.shotsTaken,
-          [playerId]: (state.shotsTaken[playerId] ?? 0) + 1
-        },
-        lastAngle: { ...state.lastAngle, [playerId]: angle },
-        lastPower: { ...state.lastPower, [playerId]: rawPower },
-        shotSeq: nextSeq,
-        lastShotReplay: replay,
-        bestShotReplay: nextBest,
-        featsByPlayer: { ...state.featsByPlayer, [playerId]: myFeats },
-        lastEvent:
-          sim.muddiedTargets.length > 0
-            ? `${weaponName} mud-trapped rival (+${sim.buryBonus} Mud Bonus)!`
-            : sim.buryBonus > 0
-              ? `${weaponName} buried rival (+${sim.buryBonus} Tactical Bonus)!`
-              : shotDmg > 0
-                ? `${weaponName}${multiplier === 2 ? " (2×!)" : ""} hit for +${shotDmg} pts!`
-                : shotDmg < 0
-                  ? `${weaponName} self-hit (${shotDmg} pts)!`
-                  : `${weaponName} missed (${angle}° / ${rawPower}%)`
-      };
-
-      return advanceAfterShot(nextState);
-    }
-
-    return state;
+    return applyPocketTanksAction(state, playerId, action);
   },
 
   onTimeout(state): PocketTanksMasterState {

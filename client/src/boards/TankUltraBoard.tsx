@@ -262,6 +262,7 @@ interface AnimPlayback {
   startX?: number;
   startY?: number;
   points: ProjectileTracePoint[];
+  pointsByShell: Map<number, ProjectileTracePoint[]>;
   timedImpacts: TimedImpactEvent[];
   timedCues: TimedSpecialCue[];
   firedImpacts: Set<number>;
@@ -319,7 +320,7 @@ export function TankUltraBoard({
     }, 2400);
   };
 
-  const triggerTurnTransition = (nextTurnId: string | null) => {
+  const triggerTurnTransition = (nextTurnId: string | null, customHoldText?: string) => {
     if (turnHandoffTimerRef.current !== null) {
       window.clearTimeout(turnHandoffTimerRef.current);
     }
@@ -330,21 +331,25 @@ export function TankUltraBoard({
     const nextPlayer = players.find((p) => p.id === nextTurnId);
     setTurnHandoffHold(true);
     setTurnNotice({
-      text: mine ? "✨ YOUR TURN — Aim & Fire!" : `⏳ ${nextPlayer?.name ?? "Opponent"}'s Turn`,
-      isMine: mine
+      text: customHoldText ?? "⚡ Switching Control...",
+      isMine: false
     });
-    if (mine) {
-      playSound("turn");
-      triggerHaptic(10);
-    }
     turnHandoffTimerRef.current = window.setTimeout(() => {
       setTurnHandoffHold(false);
       turnHandoffTimerRef.current = null;
-    }, 700);
-    turnNoticeTimerRef.current = window.setTimeout(() => {
-      setTurnNotice(null);
-      turnNoticeTimerRef.current = null;
-    }, 2100);
+      setTurnNotice({
+        text: mine ? "✨ YOUR TURN — Aim & Fire!" : `⏳ ${nextPlayer?.name ?? "Opponent"}'s Turn`,
+        isMine: mine
+      });
+      if (mine) {
+        playSound("turn");
+        triggerHaptic(10);
+      }
+      turnNoticeTimerRef.current = window.setTimeout(() => {
+        setTurnNotice(null);
+        turnNoticeTimerRef.current = null;
+      }, 2000);
+    }, 1650);
   };
 
   useEffect(() => {
@@ -373,6 +378,10 @@ export function TankUltraBoard({
     offsetY: 0
   });
   const displayTerrainRef = useRef<number[]>([...state.terrain]);
+  const terrainDirtyRef = useRef<boolean>(true);
+  const skyCacheRef = useRef<{ canvas: HTMLCanvasElement; key: string } | null>(null);
+  const terrainCacheRef = useRef<{ canvas: HTMLCanvasElement; key: string } | null>(null);
+  const lastFrameTimeRef = useRef<number>(0);
   const displayTankXRef = useRef<Record<string, number>>({ ...state.tankX });
   const wheelPhaseRef = useRef<Record<string, number>>({});
   const hitReactRef = useRef<Record<string, number>>({});
@@ -403,6 +412,7 @@ export function TankUltraBoard({
     maxStep: 0,
     shake: 0,
     points: [],
+    pointsByShell: new Map(),
     timedImpacts: [],
     timedCues: [],
     firedImpacts: new Set(),
@@ -465,6 +475,7 @@ export function TankUltraBoard({
 
   const startReplayAnimation = (replay: PocketShotReplay, baseTerrain: number[]) => {
     displayTerrainRef.current = [...baseTerrain];
+    terrainDirtyRef.current = true;
     const sim = simulateWeaponShot({
       terrain: baseTerrain,
       tankX: replay.tankXsBefore,
@@ -478,14 +489,26 @@ export function TankUltraBoard({
       multiplier: replay.multiplier,
       startX: replay.startX,
       startY: replay.startY,
-      recordTrace: true
+      recordTrace: true,
+      ultraMud: true
     });
 
     const maxPointStep = sim.points[sim.points.length - 1]?.step ?? 0;
     const maxImpactStep =
       sim.timedImpacts[sim.timedImpacts.length - 1]?.step ?? 0;
     const impactEndStep = Math.max(maxPointStep, maxImpactStep);
-    const maxStep = impactEndStep + 95;
+    const maxStep = impactEndStep + 52;
+
+    const pointsByShell = new Map<number, ProjectileTracePoint[]>();
+    for (const pt of sim.points) {
+      const sid = pt.shellId ?? 0;
+      let list = pointsByShell.get(sid);
+      if (!list) {
+        list = [];
+        pointsByShell.set(sid, list);
+      }
+      list.push(pt);
+    }
 
     const wName = POCKET_WEAPONS[replay.weaponId]?.name ?? "Shell";
     const summaryText =
@@ -552,6 +575,7 @@ export function TankUltraBoard({
       startX: replay.startX,
       startY: replay.startY,
       points: sim.points,
+      pointsByShell,
       timedImpacts: sim.timedImpacts,
       timedCues: sim.timedCues ?? [],
       firedImpacts: new Set(),
@@ -586,11 +610,16 @@ export function TankUltraBoard({
 
   useEffect(() => {
     const replay = state.lastShotReplay;
+    const prevPhase = prevPhaseRef.current;
     const isFreshRematch =
       !replay &&
       (lastSeenSeqRef.current > 0 ||
-        (prevPhaseRef.current === "match_over" && state.phase !== "match_over"));
+        (prevPhase === "match_over" && state.phase !== "match_over"));
     prevPhaseRef.current = state.phase;
+
+    if (prevPhase === "draft" && state.phase === "aim" && !replay) {
+      triggerTurnTransition(state.currentTurnId, "🎯 Arsenal Locked! Preparing Battle...");
+    }
 
     if (!replay) {
       if (isFreshRematch) {
@@ -614,12 +643,14 @@ export function TankUltraBoard({
       }
       if (!animRef.current.active) {
         displayTerrainRef.current = [...state.terrain];
+        terrainDirtyRef.current = true;
       }
       return;
     }
     if (replay.seq === lastSeenSeqRef.current) {
       if (!animRef.current.active) {
         displayTerrainRef.current = [...state.terrain];
+        terrainDirtyRef.current = true;
       }
       return;
     }
@@ -657,7 +688,7 @@ export function TankUltraBoard({
   // Keyboard Movement & Aim
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!isMyTurn || isPlayingShot || state.phase !== "aim") return;
+      if (!controlsReady || state.phase !== "aim") return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
@@ -684,7 +715,7 @@ export function TankUltraBoard({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isMyTurn, isPlayingShot, state.phase, state.movesRemaining, viewerId, sendGameAction]);
+  }, [controlsReady, state.phase, state.movesRemaining, viewerId, sendGameAction]);
 
   const pushThrottledAim = (nextAngle: number, nextPower: number) => {
     if (!isMyTurn || state.phase !== "aim") return;
@@ -749,6 +780,9 @@ export function TankUltraBoard({
     let rafId = 0;
 
     const renderFrame = (timeMs: number) => {
+      const rawDt = lastFrameTimeRef.current ? timeMs - lastFrameTimeRef.current : 16.667;
+      lastFrameTimeRef.current = timeMs;
+      const dt60 = Math.min(2.4, Math.max(0.25, rawDt / 16.667));
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext("2d");
@@ -765,7 +799,7 @@ export function TankUltraBoard({
           const anim = animRef.current;
           const terr = displayTerrainRef.current;
 
-          // Smooth tank drive + wheel spin + exhaust
+          // Smooth tank drive + wheel spin + exhaust (dt60 normalized)
           const movingDeltas: Record<string, number> = {};
           s.playerOrder.forEach((pid) => {
             const targetX = anim.active
@@ -774,7 +808,7 @@ export function TankUltraBoard({
             const prevX = displayTankXRef.current[pid] ?? targetX;
             const delta = targetX - prevX;
             if (Math.abs(delta) > 0.35) {
-              const speed = Math.min(1.45, Math.max(0.55, Math.abs(delta) * 0.085));
+              const speed = Math.min(1.3, Math.max(0.45, Math.abs(delta) * 0.075)) * dt60;
               const moveStep = Math.sign(delta) * Math.min(Math.abs(delta), speed);
               const stepX = prevX + moveStep;
               displayTankXRef.current[pid] = stepX;
@@ -782,30 +816,35 @@ export function TankUltraBoard({
               wheelPhaseRef.current[pid] = (wheelPhaseRef.current[pid] ?? 0) + moveStep * 0.34;
               const gy =
                 terr[Math.max(0, Math.min(POCKET_TERRAIN_WIDTH - 1, Math.round(stepX)))] ?? 320;
-              if (Math.random() < 0.78) {
+              const inWater = gy > 356;
+              if (Math.random() < 0.72 * dt60) {
                 anim.particles.push({
                   x: stepX - Math.sign(moveStep) * 19,
                   y: gy - 1,
-                  vx: -Math.sign(moveStep) * (0.7 + Math.random() * 1.6),
-                  vy: -0.7 - Math.random() * 1.3,
-                  gravity: 0.08,
+                  vx: -Math.sign(moveStep) * (0.6 + Math.random() * 1.4),
+                  vy: -0.65 - Math.random() * 1.25,
+                  gravity: 0.07,
                   life: 24,
                   maxLife: 24,
-                  color: Math.random() < 0.55 ? pal.terrainTop : "rgba(226, 232, 240, 0.75)",
-                  size: 2.3 + Math.random() * 2.5
+                  color: inWater
+                    ? "#38BDF8"
+                    : Math.random() < 0.55
+                      ? pal.terrainTop
+                      : "rgba(226, 232, 240, 0.75)",
+                  size: 2.2 + Math.random() * 2.4
                 });
               }
-              if (Math.random() < 0.6) {
+              if (Math.random() < 0.55 * dt60) {
                 anim.particles.push({
-                  x: stepX - Math.sign(moveStep) * 15,
+                  x: stepX - Math.sign(moveStep) * 16,
                   y: gy - 22,
-                  vx: -Math.sign(moveStep) * (0.3 + Math.random() * 0.5),
-                  vy: -0.8 - Math.random() * 0.7,
-                  gravity: -0.015,
+                  vx: -Math.sign(moveStep) * (0.28 + Math.random() * 0.45),
+                  vy: -0.75 - Math.random() * 0.65,
+                  gravity: -0.014,
                   life: 28,
                   maxLife: 28,
                   color: "rgba(148, 163, 184, 0.5)",
-                  size: 3.6 + Math.random() * 3.0
+                  size: 3.4 + Math.random() * 2.8
                 });
               }
             } else {
@@ -815,41 +854,42 @@ export function TankUltraBoard({
           });
 
           // Decay hit-reaction tilt
+          const hitDecay = Math.pow(0.88, dt60);
           for (const pid of s.playerOrder) {
             if ((hitReactRef.current[pid] ?? 0) !== 0) {
-              hitReactRef.current[pid] *= 0.88;
+              hitReactRef.current[pid] *= hitDecay;
               if (Math.abs(hitReactRef.current[pid]!) < 0.005) {
                 hitReactRef.current[pid] = 0;
               }
             }
           }
 
-          // Track dynamic camera focus during flight & impact
+          // Track gentle, smooth camera focus during flight & impact
           let targetZoom = 1;
           let targetCamX = POCKET_TERRAIN_WIDTH / 2;
           let targetCamY = POCKET_TERRAIN_HEIGHT / 2;
 
           if (anim.active) {
             const prevStep = anim.step;
-            anim.step += 0.58;
+            anim.step += 0.40 * dt60;
 
             const activeFlightPts = anim.points.filter(
               (pt) => pt.step <= anim.step && pt.step >= anim.step - 6
             );
             if (activeFlightPts.length > 0 && anim.step < anim.impactEndStep) {
               const lead = activeFlightPts[activeFlightPts.length - 1]!;
-              targetZoom = 1.13;
+              targetZoom = 1.09;
               targetCamX = lead.x;
-              targetCamY = Math.max(120, Math.min(340, lead.y));
+              targetCamY = Math.max(130, Math.min(340, lead.y));
             } else if (
               anim.timedImpacts.length > 0 &&
               anim.step >= anim.impactEndStep &&
-              anim.step < anim.impactEndStep + 52
+              anim.step < anim.impactEndStep + 34
             ) {
               const lastImp = anim.timedImpacts[anim.timedImpacts.length - 1]!.impact;
-              targetZoom = lastImp.radius > 40 ? 1.22 : 1.15;
+              targetZoom = lastImp.radius > 40 ? 1.15 : 1.11;
               targetCamX = lastImp.x;
-              targetCamY = Math.max(160, Math.min(350, lastImp.y));
+              targetCamY = Math.max(165, Math.min(345, lastImp.y));
             }
 
             anim.timedCues.forEach((cEvt, idx) => {
@@ -912,11 +952,12 @@ export function TankUltraBoard({
                     const lift =
                       ratio *
                       (imp.mode === "mud"
-                        ? Math.round((imp.heightDelta ?? 38) * 0.62)
-                        : (imp.heightDelta ?? 48));
+                        ? Math.round((imp.heightDelta ?? 68) * 0.92)
+                        : (imp.heightDelta ?? 50));
                     terr[x] = Math.max(76, Math.round((terr[x] ?? 320) - lift));
                   }
                 }
+                terrainDirtyRef.current = true;
 
                 // Persist scorch / lava rim mark in terrain
                 scorchMarksRef.current = [
@@ -991,42 +1032,62 @@ export function TankUltraBoard({
                 }
 
                 const emberCount =
-                  imp.mode === "dirt" || imp.mode === "mud" ? 24 : imp.radius > 40 ? 42 : 28;
+                  imp.mode === "mud" ? 38 : imp.mode === "dirt" ? 28 : imp.radius > 40 ? 44 : 28;
+                const hitWater = imp.y >= 354;
                 for (let k = 0; k < emberCount; k++) {
                   const a = (Math.PI * 2 * k) / emberCount + Math.random() * 0.35;
-                  const spd = 1.6 + Math.random() * (imp.radius > 40 ? 7.0 : 5.2);
+                  const spd = 1.6 + Math.random() * (imp.radius > 40 ? 6.8 : 5.0);
                   anim.particles.push({
                     x: imp.x,
                     y: imp.y,
                     vx: Math.cos(a) * spd,
-                    vy: Math.sin(a) * spd - 2.1,
+                    vy: Math.sin(a) * spd - (imp.mode === "mud" ? 2.6 : 2.1),
                     gravity:
                       anim.weaponId === "plasma_orb" || anim.weaponId === "laser_beam"
                         ? 0.04
                         : 0.14,
-                    life: 34 + Math.floor(Math.random() * 16),
-                    maxLife: 50,
+                    life: 36 + Math.floor(Math.random() * 18),
+                    maxLife: 54,
                     color:
                       imp.mode === "mud"
-                        ? k % 2 === 0
-                          ? "#78350F"
-                          : "#451A03"
+                        ? k % 3 === 0
+                          ? "#2A1205"
+                          : k % 2 === 0
+                            ? "#5C2E11"
+                            : "#92400E"
                         : imp.mode === "dirt"
                           ? k % 2 === 0
                             ? "#D97706"
                             : "#92400E"
-                          : anim.weaponId === "acid_rain"
-                            ? k % 2 === 0
-                              ? "#84CC16"
-                              : "#ECFCCB"
-                            : k % 3 === 0
-                              ? "#FFFBEB"
-                              : k % 2 === 0
-                                ? imp.color
-                                : "#EF4444",
-                    size: (imp.mode === "mud" ? 3.5 : 2.6) + Math.random() * 3.5,
-                    glow: imp.mode === "crater" && k % 2 === 0
+                          : hitWater && k % 3 === 0
+                            ? "#38BDF8"
+                            : anim.weaponId === "acid_rain"
+                              ? k % 2 === 0
+                                ? "#84CC16"
+                                : "#ECFCCB"
+                              : k % 3 === 0
+                                ? "#FFFBEB"
+                                : k % 2 === 0
+                                  ? imp.color
+                                  : "#EF4444",
+                    size: (imp.mode === "mud" ? 4.4 : 2.6) + Math.random() * 3.8,
+                    glow: imp.mode === "crater" && !hitWater && k % 2 === 0
                   });
+                }
+                if (hitWater && imp.mode === "crater") {
+                  for (let w = 0; w < 16; w++) {
+                    anim.particles.push({
+                      x: imp.x + (Math.random() - 0.5) * 28,
+                      y: 356,
+                      vx: (Math.random() - 0.5) * 3.5,
+                      vy: -3.2 - Math.random() * 4.0,
+                      gravity: 0.16,
+                      life: 32,
+                      maxLife: 32,
+                      color: w % 2 === 0 ? "#BAE6FD" : "#0EA5E9",
+                      size: 2.8 + Math.random() * 3
+                    });
+                  }
                 }
                 for (let sm = 0; sm < 10; sm++) {
                   anim.particles.push({
@@ -1079,56 +1140,99 @@ export function TankUltraBoard({
               setReplayingHighlight(false);
               setShotOutcomeBanner(null);
               displayTerrainRef.current = [...s.terrain];
+              terrainDirtyRef.current = true;
               if (s.phase === "aim") {
                 latestRef.current.triggerTurnTransition(s.currentTurnId);
               }
             }
           }
 
-          // Smooth camera pan/zoom interpolation (clamped safely inside viewport)
+          // Smooth gentle camera pan/zoom interpolation (dt60 stabilized, no snappy zoom)
           const cam = camRef.current;
-          cam.zoom += (targetZoom - cam.zoom) * 0.045;
-          cam.cx += (targetCamX - cam.cx) * 0.055;
-          cam.cy += (targetCamY - cam.cy) * 0.055;
+          const zoomEase = 1 - Math.pow(1 - 0.020, dt60);
+          const panEase = 1 - Math.pow(1 - 0.026, dt60);
+          cam.zoom += (targetZoom - cam.zoom) * zoomEase;
+          cam.cx += (targetCamX - cam.cx) * panEase;
+          cam.cy += (targetCamY - cam.cy) * panEase;
 
           const vp = viewportRef.current;
           ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
 
-          // 1. Multi-layer Sky + Animated Aurora + Clouds
-          const sky = ctx.createLinearGradient(0, 0, 0, vp.h);
-          sky.addColorStop(0, pal.skyTop);
-          sky.addColorStop(0.55, pal.skyMid);
-          sky.addColorStop(1, pal.skyBottom);
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, vp.w, vp.h);
+          // 1. Cached Static Sky, Stars & Parallax Ridges (zero per-frame gradient GC)
+          const skyKey = `${Math.round(vp.w)}_${Math.round(vp.h)}_${vp.dpr}_${Math.round(vp.offsetY)}_${vp.scaleY.toFixed(3)}_${pal.skyTop}`;
+          if (!skyCacheRef.current || skyCacheRef.current.key !== skyKey) {
+            const off =
+              skyCacheRef.current?.canvas ?? document.createElement("canvas");
+            off.width = Math.max(1, Math.round(vp.w * vp.dpr));
+            off.height = Math.max(1, Math.round(vp.h * vp.dpr));
+            const sctx = off.getContext("2d");
+            if (sctx) {
+              sctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+              const sky = sctx.createLinearGradient(0, 0, 0, vp.h);
+              sky.addColorStop(0, pal.skyTop);
+              sky.addColorStop(0.55, pal.skyMid);
+              sky.addColorStop(1, pal.skyBottom);
+              sctx.fillStyle = sky;
+              sctx.fillRect(0, 0, vp.w, vp.h);
 
-          // Twinkling Starfield
-          for (let i = 0; i < 48; i++) {
-            const sx = (((i * 173 + 31) % 997) / 997) * vp.w;
-            const sy = (((i * 79 + 19) % 421) / 421) * (vp.h * 0.54);
-            const twinkle = 0.25 + 0.55 * Math.sin(timeMs * 0.002 + i * 1.7);
+              for (let i = 0; i < 42; i++) {
+                const sx = (((i * 173 + 31) % 997) / 997) * vp.w;
+                const sy = (((i * 79 + 19) % 421) / 421) * (vp.h * 0.54);
+                sctx.fillStyle = `rgba(255,255,255,${(0.32 + (i % 4) * 0.14).toFixed(2)})`;
+                sctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1.3, i % 5 === 0 ? 2 : 1.3);
+              }
+
+              for (const [layerIdx, color, amp] of [
+                [0, pal.ridgeFar, 38],
+                [1, pal.ridgeNear, 24]
+              ] as const) {
+                sctx.beginPath();
+                sctx.moveTo(0, vp.h);
+                for (let x = 0; x <= vp.w; x += 24) {
+                  const t = x / Math.max(1, vp.w);
+                  const baseRidgeY = vp.offsetY + (215 + layerIdx * 28) * vp.scaleY;
+                  const ry =
+                    baseRidgeY +
+                    Math.sin(t * (6.8 + layerIdx * 2.4) + layerIdx) * amp * vp.scaleY +
+                    Math.cos(t * 14.5) * 14 * vp.scaleY;
+                  sctx.lineTo(x, ry);
+                }
+                sctx.lineTo(vp.w, vp.h);
+                sctx.closePath();
+                sctx.fillStyle = color;
+                sctx.globalAlpha = layerIdx === 0 ? 0.55 : 0.72;
+                sctx.fill();
+                sctx.globalAlpha = 1;
+              }
+            }
+            skyCacheRef.current = { canvas: off, key: skyKey };
+          }
+          ctx.drawImage(skyCacheRef.current.canvas, 0, 0, vp.w, vp.h);
+
+          // Twinkling highlight stars (lightweight)
+          for (let i = 0; i < 12; i++) {
+            const sx = (((i * 257 + 71) % 997) / 997) * vp.w;
+            const sy = (((i * 113 + 29) % 421) / 421) * (vp.h * 0.48);
+            const twinkle = 0.25 + 0.6 * Math.sin(timeMs * 0.0025 + i * 1.9);
             ctx.fillStyle = `rgba(255,255,255,${twinkle.toFixed(2)})`;
-            ctx.fillRect(sx, sy, i % 5 === 0 ? 2.2 : 1.4, i % 5 === 0 ? 2.2 : 1.4);
+            ctx.fillRect(sx, sy, 2, 2);
           }
 
-          // Aurora Borealis Ribbons
+          // Lightweight Aurora Ribbons
           ctx.save();
           for (let band = 0; band < 2; band++) {
-            const grad = ctx.createLinearGradient(0, vp.h * 0.05, 0, vp.h * 0.45);
-            grad.addColorStop(0, "rgba(0,0,0,0)");
-            grad.addColorStop(0.5, band === 0 ? pal.auroraA : pal.auroraB);
-            grad.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = grad;
+            ctx.fillStyle = band === 0 ? pal.auroraA : pal.auroraB;
+            ctx.globalAlpha = 0.45;
             ctx.beginPath();
             ctx.moveTo(0, vp.h * 0.14);
-            for (let x = 0; x <= vp.w; x += 28) {
+            for (let x = 0; x <= vp.w; x += 36) {
               const t = x / Math.max(1, vp.w);
               const wave =
-                Math.sin(t * 5.2 + timeMs * 0.0007 + band * 1.9) * vp.h * 0.065;
+                Math.sin(t * 5.2 + timeMs * 0.0006 + band * 1.9) * vp.h * 0.06;
               ctx.lineTo(x, vp.h * (0.2 + band * 0.07) + wave);
             }
-            ctx.lineTo(vp.w, vp.h * 0.48);
-            ctx.lineTo(0, vp.h * 0.48);
+            ctx.lineTo(vp.w, vp.h * 0.42);
+            ctx.lineTo(0, vp.h * 0.42);
             ctx.closePath();
             ctx.fill();
           }
@@ -1137,42 +1241,18 @@ export function TankUltraBoard({
           // Soft Layered Drifting Clouds
           const windPush = (s.wind ?? (s.windDirection ?? 0) * 8) * 0.02;
           ctx.save();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.075)";
           for (let c = 0; c < 5; c++) {
             const cxRaw =
-              ((c * 210 + timeMs * (0.012 + windPush * 0.02)) % (vp.w + 180)) - 90;
+              ((c * 210 + timeMs * (0.01 + windPush * 0.018)) % (vp.w + 180)) - 90;
             const cyCloud = vp.h * (0.14 + (c % 3) * 0.07);
             ctx.beginPath();
-            ctx.ellipse(cxRaw, cyCloud, 56, 15, 0, 0, Math.PI * 2);
-            ctx.ellipse(cxRaw - 26, cyCloud + 4, 34, 11, 0, 0, Math.PI * 2);
-            ctx.ellipse(cxRaw + 28, cyCloud + 3, 38, 12, 0, 0, Math.PI * 2);
+            ctx.ellipse(cxRaw, cyCloud, 56, 14, 0, 0, Math.PI * 2);
+            ctx.ellipse(cxRaw - 26, cyCloud + 4, 34, 10, 0, 0, Math.PI * 2);
+            ctx.ellipse(cxRaw + 28, cyCloud + 3, 38, 11, 0, 0, Math.PI * 2);
             ctx.fill();
           }
           ctx.restore();
-
-          // Far Parallax Ridge + Near Ridge Silhouettes
-          for (const [layerIdx, color, amp] of [
-            [0, pal.ridgeFar, 38],
-            [1, pal.ridgeNear, 24]
-          ] as const) {
-            ctx.beginPath();
-            ctx.moveTo(0, vp.h);
-            for (let x = 0; x <= vp.w; x += 24) {
-              const t = x / Math.max(1, vp.w);
-              const baseRidgeY = vp.offsetY + (215 + layerIdx * 28) * vp.scaleY;
-              const ry =
-                baseRidgeY +
-                Math.sin(t * (6.8 + layerIdx * 2.4) + layerIdx) * amp * vp.scaleY +
-                Math.cos(t * 14.5) * 14 * vp.scaleY;
-              ctx.lineTo(x, ry);
-            }
-            ctx.lineTo(vp.w, vp.h);
-            ctx.closePath();
-            ctx.fillStyle = color;
-            ctx.globalAlpha = layerIdx === 0 ? 0.55 : 0.72;
-            ctx.fill();
-            ctx.globalAlpha = 1;
-          }
 
           // World Coordinate Transform + Dynamic Camera Zoom (clamped cleanly)
           ctx.save();
@@ -1197,33 +1277,32 @@ export function TankUltraBoard({
             const sx = (Math.random() - 0.5) * anim.shake;
             const sy = (Math.random() - 0.5) * anim.shake;
             ctx.translate(sx, sy);
-            anim.shake *= 0.86;
+            anim.shake *= Math.pow(0.86, dt60);
           } else {
             anim.shake = 0;
           }
 
-          const worldLeft = -vp.offsetX / vp.scaleX - 100;
-          const worldRight = (vp.w - vp.offsetX) / vp.scaleX + 100;
-          const worldBottom = (vp.h - vp.offsetY) / vp.scaleY + 100;
           const spriteAspectFix = vp.scaleY / Math.max(0.01, vp.scaleX);
+          const WATER_LEVEL = 358;
+          const CACHE_PAD_X = 240;
 
-          // Glowing Volumetric Moon/Sun Orb
-          const moonX = Math.min(worldRight - 140, POCKET_TERRAIN_WIDTH - 165);
-          const moonY = Math.max(58, Math.min(92, -vp.offsetY / vp.scaleY + 76));
+          // Volumetric Moon / Sun Orb
+          const moonX = POCKET_TERRAIN_WIDTH - 165;
+          const moonY = 74;
           ctx.save();
           ctx.translate(moonX, moonY);
           ctx.scale(spriteAspectFix, 1);
-          const orbGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 62);
-          orbGrad.addColorStop(0, "#FEF9C3");
-          orbGrad.addColorStop(0.4, "rgba(253, 224, 71, 0.55)");
-          orbGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
-          ctx.fillStyle = orbGrad;
+          ctx.fillStyle = "rgba(253, 224, 71, 0.16)";
           ctx.beginPath();
-          ctx.arc(0, 0, 62, 0, Math.PI * 2);
+          ctx.arc(0, 0, 52, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(253, 224, 71, 0.34)";
+          ctx.beginPath();
+          ctx.arc(0, 0, 34, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "#FEF08A";
           ctx.beginPath();
-          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.arc(0, 0, 21, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
 
@@ -1231,10 +1310,10 @@ export function TankUltraBoard({
           const liveWind = s.wind ?? (s.windDirection ?? 0) * 10;
           if (Math.abs(liveWind) > 0) {
             ctx.save();
-            ctx.strokeStyle = "rgba(226, 232, 240, 0.34)";
+            ctx.strokeStyle = "rgba(226, 232, 240, 0.32)";
             ctx.lineCap = "round";
             for (const m of windMotesRef.current) {
-              m.x += liveWind * 0.085 * m.speed;
+              m.x += liveWind * 0.08 * m.speed * dt60;
               if (m.x > POCKET_TERRAIN_WIDTH) m.x = 0;
               if (m.x < 0) m.x = POCKET_TERRAIN_WIDTH;
               ctx.lineWidth = m.size;
@@ -1259,72 +1338,155 @@ export function TankUltraBoard({
             return terr[Math.round(wx)] ?? 320;
           };
 
-          // 2. Stratified 3D-Textured Foreground Cliff & Soil Strata
-          const terrGrad = ctx.createLinearGradient(0, 120, 0, worldBottom);
-          terrGrad.addColorStop(0, pal.terrainTop);
-          terrGrad.addColorStop(0.45, pal.terrainMid);
-          terrGrad.addColorStop(1, pal.terrainBottom);
-          ctx.beginPath();
-          ctx.moveTo(worldLeft, worldBottom + 10);
-          for (let wx = Math.floor(worldLeft); wx <= Math.ceil(worldRight); wx += 3) {
-            ctx.lineTo(wx, sampleExtendedTerrainY(wx));
-          }
-          ctx.lineTo(worldRight, worldBottom + 10);
-          ctx.closePath();
-          ctx.fillStyle = terrGrad;
-          ctx.fill();
-
-          // Stratified diagonal rock sediment ribbons clipped inside terrain
-          ctx.save();
-          ctx.clip();
-          ctx.strokeStyle = pal.terrainStrata;
-          ctx.lineWidth = 8;
-          for (let sy = 150; sy < POCKET_TERRAIN_HEIGHT + 40; sy += 26) {
-            ctx.beginPath();
-            for (let wx = 0; wx <= POCKET_TERRAIN_WIDTH; wx += 40) {
-              const wy = sy + Math.sin(wx * 0.012 + sy * 0.05) * 14;
-              if (wx === 0) ctx.moveTo(wx, wy);
-              else ctx.lineTo(wx, wy);
+          // 2. Cached High-Detail Stratified Soil & Rock Terrain Layer (rebuilt only on change!)
+          const terrainKey = `${pal.terrainTop}_${pal.terrainStroke}`;
+          if (
+            terrainDirtyRef.current ||
+            !terrainCacheRef.current ||
+            terrainCacheRef.current.key !== terrainKey
+          ) {
+            const tCan =
+              terrainCacheRef.current?.canvas ?? document.createElement("canvas");
+            const cacheW = POCKET_TERRAIN_WIDTH + CACHE_PAD_X * 2;
+            const cacheH = POCKET_TERRAIN_HEIGHT + 160;
+            if (tCan.width !== cacheW || tCan.height !== cacheH) {
+              tCan.width = cacheW;
+              tCan.height = cacheH;
             }
-            ctx.stroke();
-          }
-          ctx.restore();
+            const tctx = tCan.getContext("2d");
+            if (tctx) {
+              tctx.clearRect(0, 0, cacheW, cacheH);
+              tctx.save();
+              tctx.translate(CACHE_PAD_X, 0);
 
-          // Grass tufts & Neon soil rim
-          ctx.beginPath();
-          let startedCrust = false;
-          for (let wx = Math.floor(worldLeft); wx <= Math.ceil(worldRight); wx += 3) {
-            const y = sampleExtendedTerrainY(wx) + 4;
-            if (!startedCrust) {
-              ctx.moveTo(wx, y);
-              startedCrust = true;
-            } else {
-              ctx.lineTo(wx, y);
+              const terrGrad = tctx.createLinearGradient(0, 120, 0, cacheH);
+              terrGrad.addColorStop(0, pal.terrainTop);
+              terrGrad.addColorStop(0.45, pal.terrainMid);
+              terrGrad.addColorStop(1, pal.terrainBottom);
+
+              tctx.beginPath();
+              tctx.moveTo(-CACHE_PAD_X, cacheH);
+              for (let wx = -CACHE_PAD_X; wx <= POCKET_TERRAIN_WIDTH + CACHE_PAD_X; wx += 3) {
+                tctx.lineTo(wx, sampleExtendedTerrainY(wx));
+              }
+              tctx.lineTo(POCKET_TERRAIN_WIDTH + CACHE_PAD_X, cacheH);
+              tctx.closePath();
+              tctx.fillStyle = terrGrad;
+              tctx.fill();
+
+              // Stratified diagonal geological strata ribbons & embedded pebbles
+              tctx.save();
+              tctx.clip();
+              tctx.strokeStyle = pal.terrainStrata;
+              tctx.lineWidth = 8;
+              for (let sy = 150; sy < cacheH; sy += 26) {
+                tctx.beginPath();
+                for (let wx = -CACHE_PAD_X; wx <= POCKET_TERRAIN_WIDTH + CACHE_PAD_X; wx += 44) {
+                  const wy = sy + Math.sin(wx * 0.012 + sy * 0.05) * 14;
+                  if (wx === -CACHE_PAD_X) tctx.moveTo(wx, wy);
+                  else tctx.lineTo(wx, wy);
+                }
+                tctx.stroke();
+              }
+              for (let pIdx = 0; pIdx < 85; pIdx++) {
+                const px = (pIdx * 137) % POCKET_TERRAIN_WIDTH;
+                const py = 220 + ((pIdx * 73) % 215);
+                tctx.fillStyle = pIdx % 3 === 0 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.22)";
+                tctx.beginPath();
+                tctx.ellipse(px, py, 3 + (pIdx % 4), 2 + (pIdx % 2), pIdx, 0, Math.PI * 2);
+                tctx.fill();
+              }
+              tctx.restore();
+
+              // Organic grass/moss crust + upper rim highlight
+              tctx.beginPath();
+              let startedCrust = false;
+              for (let wx = -CACHE_PAD_X; wx <= POCKET_TERRAIN_WIDTH + CACHE_PAD_X; wx += 3) {
+                const y = sampleExtendedTerrainY(wx) + 4;
+                if (!startedCrust) {
+                  tctx.moveTo(wx, y);
+                  startedCrust = true;
+                } else {
+                  tctx.lineTo(wx, y);
+                }
+              }
+              tctx.strokeStyle = pal.terrainCrust;
+              tctx.lineWidth = 7.5;
+              tctx.globalAlpha = 0.58;
+              tctx.stroke();
+              tctx.globalAlpha = 1;
+
+              tctx.beginPath();
+              let startedRim = false;
+              for (let wx = -CACHE_PAD_X; wx <= POCKET_TERRAIN_WIDTH + CACHE_PAD_X; wx += 3) {
+                const y = sampleExtendedTerrainY(wx);
+                if (!startedRim) {
+                  tctx.moveTo(wx, y);
+                  startedRim = true;
+                } else {
+                  tctx.lineTo(wx, y);
+                }
+              }
+              tctx.strokeStyle = pal.terrainStroke;
+              tctx.lineWidth = 2.6;
+              tctx.stroke();
+              tctx.restore();
+            }
+            terrainCacheRef.current = { canvas: tCan, key: terrainKey };
+            terrainDirtyRef.current = false;
+          }
+          ctx.drawImage(terrainCacheRef.current.canvas, -CACHE_PAD_X, 0);
+
+          // 2a. Realistic Flooded Valley Water Basins & Shimmering Ripples
+          let waterStart: number | null = null;
+          for (let wx = 0; wx <= POCKET_TERRAIN_WIDTH; wx += 2) {
+            const deepEnough = wx < POCKET_TERRAIN_WIDTH && (terr[wx] ?? 320) > WATER_LEVEL;
+            if (deepEnough && waterStart === null) {
+              waterStart = wx;
+            } else if (!deepEnough && waterStart !== null) {
+              const spanEnd = wx - 2;
+              if (spanEnd - waterStart >= 14) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(waterStart, WATER_LEVEL);
+                for (let x = waterStart; x <= spanEnd; x += 4) {
+                  const waveY = WATER_LEVEL + Math.sin(x * 0.09 + timeMs * 0.004) * 1.3;
+                  ctx.lineTo(x, waveY);
+                }
+                for (let x = spanEnd; x >= waterStart; x -= 4) {
+                  ctx.lineTo(x, (terr[x] ?? 360) + 2);
+                }
+                ctx.closePath();
+                ctx.fillStyle = "rgba(14, 165, 233, 0.44)";
+                ctx.fill();
+
+                ctx.beginPath();
+                for (let x = waterStart; x <= spanEnd; x += 4) {
+                  const waveY = WATER_LEVEL + Math.sin(x * 0.09 + timeMs * 0.004) * 1.3;
+                  if (x === waterStart) ctx.moveTo(x, waveY);
+                  else ctx.lineTo(x, waveY);
+                }
+                ctx.strokeStyle = "rgba(224, 242, 254, 0.78)";
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                // Subsurface shimmer glints
+                ctx.strokeStyle = "rgba(186, 230, 253, 0.35)";
+                ctx.lineWidth = 1.2;
+                for (let sx = waterStart + 10; sx < spanEnd - 10; sx += 26) {
+                  const shimmerOffset = Math.sin(timeMs * 0.003 + sx) * 5;
+                  ctx.beginPath();
+                  ctx.moveTo(sx + shimmerOffset, WATER_LEVEL + 8);
+                  ctx.lineTo(sx + shimmerOffset + 10, WATER_LEVEL + 8);
+                  ctx.stroke();
+                }
+                ctx.restore();
+              }
+              waterStart = null;
             }
           }
-          ctx.strokeStyle = pal.terrainCrust;
-          ctx.lineWidth = 7.5;
-          ctx.globalAlpha = 0.55;
-          ctx.stroke();
-          ctx.globalAlpha = 1;
 
-          ctx.beginPath();
-          let startedRim = false;
-          for (let wx = Math.floor(worldLeft); wx <= Math.ceil(worldRight); wx += 3) {
-            const y = sampleExtendedTerrainY(wx);
-            if (!startedRim) {
-              ctx.moveTo(wx, y);
-              startedRim = true;
-            } else {
-              ctx.lineTo(wx, y);
-            }
-          }
-          ctx.strokeStyle = pal.terrainStroke;
-          ctx.lineWidth = 2.8;
-          ctx.stroke();
-
-          // Stylized grass blades on unscorched ridges
-          ctx.strokeStyle = pal.grassColor;
+          // Realistic swaying grass blades, pine silhouettes & shoreline reeds on unscorched terrain
           ctx.lineWidth = 1.6;
           for (let gx = 20; gx < POCKET_TERRAIN_WIDTH - 20; gx += 28) {
             const isScorched = scorchMarksRef.current.some(
@@ -1333,12 +1495,38 @@ export function TankUltraBoard({
             if (isScorched) continue;
             const gy = terr[gx] ?? 320;
             const sway = Math.sin(timeMs * 0.004 + gx) * (liveWind * 0.14);
-            ctx.beginPath();
-            ctx.moveTo(gx, gy);
-            ctx.lineTo(gx - 2 + sway, gy - 5.5);
-            ctx.moveTo(gx + 3, gy);
-            ctx.lineTo(gx + 5 + sway, gy - 4.5);
-            ctx.stroke();
+            if (gy < WATER_LEVEL - 3) {
+              ctx.strokeStyle = pal.grassColor;
+              ctx.beginPath();
+              ctx.moveTo(gx, gy);
+              ctx.lineTo(gx - 2 + sway, gy - 6);
+              ctx.moveTo(gx + 3, gy);
+              ctx.lineTo(gx + 5 + sway, gy - 4.8);
+              ctx.stroke();
+              // Occasional pine tree silhouette & rock boulder away from spawn pads
+              const nearTank = s.playerOrder.some(
+                (pid) => Math.abs((s.tankX[pid] ?? 0) - gx) < 42
+              );
+              if (!nearTank && gx % 140 === 48) {
+                ctx.fillStyle = "#1E293B";
+                ctx.fillRect(gx - 1.5, gy - 12, 3, 12);
+                ctx.fillStyle = pal.terrainCrust;
+                ctx.globalAlpha = 0.82;
+                ctx.beginPath();
+                ctx.moveTo(gx + sway * 0.5, gy - 28);
+                ctx.lineTo(gx - 8, gy - 9);
+                ctx.lineTo(gx + 8, gy - 9);
+                ctx.closePath();
+                ctx.fill();
+                ctx.globalAlpha = 1;
+              }
+            } else if (Math.abs(gy - WATER_LEVEL) <= 10) {
+              ctx.strokeStyle = "#84CC16";
+              ctx.beginPath();
+              ctx.moveTo(gx, gy);
+              ctx.lineTo(gx + sway * 1.4, gy - 11);
+              ctx.stroke();
+            }
           }
 
           // Persistent Glowing Scorch / Lava Craters
@@ -1361,23 +1549,39 @@ export function TankUltraBoard({
             ctx.stroke();
           }
 
-          // 2b. Sticky Mud Zones
+          // 2b. Realistic Bubbling Peat Mud Zones (thick layered sludge)
           for (const mud of s.mudZones ?? []) {
             const mMin = Math.max(0, Math.round(mud.x - mud.radius));
             const mMax = Math.min(POCKET_TERRAIN_WIDTH - 1, Math.round(mud.x + mud.radius));
+            ctx.save();
             ctx.beginPath();
             for (let mx = mMin; mx <= mMax; mx += 2) {
-              const my = (terr[mx] ?? 320) + 1;
+              const my = (terr[mx] ?? 320) + 2;
               if (mx === mMin) ctx.moveTo(mx, my);
               else ctx.lineTo(mx, my);
             }
-            ctx.strokeStyle = "#78350F";
-            ctx.lineWidth = 10;
+            ctx.strokeStyle = "#2A1205";
+            ctx.lineWidth = 15;
             ctx.lineCap = "round";
             ctx.stroke();
-            ctx.strokeStyle = "#B45309";
+            ctx.strokeStyle = "#5C2E11";
+            ctx.lineWidth = 9;
+            ctx.stroke();
+            ctx.strokeStyle = "#92400E";
             ctx.lineWidth = 3.5;
             ctx.stroke();
+
+            // Wet glossy mud sheen & popping mud bubbles
+            for (let b = 0; b < 4; b++) {
+              const bx = mMin + ((mMax - mMin) * (b + 0.5)) / 4;
+              const by = (terr[Math.round(bx)] ?? 320) - 2;
+              const pop = 1.6 + Math.abs(Math.sin(timeMs * 0.005 + b * 2.1)) * 2.6;
+              ctx.fillStyle = "#B45309";
+              ctx.beginPath();
+              ctx.arc(bx, by, pop, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
 
           // 3. Pulsing Spider Mines
@@ -1548,17 +1752,19 @@ export function TankUltraBoard({
             ctx.ellipse(0, 2, 24 * spriteAspectFix, 4.5, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Thick Heavy Tapered Barrel + Muzzle Brake (true world angle)
-            const barrelReach = Math.max(18, 32 - recoilDist);
+            // Heavy Stepped Cannon Barrel + Bore Evacuator + Muzzle Brake (true world angle)
+            const barrelReach = Math.max(18, 34 - recoilDist);
             const bx1 = Math.cos(barrelRad) * -recoilDist * 0.5;
-            const by1 = -15 + Math.sin(barrelRad) * recoilDist * 0.5;
+            const by1 = -16 + Math.sin(barrelRad) * recoilDist * 0.5;
+            const bxMid = Math.cos(barrelRad) * (barrelReach * 0.58);
+            const byMid = -16 - Math.sin(barrelRad) * (barrelReach * 0.58);
             const bx2 = Math.cos(barrelRad) * barrelReach;
-            const by2 = -15 - Math.sin(barrelRad) * barrelReach;
+            const by2 = -16 - Math.sin(barrelRad) * barrelReach;
             ctx.beginPath();
             ctx.moveTo(bx1, by1);
             ctx.lineTo(bx2, by2);
             ctx.strokeStyle = "#0F172A";
-            ctx.lineWidth = 8.4;
+            ctx.lineWidth = 9;
             ctx.lineCap = "round";
             ctx.stroke();
             ctx.beginPath();
@@ -1567,23 +1773,30 @@ export function TankUltraBoard({
             ctx.strokeStyle = "#CBD5E1";
             ctx.lineWidth = 5.4;
             ctx.stroke();
-            // Muzzle brake glow ring
+            // Thermal Bore Evacuator Sleeve
             ctx.beginPath();
-            ctx.arc(bx2, by2, 3.8, 0, Math.PI * 2);
+            ctx.moveTo(bx1, by1);
+            ctx.lineTo(bxMid, byMid);
+            ctx.strokeStyle = bodyDark;
+            ctx.lineWidth = 6.8;
+            ctx.stroke();
+            // Dual-chamber Muzzle Brake
+            ctx.beginPath();
+            ctx.arc(bx2, by2, 4.1, 0, Math.PI * 2);
             ctx.fillStyle = bodyColor;
             ctx.fill();
             ctx.strokeStyle = "#FFFFFF";
-            ctx.lineWidth = 1.2;
+            ctx.lineWidth = 1.3;
             ctx.stroke();
 
-            // Bold 1.25x Tank Body
-            ctx.scale(spriteAspectFix * 1.25, 1.25);
+            // Bold 1.28x Tank Body
+            ctx.scale(spriteAspectFix * 1.28, 1.28);
 
             if (isTurn) {
-              const pulseR = 28 + Math.sin(timeMs * 0.005) * 3;
+              const pulseR = 29 + Math.sin(timeMs * 0.005) * 2.8;
               ctx.beginPath();
               ctx.arc(0, -11, pulseR, 0, Math.PI * 2);
-              ctx.strokeStyle = "rgba(253, 224, 71, 0.6)";
+              ctx.strokeStyle = "rgba(253, 224, 71, 0.58)";
               ctx.lineWidth = 2;
               ctx.stroke();
             }
@@ -1612,28 +1825,28 @@ export function TankUltraBoard({
             ctx.lineWidth = 1.2;
             ctx.beginPath();
             ctx.moveTo(9, -16);
-            ctx.quadraticCurveTo(9 + antBend * 0.5, -24, 10 + antBend, -31);
+            ctx.quadraticCurveTo(9 + antBend * 0.5, -24, 10 + antBend, -32);
             ctx.stroke();
 
             ctx.rotate(slopeAngle + drivePitch + hitTilt);
 
-            // Neon-outlined Heavy Armored Treads
+            // Neon-outlined Heavy Armored Treads + Drive Sprockets
             ctx.fillStyle = "#090D16";
             ctx.strokeStyle = bodyColor;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(-20, -7.5, 40, 9.5, 4.8);
+            ctx.roundRect(-20.5, -7.8, 41, 9.8, 4.9);
             ctx.fill();
             ctx.stroke();
 
-            // Animated Crawling Track Links
+            // Crawling track links
             ctx.save();
-            ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
+            ctx.strokeStyle = "rgba(226, 232, 240, 0.48)";
             ctx.lineWidth = 1.4;
             ctx.setLineDash([2.5, 3.5]);
             ctx.lineDashOffset = -wPhase * 4.5;
             ctx.beginPath();
-            ctx.roundRect(-18.2, -6, 36.4, 6.8, 3.4);
+            ctx.roundRect(-18.5, -6.2, 37, 6.8, 3.4);
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.restore();
@@ -1644,7 +1857,7 @@ export function TankUltraBoard({
               ctx.translate(wx, -2.7);
               ctx.rotate(wPhase);
               ctx.beginPath();
-              ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+              ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
               ctx.fillStyle = "#E2E8F0";
               ctx.fill();
               ctx.strokeStyle = bodyDark;
@@ -1658,56 +1871,102 @@ export function TankUltraBoard({
               ctx.restore();
             }
 
-            // 3D Bevel-Shaded Armored Hull
-            const hullGrad = ctx.createLinearGradient(0, -17, 0, -7);
-            hullGrad.addColorStop(0, bodyColor);
-            hullGrad.addColorStop(1, bodyDark);
-            ctx.fillStyle = hullGrad;
+            // Armored Side Skirts + Reactive Armor Panels (ERA)
+            ctx.fillStyle = bodyDark;
             ctx.beginPath();
-            ctx.roundRect(-16, -16, 32, 9.5, 4);
+            ctx.roundRect(-17.5, -16.8, 35, 10, 3.8);
             ctx.fill();
-            // Top Specular Highlight
-            ctx.fillStyle = "rgba(255,255,255,0.42)";
-            ctx.fillRect(-12, -14.8, 24, 2);
-            // Hull Rivets
-            ctx.fillStyle = "rgba(15, 23, 42, 0.6)";
-            for (const rxDot of [-11, -5, 5, 11]) {
-              ctx.fillRect(rxDot, -10.5, 1.4, 1.4);
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.roundRect(-15.8, -16.4, 31.6, 8.6, 3.2);
+            ctx.fill();
+            // Reactive armor skirt plates
+            ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+            for (const ex of [-13, -6, 1, 8]) {
+              ctx.fillRect(ex, -11.4, 5, 3.8);
             }
+            // Top Specular Highlight
+            ctx.fillStyle = "rgba(255,255,255,0.45)";
+            ctx.fillRect(-12, -15.3, 24, 1.8);
 
-            // Sloped Bevel-Shaded Turret + Glowing Visor Slit
-            const turGrad = ctx.createLinearGradient(0, -24, 0, -15);
+            // Sloped Bevel-Shaded Composite Turret + Commander Cupola + Glowing Optic Sight
+            const turGrad = ctx.createLinearGradient(0, -25, 0, -15);
             turGrad.addColorStop(0, "#FFFFFF");
             turGrad.addColorStop(0.28, bodyColor);
             turGrad.addColorStop(1, bodyDark);
             ctx.fillStyle = turGrad;
             ctx.beginPath();
-            ctx.arc(0, -15.5, 9.2, Math.PI, 0);
+            ctx.arc(0, -15.8, 9.6, Math.PI, 0);
             ctx.fill();
-            // Visor glow
+            // Commander hatch cupola
+            ctx.fillStyle = bodyDark;
+            ctx.fillRect(-3.8, -26.2, 7.2, 2.4);
+            // Glowing optic periscope sight
             ctx.fillStyle = "#FEF08A";
-            ctx.fillRect(idx === 0 ? 2 : -6, -19.5, 4.5, 1.8);
+            ctx.fillRect(idx === 0 ? 2.5 : -7, -20.2, 4.8, 2);
 
             ctx.restore();
 
+            // Realistic Multi-Lobe Mud & Earth Mound covering the ENTIRE tank when buried or muddied
             if (isTankBuried || isTankMuddy) {
               ctx.save();
-              ctx.fillStyle = isTankMuddy ? "#78350F" : "#92400E";
+              const mudBase = isTankMuddy ? "#3E1F0D" : "#78350F";
+              const mudMid = isTankMuddy ? "#653214" : "#92400E";
+              const mudRim = isTankMuddy ? "#B45309" : "#D97706";
+              const mudHi = isTankMuddy ? "#D97706" : "#F59E0B";
+
+              // Deep wide outer sludge mound engulfing tracks, hull, and lower turret
+              ctx.fillStyle = mudBase;
               ctx.beginPath();
-              ctx.arc(tx, ty + 1, 22, Math.PI, 0);
+              ctx.moveTo(tx - 38, ty + 4);
+              ctx.bezierCurveTo(tx - 34, ty - 26, tx - 14, ty - 38, tx, ty - 35);
+              ctx.bezierCurveTo(tx + 16, ty - 38, tx + 35, ty - 24, tx + 38, ty + 4);
               ctx.closePath();
               ctx.fill();
-              ctx.strokeStyle = isTankMuddy ? "#B45309" : "#D97706";
-              ctx.lineWidth = 2;
+              ctx.strokeStyle = mudRim;
+              ctx.lineWidth = 2.2;
               ctx.stroke();
+
+              // Center crown mud mound burying the turret top
+              ctx.fillStyle = mudMid;
+              ctx.beginPath();
+              ctx.arc(tx, ty - 14, 21, Math.PI * 1.08, -Math.PI * 0.08);
+              ctx.closePath();
+              ctx.fill();
+
+              // Clumpy wet mud blobs & dripping streaks clinging to tank + barrel
+              for (const [ox, oy, mr] of [
+                [-18, -12, 6.2],
+                [-7, -25, 6.8],
+                [5, -28, 5.8],
+                [15, -16, 6.4],
+                [-1, -11, 7.5]
+              ] as const) {
+                ctx.fillStyle = mudMid;
+                ctx.beginPath();
+                ctx.arc(tx + ox, ty + oy, mr, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = mudHi;
+                ctx.beginPath();
+                ctx.arc(tx + ox - 1.5, ty + oy - 1.5, mr * 0.42, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              // Animated dripping mud drops on turret/barrel
+              const dripY = ((timeMs * 0.02 + idx * 9) % 10);
+              ctx.fillStyle = mudRim;
+              ctx.beginPath();
+              ctx.arc(tx - 11, ty - 14 + dripY, 2.2, 0, Math.PI * 2);
+              ctx.arc(tx + 12, ty - 16 + ((dripY + 5) % 10), 2.1, 0, Math.PI * 2);
+              ctx.fill();
+
               ctx.font = "900 10px system-ui, sans-serif";
               ctx.textAlign = "center";
               ctx.fillStyle = isTankMuddy ? "#F59E0B" : "#FBBF24";
-              ctx.fillText(
-                isTankMuddy ? "MUD BURIED (-20%)" : "BURIED (-20%)",
-                tx,
-                ty - 46
-              );
+              ctx.strokeStyle = "#0F172A";
+              ctx.lineWidth = 3;
+              const buryTxt = isTankMuddy ? "🕳️ MUD ENGULFED (-20%)" : "🪨 BURIED (-20%)";
+              ctx.strokeText(buryTxt, tx, ty - 50);
+              ctx.fillText(buryTxt, tx, ty - 50);
               ctx.restore();
             }
           });
@@ -1769,80 +2028,232 @@ export function TankUltraBoard({
               list.push(pt);
             }
 
-            for (const [, allShellPts] of byShell.entries()) {
-              const lastShellStep = allShellPts[allShellPts.length - 1]?.step ?? 0;
+            for (const [, shellAllPts] of anim.pointsByShell.entries()) {
+              // Binary search or scan prefix up to anim.step (fast & zero GC)
+              let endIdx = 0;
+              while (endIdx < shellAllPts.length && shellAllPts[endIdx]!.step <= anim.step) {
+                endIdx++;
+              }
+              if (endIdx === 0) continue;
+              const lastShellStep = shellAllPts[endIdx - 1]!.step;
               if (anim.step - lastShellStep > 24) continue;
-              const trailPts = allShellPts.filter((p) => p.step >= anim.step - 36);
-              if (trailPts.length >= 2) {
-                for (let i = 1; i < trailPts.length; i++) {
-                  const pPrev = trailPts[i - 1]!;
-                  const pCur = trailPts[i]!;
-                  const progress = i / trailPts.length;
+              const minTrailStep = anim.step - 34;
+              let startIdx = endIdx - 1;
+              while (startIdx > 0 && shellAllPts[startIdx - 1]!.step >= minTrailStep) {
+                startIdx--;
+              }
+              const trailLen = endIdx - startIdx;
+              if (trailLen >= 2) {
+                for (let i = startIdx + 1; i < endIdx; i++) {
+                  const pPrev = shellAllPts[i - 1]!;
+                  const pCur = shellAllPts[i]!;
+                  const progress = (i - startIdx) / trailLen;
                   ctx.beginPath();
                   ctx.moveTo(pPrev.x, pPrev.y);
                   ctx.lineTo(pCur.x, pCur.y);
                   ctx.strokeStyle =
-                    i > trailPts.length - 4 ? "#FB923C" : pCur.color;
+                    anim.weaponId === "sniper"
+                      ? "#DDD6FE"
+                      : anim.weaponId === "plasma_orb"
+                        ? "#7DD3FC"
+                        : anim.weaponId === "acid_rain"
+                          ? "#BEF264"
+                          : i > endIdx - 4
+                            ? "#FB923C"
+                            : pCur.color;
                   ctx.globalAlpha = Math.min(0.95, progress * 0.94);
-                  ctx.lineWidth = Math.max(2.2, progress * 6.4);
+                  ctx.lineWidth =
+                    anim.weaponId === "big_bertha" ||
+                    anim.weaponId === "mega_nuke" ||
+                    anim.weaponId === "thermobaric" ||
+                    anim.weaponId === "mud_tsunami"
+                      ? Math.max(3, progress * 8.5)
+                      : anim.weaponId === "sniper"
+                        ? Math.max(1.5, progress * 3.5)
+                        : Math.max(2.2, progress * 6.0);
                   ctx.lineCap = "round";
                   ctx.stroke();
                 }
               }
 
               const stillFlying = anim.step - lastShellStep <= 3.2;
-              if (stillFlying && trailPts.length >= 1) {
-                const head = trailPts[trailPts.length - 1]!;
-                const neck = trailPts[Math.max(0, trailPts.length - 2)]!;
+              if (stillFlying && trailLen >= 1) {
+                const head = shellAllPts[endIdx - 1]!;
+                const neck = shellAllPts[Math.max(0, endIdx - 2)]!;
                 const heading = Math.atan2(head.y - neck.y, head.x - neck.x);
+                const wId = anim.weaponId;
 
-                if (Math.random() < 0.75) {
+                if (Math.random() < 0.72 * dt60) {
                   anim.particles.push({
                     x: head.x - Math.cos(heading) * 5,
                     y: head.y - Math.sin(heading) * 5,
                     vx: (Math.random() - 0.5) * 1.1,
                     vy: -0.2 + Math.random() * 0.7,
-                    gravity: 0.04,
+                    gravity: wId === "plasma_orb" ? 0 : 0.04,
                     life: 16,
                     maxLife: 16,
-                    color: Math.random() < 0.5 ? "#F97316" : head.color,
-                    size: 2.5,
-                    glow: true
+                    color:
+                      wId === "mud_splash" || wId === "mud_geyser" || wId === "mud_tsunami"
+                        ? "#78350F"
+                        : wId === "acid_rain"
+                          ? "#84CC16"
+                          : wId === "plasma_orb"
+                            ? "#38BDF8"
+                            : Math.random() < 0.5
+                              ? "#F97316"
+                              : head.color,
+                    size: wId === "mega_nuke" || wId === "big_bertha" ? 3.5 : 2.5,
+                    glow: wId !== "mud_splash" && wId !== "mud_geyser" && wId !== "mud_tsunami"
                   });
                 }
 
                 // Dynamic Additive Lighting Halo around Warhead
                 ctx.save();
                 ctx.globalCompositeOperation = "lighter";
-                const aura = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, 24);
-                aura.addColorStop(0, "rgba(255, 251, 235, 0.75)");
-                aura.addColorStop(0.4, head.color);
-                aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-                ctx.fillStyle = aura;
+                ctx.globalAlpha = 0.42;
+                ctx.fillStyle = head.color;
                 ctx.beginPath();
-                ctx.arc(head.x, head.y, 24, 0, Math.PI * 2);
+                ctx.arc(head.x, head.y, 16, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
 
+                // Distinct per-weapon warhead geometry
                 ctx.save();
+                ctx.globalAlpha = 1;
                 ctx.translate(head.x, head.y);
                 ctx.rotate(heading);
-                ctx.fillStyle = "#FFFBEB";
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 7.2, 3.8, 0, 0, Math.PI * 2);
-                ctx.fill();
+
+                if (wId === "plasma_orb") {
+                  const r = 9 + Math.sin(timeMs * 0.03) * 1.6;
+                  ctx.fillStyle = "#38BDF8";
+                  ctx.beginPath();
+                  ctx.arc(0, 0, r, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = "#FFFFFF";
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.strokeStyle = "#E0F2FE";
+                  ctx.lineWidth = 1.6;
+                  for (let a = 0; a < 3; a++) {
+                    const ang = timeMs * 0.02 + a * 2.1;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(ang) * 4, Math.sin(ang) * 4);
+                    ctx.lineTo(Math.cos(ang + 0.5) * 13, Math.sin(ang + 0.5) * 13);
+                    ctx.stroke();
+                  }
+                } else if (wId === "roller") {
+                  ctx.rotate(-heading + timeMs * 0.025);
+                  ctx.fillStyle = "#0F172A";
+                  ctx.strokeStyle = "#2DD4BF";
+                  ctx.lineWidth = 2.4;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                  for (let sp = 0; sp < 4; sp++) {
+                    ctx.rotate(Math.PI / 4);
+                    ctx.fillStyle = "#99F6E4";
+                    ctx.fillRect(-1.2, -9, 2.4, 18);
+                  }
+                } else if (wId === "sniper") {
+                  ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
+                  ctx.lineWidth = 1.6;
+                  ctx.beginPath();
+                  ctx.moveTo(-11, -6);
+                  ctx.lineTo(7, 0);
+                  ctx.lineTo(-11, 6);
+                  ctx.stroke();
+                  ctx.fillStyle = "#F5F3FF";
+                  ctx.beginPath();
+                  ctx.moveTo(8, 0);
+                  ctx.lineTo(-6, -2.6);
+                  ctx.lineTo(-6, 2.6);
+                  ctx.closePath();
+                  ctx.fill();
+                } else if (wId === "big_bertha" || wId === "mega_nuke" || wId === "thermobaric") {
+                  const isNuke = wId === "mega_nuke";
+                  ctx.fillStyle = isNuke ? "#1E293B" : "#0F172A";
+                  ctx.strokeStyle = head.color;
+                  ctx.lineWidth = 2.2;
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, 10.5, 6, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                  ctx.fillStyle = isNuke ? "#FACC15" : "#FFFBEB";
+                  ctx.fillRect(-3, -4.5, 3, 9);
+                } else if (wId === "heat_seeker") {
+                  ctx.fillStyle = "#F43F5E";
+                  ctx.beginPath();
+                  ctx.moveTo(8, 0);
+                  ctx.lineTo(-6, -3.5);
+                  ctx.lineTo(-4, 0);
+                  ctx.lineTo(-6, 3.5);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.rotate(-heading + timeMs * 0.012);
+                  ctx.strokeStyle = "#FDE047";
+                  ctx.lineWidth = 1.5;
+                  ctx.strokeRect(-9, -9, 18, 18);
+                } else if (wId === "bouncer" || wId === "hopper") {
+                  ctx.fillStyle = head.color;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, 6, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.strokeStyle = "#FFFFFF";
+                  ctx.lineWidth = 1.6;
+                  ctx.stroke();
+                } else if (
+                  wId === "dirt_mover" ||
+                  wId === "dirt_ball" ||
+                  wId === "mud_splash" ||
+                  wId === "mud_geyser" ||
+                  wId === "mud_tsunami"
+                ) {
+                  const isHeavyMud = wId === "dirt_ball" || wId === "mud_tsunami";
+                  ctx.rotate(timeMs * 0.02);
+                  ctx.fillStyle = "#3E1F0D";
+                  ctx.beginPath();
+                  ctx.arc(0, 0, isHeavyMud ? 10 : 7.2, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = head.color;
+                  ctx.beginPath();
+                  ctx.arc(-1.5, -1.5, isHeavyMud ? 6.5 : 4.5, 0, Math.PI * 2);
+                  ctx.fill();
+                } else if (wId === "sand_worm" || wId === "digger" || wId === "jackhammer") {
+                  ctx.fillStyle = head.color;
+                  ctx.beginPath();
+                  ctx.moveTo(9, 0);
+                  ctx.lineTo(-6, -5);
+                  ctx.lineTo(-6, 5);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.strokeStyle = "#FFFBEB";
+                  ctx.lineWidth = 1.6;
+                  ctx.stroke();
+                } else if (wId === "acid_rain") {
+                  ctx.fillStyle = "#BEF264";
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, 6, 3.8, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                } else {
+                  ctx.fillStyle = "#FFFBEB";
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, 7.2, 3.8, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                }
                 ctx.restore();
               }
             }
             ctx.globalAlpha = 1;
           }
 
-          // 7. Volumetric Mushroom Clouds, Additive Flashes, Shockwaves, Particles & Damage Badges
+          // 7. Volumetric Mushroom Clouds, Additive Flashes, Shockwaves, Particles & Damage Badges (dt60 normalized)
           anim.mushrooms = anim.mushrooms.filter((mc) => mc.life > 0);
           for (const mc of anim.mushrooms) {
-            mc.life -= 1;
-            const prog = 1 - mc.life / mc.maxLife;
-            const alpha = mc.life < 32 ? mc.life / 32 : 0.92;
+            mc.life -= dt60;
+            const prog = 1 - Math.max(0, mc.life) / mc.maxLife;
+            const alpha = mc.life < 32 ? Math.max(0, mc.life) / 32 : 0.92;
             const stemH = 82 * mc.scale * Math.min(1, prog * 2.2);
             const capW = 50 * mc.scale * (0.45 + Math.min(1, prog * 1.5) * 0.78);
             ctx.save();
@@ -1862,33 +2273,30 @@ export function TankUltraBoard({
 
           anim.flashes = anim.flashes.filter((fl) => fl.life > 0);
           for (const fl of anim.flashes) {
-            fl.life -= 1;
-            const t = fl.life / fl.maxLife;
+            fl.life -= dt60;
+            const t = Math.max(0, fl.life) / fl.maxLife;
+            const r = fl.radius * (1.4 - t * 0.3);
             ctx.save();
             ctx.globalCompositeOperation = "lighter";
-            ctx.globalAlpha = t * 0.92;
-            const fg = ctx.createRadialGradient(
-              fl.x,
-              fl.y,
-              2,
-              fl.x,
-              fl.y,
-              fl.radius * (1.4 - t * 0.3)
-            );
-            fg.addColorStop(0, "#FFFFFF");
-            fg.addColorStop(0.45, fl.color);
-            fg.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = fg;
+            ctx.globalAlpha = t * 0.65;
+            ctx.fillStyle = fl.color;
             ctx.beginPath();
-            ctx.arc(fl.x, fl.y, fl.radius * (1.4 - t * 0.3), 0, Math.PI * 2);
+            ctx.arc(fl.x, fl.y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = t * 0.9;
+            ctx.fillStyle = "#FFFFFF";
+            ctx.beginPath();
+            ctx.arc(fl.x, fl.y, r * 0.48, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
 
           anim.shockwaves = anim.shockwaves.filter((sw) => sw.alpha > 0.05);
+          const swExpand = 1 - Math.pow(1 - 0.09, dt60);
+          const swFade = Math.pow(0.945, dt60);
           for (const sw of anim.shockwaves) {
-            sw.radius += (sw.maxRadius - sw.radius) * 0.11;
-            sw.alpha *= 0.935;
+            sw.radius += (sw.maxRadius - sw.radius) * swExpand;
+            sw.alpha *= swFade;
             ctx.save();
             ctx.globalCompositeOperation = "lighter";
             ctx.globalAlpha = sw.alpha;
@@ -1902,10 +2310,10 @@ export function TankUltraBoard({
 
           anim.particles = anim.particles.filter((p) => p.life > 0);
           for (const p of anim.particles) {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.vy += p.gravity;
-            p.life -= 1;
+            p.x += p.vx * dt60;
+            p.y += p.vy * dt60;
+            p.vy += p.gravity * dt60;
+            p.life -= dt60;
             ctx.save();
             if (p.glow) ctx.globalCompositeOperation = "lighter";
             ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -1919,9 +2327,9 @@ export function TankUltraBoard({
 
           anim.floats = anim.floats.filter((f) => f.life > 0);
           for (const f of anim.floats) {
-            f.y -= 0.45;
-            f.life -= 1;
-            ctx.globalAlpha = Math.min(1, f.life / 18);
+            f.y -= 0.42 * dt60;
+            f.life -= dt60;
+            ctx.globalAlpha = Math.min(1, Math.max(0, f.life) / 18);
             ctx.font = "900 20px system-ui, sans-serif";
             ctx.textAlign = "center";
             ctx.strokeStyle = "#0F172A";
@@ -1951,7 +2359,7 @@ export function TankUltraBoard({
   };
 
   const updateAimFromPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isMyTurn || state.phase !== "aim" || !canvasRef.current) return;
+    if (!controlsReady || state.phase !== "aim" || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const vp = viewportRef.current;
     const cx = (e.clientX - rect.left - vp.offsetX) / Math.max(0.01, vp.scaleX);
@@ -2000,7 +2408,7 @@ export function TankUltraBoard({
           <canvas
             ref={canvasRef}
             onPointerDown={(e) => {
-              if (!isMyTurn || isPlayingShot || state.phase !== "aim") return;
+              if (!controlsReady || state.phase !== "aim") return;
               e.currentTarget.setPointerCapture(e.pointerId);
               setIsDraggingAim(true);
               updateAimFromPointer(e);
@@ -2012,8 +2420,8 @@ export function TankUltraBoard({
             className="block h-full w-full touch-none select-none"
           />
 
-          {/* Floating Showcase Top HUD Overlay */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1 px-2 pt-1.5 sm:px-4 sm:pt-2">
+          {/* Floating Edge-Anchored Top HUD (Middle Sky Stays Vacant for Clear Aiming) */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col px-1.5 pt-1 sm:px-3.5 sm:pt-2">
             {(() => {
               const p1Id = state.playerOrder[0];
               const p2Id = state.playerOrder[1];
@@ -2021,144 +2429,164 @@ export function TankUltraBoard({
               const p2 = players.find((p) => p.id === p2Id);
               const p1Turn = effectiveTurnId === p1Id && state.phase !== "match_over";
               const p2Turn = effectiveTurnId === p2Id && state.phase !== "match_over";
+              const windLabel =
+                state.wind === null
+                  ? state.windDirection > 0
+                    ? "➡ WIND"
+                    : state.windDirection < 0
+                      ? "⬅ WIND"
+                      : "CALM"
+                  : state.wind === 0
+                    ? "0 WIND"
+                    : state.wind > 0
+                      ? `${state.wind} ➡`
+                      : `⬅ ${Math.abs(state.wind)}`;
+              const roundWindBadge = (
+                <div className="flex items-center gap-1 rounded-full border border-indigo-400/40 bg-slate-950/85 px-2 py-0.5 text-[9.5px] font-black text-white shadow backdrop-blur sm:gap-1.5 sm:px-2.5 sm:text-[11px]">
+                  <span className="tracking-wide">
+                    R{state.volleyNumber}/{state.totalVolleys}
+                    {isFinal2x ? " ⚡2×" : ""}
+                  </span>
+                  <span className="h-2.5 w-px bg-white/20" />
+                  <span className="text-cyan-300">{windLabel}</span>
+                </div>
+              );
+
               return (
-                <>
-                  <div className="flex w-full max-w-6xl items-center justify-between gap-1.5 sm:gap-3">
+                <div className="mx-auto flex w-full max-w-6xl items-start justify-between gap-2">
+                  {/* Left Player Column (Compact Pill + Dynamic Timer/Round when active) */}
+                  <div className="flex flex-col items-start gap-1">
                     <div
-                      className={`pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border-2 bg-gradient-to-r from-blue-950/90 via-cyan-950/85 to-slate-900/90 py-1 pl-1 pr-2.5 shadow-lg backdrop-blur sm:gap-2.5 sm:pl-1.5 sm:pr-4 transition ${
+                      className={`pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border-2 bg-gradient-to-r from-blue-950/90 via-cyan-950/85 to-slate-900/90 py-0.5 pl-0.5 pr-2 shadow-lg backdrop-blur transition-all duration-300 sm:gap-2 sm:py-1 sm:pl-1.5 sm:pr-3 [@media(max-height:540px)]:gap-1 [@media(max-height:540px)]:py-0.5 [@media(max-height:540px)]:pr-1.5 ${
                         p1Turn
                           ? "border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.5)]"
                           : "border-cyan-500/35"
                       }`}
                     >
-                      <GamePlayerAvatar
-                        name={p1Id === viewerId ? "You" : p1?.name ?? "P1"}
-                        avatarUrl={resolvePlayerAvatarUrl(p1Id, viewerId, viewerAvatarUrl, players)}
-                        isActive={p1Turn}
-                        isWinner={state.winnerIds.includes(p1Id)}
-                        isSpeaking={voiceSpeakingIds.includes(p1Id)}
-                        voiceState={resolveAvatarVoiceState(p1Id, voicePeerIds, voiceMutedIds)}
-                        size="sm"
-                        hideName
-                      />
+                      <div className="[@media(max-height:540px)]:scale-90">
+                        <GamePlayerAvatar
+                          name={p1Id === viewerId ? "You" : p1?.name ?? "P1"}
+                          avatarUrl={resolvePlayerAvatarUrl(p1Id, viewerId, viewerAvatarUrl, players)}
+                          isActive={p1Turn}
+                          isWinner={state.winnerIds.includes(p1Id)}
+                          isSpeaking={voiceSpeakingIds.includes(p1Id)}
+                          voiceState={resolveAvatarVoiceState(p1Id, voicePeerIds, voiceMutedIds)}
+                          size="sm"
+                          hideName
+                        />
+                      </div>
                       <div className="min-w-0 leading-tight">
-                        <p className="max-w-[74px] truncate text-[11px] font-black text-white sm:max-w-[120px] sm:text-xs">
+                        <p className="max-w-[56px] truncate text-[10px] font-black text-white sm:max-w-[105px] sm:text-xs [@media(max-height:540px)]:text-[9.5px]">
                           {p1Id === viewerId ? "You" : p1?.name ?? "P1"}
                         </p>
-                        <p className="text-[9px] font-bold text-cyan-300">
+                        <p className="text-[8.5px] font-bold text-cyan-300 [@media(max-height:540px)]:hidden sm:text-[9px]">
                           {state.arsenalCounts[p1Id] ?? 0} shells
                         </p>
                       </div>
-                      <span className="text-base font-black tabular-nums text-white drop-shadow sm:text-xl">
+                      <span className="text-sm font-black tabular-nums text-white drop-shadow sm:text-lg [@media(max-height:540px)]:text-xs">
                         {state.scores[p1Id] ?? 0}
                       </span>
                     </div>
 
-                    <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-2">
-                      <div className="flex items-center gap-1.5 rounded-full border border-indigo-400/45 bg-slate-950/85 px-2.5 py-1 shadow-lg backdrop-blur sm:gap-2.5 sm:px-3.5">
-                        <span className="rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-950">
-                          ULTRA
-                        </span>
-                        <span className="text-[11px] font-black tracking-wide text-white sm:text-xs">
-                          R{state.volleyNumber}/{state.totalVolleys}
-                          {isFinal2x ? " ⚡2×" : ""}
-                        </span>
-                        <span className="h-3 w-px bg-white/20" />
-                        <span className="text-[11px] font-black text-cyan-300 sm:text-xs">
-                          {state.wind === null
-                            ? state.windDirection > 0
-                              ? "➡ WIND"
-                              : state.windDirection < 0
-                                ? "⬅ WIND"
-                                : "CALM"
-                            : state.wind === 0
-                              ? "0 WIND"
-                              : state.wind > 0
-                                ? `${state.wind} ➡`
-                                : `⬅ ${Math.abs(state.wind)}`}
-                        </span>
+                    {(p1Turn || state.phase === "match_over") && (
+                      <div className="flex flex-wrap items-center gap-1 transition-all duration-300">
+                        {p1Turn && (
+                          <div className="origin-top-left scale-90 sm:scale-100">
+                            <TurnTimer
+                              turnDeadline={turnDeadline}
+                              pausedRemainingMs={null}
+                              isPlaying={state.phase !== "match_over"}
+                            />
+                          </div>
+                        )}
+                        {roundWindBadge}
                       </div>
-                      <div className="hidden sm:block">
-                        <TurnTimer
-                          turnDeadline={turnDeadline}
-                          pausedRemainingMs={null}
-                          isPlaying={state.phase !== "match_over"}
-                        />
-                      </div>
-                    </div>
+                    )}
+                  </div>
 
+                  {/* Right Player Column (Compact Pill + Dynamic Timer/Round when active) */}
+                  <div className="flex flex-col items-end gap-1">
                     <div
-                      className={`pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border-2 bg-gradient-to-l from-rose-950/90 via-pink-950/85 to-slate-900/90 py-1 pl-2.5 pr-1 shadow-lg backdrop-blur sm:gap-2.5 sm:pl-4 sm:pr-1.5 transition ${
+                      className={`pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full border-2 bg-gradient-to-l from-rose-950/90 via-pink-950/85 to-slate-900/90 py-0.5 pl-2 pr-0.5 shadow-lg backdrop-blur transition-all duration-300 sm:gap-2 sm:py-1 sm:pl-3 sm:pr-1.5 [@media(max-height:540px)]:gap-1 [@media(max-height:540px)]:py-0.5 [@media(max-height:540px)]:pl-1.5 ${
                         p2Turn
                           ? "border-rose-400 shadow-[0_0_16px_rgba(244,63,94,0.5)]"
                           : "border-rose-500/35"
                       }`}
                     >
-                      <span className="text-base font-black tabular-nums text-white drop-shadow sm:text-xl">
+                      <span className="text-sm font-black tabular-nums text-white drop-shadow sm:text-lg [@media(max-height:540px)]:text-xs">
                         {state.scores[p2Id] ?? 0}
                       </span>
                       <div className="min-w-0 text-right leading-tight">
-                        <p className="max-w-[74px] truncate text-[11px] font-black text-white sm:max-w-[120px] sm:text-xs">
+                        <p className="max-w-[56px] truncate text-[10px] font-black text-white sm:max-w-[105px] sm:text-xs [@media(max-height:540px)]:text-[9.5px]">
                           {p2Id === viewerId ? "You" : p2?.name ?? "Bot 1"}
                         </p>
-                        <p className="text-[9px] font-bold text-rose-300">
+                        <p className="text-[8.5px] font-bold text-rose-300 [@media(max-height:540px)]:hidden sm:text-[9px]">
                           {state.arsenalCounts[p2Id] ?? 0} shells
                         </p>
                       </div>
-                      <GamePlayerAvatar
-                        name={p2Id === viewerId ? "You" : p2?.name ?? "P2"}
-                        avatarUrl={resolvePlayerAvatarUrl(p2Id, viewerId, viewerAvatarUrl, players)}
-                        isActive={p2Turn}
-                        isWinner={state.winnerIds.includes(p2Id)}
-                        isSpeaking={voiceSpeakingIds.includes(p2Id)}
-                        voiceState={resolveAvatarVoiceState(p2Id, voicePeerIds, voiceMutedIds)}
-                        size="sm"
-                        hideName
-                      />
+                      <div className="[@media(max-height:540px)]:scale-90">
+                        <GamePlayerAvatar
+                          name={p2Id === viewerId ? "You" : p2?.name ?? "P2"}
+                          avatarUrl={resolvePlayerAvatarUrl(p2Id, viewerId, viewerAvatarUrl, players)}
+                          isActive={p2Turn}
+                          isWinner={state.winnerIds.includes(p2Id)}
+                          isSpeaking={voiceSpeakingIds.includes(p2Id)}
+                          voiceState={resolveAvatarVoiceState(p2Id, voicePeerIds, voiceMutedIds)}
+                          size="sm"
+                          hideName
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <div className="sm:hidden">
-                      <TurnTimer
-                        turnDeadline={turnDeadline}
-                        pausedRemainingMs={null}
-                        isPlaying={state.phase !== "match_over"}
-                      />
-                    </div>
-                    {(showAimHud || isPlayingShot || turnNotice) && !shotOutcomeBanner && (
-                      <span
-                        className={`rounded-full border px-3 py-0.5 text-[10.5px] font-black backdrop-blur transition-all duration-500 ${
-                          turnNotice?.isMine
-                            ? "border-emerald-300/75 bg-emerald-950/90 text-emerald-200 shadow-[0_0_16px_rgba(52,211,153,0.45)]"
-                            : isPlayingShot
-                              ? "border-amber-300/55 bg-slate-950/90 text-amber-200"
-                              : "border-white/15 bg-slate-950/80 text-cyan-100"
-                        }`}
-                      >
-                        {isPlayingShot
-                          ? `🚀 ${POCKET_WEAPONS[state.lastShotReplay?.weaponId ?? "single_shot"]?.name ?? "Shell"} in flight...`
-                          : turnNotice
-                            ? turnNotice.text
-                            : state.lastEvent}
-                      </span>
-                    )}
-                    {isBuried && (
-                      <span className="rounded-full bg-amber-500/90 px-2 py-0.5 text-[10px] font-black text-slate-950">
-                        ⚠ BURIED (-20%)
-                      </span>
+                    {p2Turn && (
+                      <div className="flex flex-wrap items-center justify-end gap-1 transition-all duration-300">
+                        {roundWindBadge}
+                        <div className="origin-top-right scale-90 sm:scale-100">
+                          <TurnTimer
+                            turnDeadline={turnDeadline}
+                            pausedRemainingMs={null}
+                            isPlaying={state.phase !== "match_over"}
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
-                </>
+                </div>
               );
             })()}
           </div>
 
+          {/* Bottom-Edge Unobtrusive Status / Turn Notice / Shot Outcome Strip (leaves top-middle sky empty) */}
+          {((showAimHud || isPlayingShot || turnNotice || isBuried) && !shotOutcomeBanner) && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-1.5 z-20 flex flex-wrap items-center justify-center gap-1.5 px-2">
+              <span
+                className={`rounded-full border px-3 py-0.5 text-[10px] font-black backdrop-blur transition-all duration-500 ${
+                  turnNotice?.isMine
+                    ? "border-emerald-300/75 bg-emerald-950/90 text-emerald-200 shadow-[0_0_16px_rgba(52,211,153,0.45)]"
+                    : isPlayingShot
+                      ? "border-amber-300/55 bg-slate-950/90 text-amber-200"
+                      : "border-white/15 bg-slate-950/80 text-cyan-100"
+                }`}
+              >
+                {isPlayingShot
+                  ? `🚀 ${POCKET_WEAPONS[state.lastShotReplay?.weaponId ?? "single_shot"]?.name ?? "Shell"} in flight...`
+                  : turnNotice
+                    ? turnNotice.text
+                    : state.lastEvent}
+              </span>
+              {isBuried && (
+                <span className="rounded-full bg-amber-500/95 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  ⚠ BURIED (-20%)
+                </span>
+              )}
+            </div>
+          )}
+
           {shotOutcomeBanner && (
-            <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-3 sm:top-16">
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center px-3">
               <div
                 style={{ borderColor: shotOutcomeBanner.color, color: shotOutcomeBanner.color }}
-                className="animate-bounce rounded-2xl border-2 bg-slate-950/92 px-4 py-1.5 text-center text-xs font-black tracking-wide shadow-[0_0_28px_rgba(0,0,0,0.75)] backdrop-blur-md sm:text-sm"
+                className="animate-bounce rounded-2xl border-2 bg-slate-950/92 px-4 py-1 text-center text-xs font-black tracking-wide shadow-[0_0_28px_rgba(0,0,0,0.75)] backdrop-blur-md sm:text-sm"
               >
                 {shotOutcomeBanner.text}
               </div>
