@@ -415,17 +415,24 @@ export function ScribbleBoard({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     playSound("select");
                     setBrushColor("#FFFDF9");
+                    setBrushSize(22);
                   }}
-                  className="rounded-xl bg-[#34145B] p-1.5 text-white active:scale-95 sm:p-2"
+                  className={`flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border-2 px-2.5 text-xs font-extrabold text-white shadow-md active:scale-95 sm:h-11 sm:px-3 ${
+                    brushColor === "#FFFDF9"
+                      ? "border-[#FFD43B] bg-[#5B21B6]"
+                      : "border-white/20 bg-[#34145B] hover:border-white/40"
+                  }`}
                   title="Eraser"
+                  aria-label="Eraser"
                 >
-                  <Eraser className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <Eraser className="h-5 w-5 shrink-0" />
+                  <span className="hidden sm:inline">Erase</span>
                 </button>
                 <button
                   type="button"
@@ -433,10 +440,12 @@ export function ScribbleBoard({
                     playSound("move");
                     sendGameAction({ type: "undo_stroke" });
                   }}
-                  className="rounded-xl bg-[#34145B] p-1.5 text-white active:scale-95 sm:p-2"
+                  className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-[#34145B] px-2.5 text-xs font-extrabold text-white shadow-md hover:border-white/40 active:scale-95 sm:h-11 sm:px-3"
                   title="Undo stroke"
+                  aria-label="Undo stroke"
                 >
-                  <Undo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <Undo2 className="h-5 w-5 shrink-0" />
+                  <span className="hidden sm:inline">Undo</span>
                 </button>
                 <button
                   type="button"
@@ -444,10 +453,12 @@ export function ScribbleBoard({
                     playSound("move");
                     sendGameAction({ type: "clear_canvas" });
                   }}
-                  className="rounded-xl bg-[#FF304D]/80 p-1.5 text-white active:scale-95 sm:p-2"
-                  title="Clear canvas"
+                  className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border-2 border-rose-300/45 bg-[#FF304D]/90 px-2.5 text-xs font-extrabold text-white shadow-md hover:bg-[#FF304D] active:scale-95 sm:h-11 sm:px-3"
+                  title="Delete all"
+                  aria-label="Delete all"
                 >
-                  <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <Trash2 className="h-5 w-5 shrink-0" />
+                  <span className="hidden sm:inline">Delete</span>
                 </button>
               </div>
             </div>

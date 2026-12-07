@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Eraser, Trash2, Undo2 } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { GarticPublicState, GarticStroke } from "@shared/games/gartic/types";
@@ -332,16 +333,51 @@ export function GarticBoard({
                       </button>
                     ))}
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("select");
+                        setColor("#FFFFFF");
+                        setBrushSize(14);
+                      }}
+                      className={`flex h-9 min-w-9 items-center justify-center gap-1 rounded-xl border-2 px-2.5 text-xs font-extrabold text-white active:scale-95 sm:h-10 sm:px-3 ${
+                        color === "#FFFFFF"
+                          ? "border-amber-300 bg-fuchsia-700"
+                          : "border-white/20 bg-slate-800 hover:border-white/40"
+                      }`}
+                      title="Eraser"
+                      aria-label="Eraser"
+                    >
+                      <Eraser className="h-4.5 w-4.5 shrink-0" />
+                      <span className="hidden sm:inline">Erase</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={strokes.length === 0}
+                      onClick={() => {
+                        playSound("move");
+                        setStrokes((prev) => prev.slice(0, -1));
+                      }}
+                      className="flex h-9 min-w-9 items-center justify-center gap-1 rounded-xl border-2 border-white/20 bg-slate-800 px-2.5 text-xs font-extrabold text-slate-100 hover:border-white/40 active:scale-95 disabled:opacity-40 sm:h-10 sm:px-3"
+                      title="Undo stroke"
+                      aria-label="Undo stroke"
+                    >
+                      <Undo2 className="h-4.5 w-4.5 shrink-0" />
+                      <span className="hidden sm:inline">Undo</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         playSound("move");
                         setStrokes([]);
                       }}
-                      className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-200"
+                      className="flex h-9 min-w-9 items-center justify-center gap-1 rounded-xl border-2 border-rose-300/40 bg-rose-600/90 px-2.5 text-xs font-extrabold text-white hover:bg-rose-600 active:scale-95 sm:h-10 sm:px-3"
+                      title="Delete all"
+                      aria-label="Delete all"
                     >
-                      Clear
+                      <Trash2 className="h-4.5 w-4.5 shrink-0" />
+                      <span className="hidden sm:inline">Delete</span>
                     </button>
                     <button
                       type="button"
@@ -351,9 +387,9 @@ export function GarticBoard({
                         triggerHaptic(10);
                         sendGameAction({ type: "submit_drawing", strokes });
                       }}
-                      className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-black text-slate-950 disabled:opacity-40"
+                      className="h-9 rounded-xl bg-emerald-500 px-3.5 text-xs font-black text-slate-950 active:scale-95 disabled:opacity-40 sm:h-10"
                     >
-                      Submit Drawing
+                      Submit
                     </button>
                   </div>
                 </div>
