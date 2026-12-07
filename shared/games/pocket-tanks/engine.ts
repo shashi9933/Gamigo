@@ -184,8 +184,9 @@ export const pocketTanksModule: GameModule<
     );
 
     const terrain = generateProceduralTerrain(normalizedConfig.terrainPreset);
-    const x1 = 105 + cryptoRandomInt(60);
-    const x2 = 885 + cryptoRandomInt(60);
+    // Closer tactical battle spacing (~470-570px gap) with room to retreat & maneuver
+    const x1 = 235 + cryptoRandomInt(55);
+    const x2 = 755 + cryptoRandomInt(55);
 
     const arsenals: Record<string, PocketWeaponId[]> = isAllWeapons
       ? {
@@ -493,7 +494,7 @@ export const pocketTanksModule: GameModule<
 
       // Feats & Trick-Shot Badges
       let myFeats = [...(state.featsByPlayer[playerId] ?? [])];
-      if (shotDmg > 0 && distBetween > 650 && !sim.bouncedOffWall) {
+      if (shotDmg > 0 && distBetween > 475 && !sim.bouncedOffWall) {
         myFeats = addFeat(myFeats, "🎯 Sniper Elite");
       }
       if (sim.buryBonus > 0) {
@@ -523,6 +524,7 @@ export const pocketTanksModule: GameModule<
         tankXsBefore: { ...state.tankX },
         tankXsAfter: { ...sim.tankXAfter },
         terrainBefore: terrainSnapshot,
+        flightSteps: sim.totalSteps,
         lastHitTotalDamage: shotDmg,
         buryBonus: sim.buryBonus,
         selfDamage: sim.selfDamageTotal,
@@ -675,7 +677,7 @@ export const pocketTanksModule: GameModule<
     const candidateAngles = facingRight
       ? [32, 42, 52, 62, 70, 76]
       : [148, 138, 128, 118, 110, 104];
-    const candidatePowers = [48, 66, 84];
+    const candidatePowers = [36, 52, 68, 84];
 
     for (const ang of candidateAngles) {
       for (const pwr of candidatePowers) {
@@ -712,8 +714,14 @@ export const pocketTanksModule: GameModule<
     };
   },
 
-  getBotDelayMs: (state) =>
-    state.phase === "draft" ? 900 : state.lastShotReplay ? 2600 : 1800,
+  getBotDelayMs: (state) => {
+    if (state.phase === "draft") return 1400;
+    if (state.lastShotReplay) {
+      const flightMs = Math.round(((state.lastShotReplay.flightSteps ?? 90) / 60) * 1000);
+      return Math.min(7200, Math.max(3600, flightMs + 2200));
+    }
+    return 2000;
+  },
   getActiveTurnPlayerIds: (state) => {
     if (state.phase === "match_over") return [];
     const id = state.playerOrder[state.currentTurnIndex];

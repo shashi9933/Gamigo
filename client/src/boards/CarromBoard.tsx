@@ -60,6 +60,7 @@ export function CarromBoard({
     const shot = state.lastShot;
     if (!shot || shot.seq === prevSeqRef.current) return;
     prevSeqRef.current = shot.seq;
+    playSound("whoosh");
     playSound("wood_tap");
 
     if (shot.frames.length === 0) {
@@ -73,10 +74,10 @@ export function CarromBoard({
       if (idx >= shot.frames.length) {
         setAnimFrame(null);
         if (shot.pocketedIds.length > 0) {
-          playSound("chip");
+          playSound("score");
         }
         if (state.phase === "match_over") {
-          playSound("win");
+          playSound(state.winnerIds.includes(viewerId) ? "win" : "loss");
           triggerHaptic([15, 25, 20]);
         }
         return;
@@ -90,7 +91,7 @@ export function CarromBoard({
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [state.lastShot, state.phase]);
+  }, [state.lastShot, state.phase, state.winnerIds, viewerId]);
 
   const toVisual = (bx: number, by: number): [number, number] =>
     amP1 ? [100 - bx, 100 - by] : [bx, by];

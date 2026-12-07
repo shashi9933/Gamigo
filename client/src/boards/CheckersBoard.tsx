@@ -47,6 +47,9 @@ export function CheckersBoard({
   const boardTheme = getBoardTheme(boardThemeId);
   const [selected, setSelected] = useState<[number, number] | null>(state.chainPiece);
   const prevEventRef = useRef<string>(state.lastEvent);
+  const prevCapturesRef = useRef<number>(
+    Object.values(state.captures ?? {}).reduce((a, b) => a + b, 0)
+  );
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -81,15 +84,21 @@ export function CheckersBoard({
 
   useEffect(() => {
     setSelected(state.chainPiece);
+    const totalCaptures = Object.values(state.captures ?? {}).reduce((a, b) => a + b, 0);
     if (state.lastEvent !== prevEventRef.current) {
       prevEventRef.current = state.lastEvent;
-      playSound("wood_tap");
+      if (totalCaptures > prevCapturesRef.current) {
+        playSound("capture");
+      } else {
+        playSound("wood_tap");
+      }
     }
+    prevCapturesRef.current = totalCaptures;
     if (state.phase === "match_over" && state.winnerId) {
-      playSound("win");
+      playSound(state.winnerId === viewerId ? "win" : "loss");
       triggerHaptic([15, 25, 20]);
     }
-  }, [state.chainPiece, state.lastEvent, state.phase, state.winnerId]);
+  }, [state.chainPiece, state.lastEvent, state.captures, state.phase, state.winnerId, viewerId]);
 
   const p0Id = state.playerOrder[0];
   const p1Id = state.playerOrder[1];
@@ -110,6 +119,7 @@ export function CheckersBoard({
       return;
     }
     if (movableFromSet.has(key)) {
+      playSound("select");
       triggerHaptic(6);
       setSelected([r, c]);
       return;

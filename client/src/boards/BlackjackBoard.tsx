@@ -70,13 +70,19 @@ export function BlackjackBoard({
 
   useEffect(() => {
     if (state.phase === "round_over" && prevPhaseRef.current === "playing") {
-      playSound(mySeat?.outcome === "win" || mySeat?.outcome === "blackjack" ? "win" : "card");
+      if (mySeat?.outcome === "win" || mySeat?.outcome === "blackjack") {
+        playSound("win");
+      } else if (mySeat?.outcome === "push") {
+        playSound("draw");
+      } else {
+        playSound("loss");
+      }
     }
-    if (state.phase === "match_over") {
-      playSound("win");
+    if (state.phase === "match_over" && prevPhaseRef.current !== "match_over") {
+      playSound(state.matchWinnerIds.includes(viewerId) ? "win" : "loss");
     }
     prevPhaseRef.current = state.phase;
-  }, [state.phase, mySeat?.outcome]);
+  }, [state.phase, mySeat?.outcome, state.matchWinnerIds, viewerId]);
 
   const seats = computeOvalSeats(state.playerOrder, viewerId, {
     rx: 44,

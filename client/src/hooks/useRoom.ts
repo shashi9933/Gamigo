@@ -14,6 +14,11 @@ import type { GuestProfile } from "../utils/profile";
 import { syncPlayerAvatarCache } from "../components/gameplay/shared/avatarMap";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { playSoundEmote } from "../utils/soundEmotes";
+import {
+  playActionDispatchSound,
+  playClientMessageSound,
+  processRoomSnapshotAudio
+} from "../utils/gameAudioCue";
 
 export interface VoiceSignalEvent {
   fromId: string;
@@ -228,6 +233,7 @@ export function useRoom(
   }, [roomCode]);
 
   const send = useCallback((msg: ClientMessage) => {
+    playClientMessageSound(msg);
     const ws = socketRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       if (
@@ -258,6 +264,7 @@ export function useRoom(
 
   const sendGameAction = useCallback(
     (action: Record<string, unknown>) => {
+      playActionDispatchSound(snapshotRef.current?.selectedGame, action);
       send({ type: "game_action", action });
     },
     [send]
@@ -404,7 +411,9 @@ export function useRoom(
           chat: mergedChat
         };
 
+        const prevSnapshot = snapshotRef.current;
         syncPlayerAvatarCache(mergedSnapshot.players);
+        processRoomSnapshotAudio(prevSnapshot, mergedSnapshot);
         setSnapshot(mergedSnapshot);
         setChatMessages(mergedChat);
         scheduleCacheSave();
@@ -417,6 +426,8 @@ export function useRoom(
       } else if (msg.type === "reaction") {
         if (msg.reaction.soundId) {
           playSoundEmote(msg.reaction.soundId);
+        } else {
+          playSound("reaction");
         }
         setReactions((prev) => [...prev.slice(-12), msg.reaction]);
         setTimeout(() => {

@@ -97,13 +97,22 @@ export function ChessBoard({
     setPromoMove(null);
     if (state.pgnMoves.length > prevMovesLenRef.current) {
       prevMovesLenRef.current = state.pgnMoves.length;
-      playSound("wood_tap");
+      const lastSan = state.pgnMoves[state.pgnMoves.length - 1] ?? "";
+      if (lastSan.includes("+") || lastSan.includes("#")) {
+        playSound("uno");
+      } else if (lastSan.includes("x")) {
+        playSound("capture");
+      } else {
+        playSound("wood_tap");
+      }
     }
     if (state.phase === "match_over") {
-      playSound("win");
+      const won = state.winnerIds.includes(viewerId);
+      const draw = state.winnerIds.length !== 1;
+      playSound(won ? "win" : draw ? "draw" : "loss");
       triggerHaptic([15, 25, 20]);
     }
-  }, [state.pgnMoves.length, state.phase, state.fen]);
+  }, [state.pgnMoves, state.pgnMoves.length, state.phase, state.fen, state.winnerIds, viewerId]);
 
   const p0Id = state.playerOrder[0];
   const p1Id = state.playerOrder[1];
@@ -132,6 +141,7 @@ export function ChessBoard({
     }
 
     if (piece && piece.color === myColor) {
+      playSound("select");
       triggerHaptic(6);
       setSelectedSq(selectedSq === sq ? null : sq);
       return;

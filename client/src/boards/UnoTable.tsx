@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
 import type { UnoCard, UnoColor, UnoPublicState } from "@shared/games/uno/types";
@@ -83,6 +83,36 @@ export function UnoTable({
   const isMyTurn = state.phase === "playing" && currentTurnId === viewerId;
   const highContrast = theme === "high-contrast";
 
+  const prevTopCardIdRef = useRef(state.topCard.id);
+  const prevPendingDrawRef = useRef(state.pendingDrawCount);
+  const prevPhaseRef = useRef(state.phase);
+
+  useEffect(() => {
+    if (state.pendingDrawCount > prevPendingDrawRef.current) {
+      playSound("penalty");
+    } else if (state.topCard.id !== prevTopCardIdRef.current) {
+      playSound("card");
+    }
+    if (
+      (state.phase === "round_over" || state.phase === "match_over") &&
+      prevPhaseRef.current === "playing"
+    ) {
+      const iWon = state.matchWinnerId === viewerId || state.roundWinnerId === viewerId;
+      playSound(iWon ? "win" : "loss");
+      triggerHaptic([15, 25, 20]);
+    }
+    prevTopCardIdRef.current = state.topCard.id;
+    prevPendingDrawRef.current = state.pendingDrawCount;
+    prevPhaseRef.current = state.phase;
+  }, [
+    state.topCard.id,
+    state.pendingDrawCount,
+    state.phase,
+    state.matchWinnerId,
+    state.roundWinnerId,
+    viewerId
+  ]);
+
   const canJumpInCard = (card: UnoCard) =>
     state.phase === "playing" &&
     state.config.jumpInRule &&
@@ -130,6 +160,7 @@ export function UnoTable({
 
     if (selectedCardId !== card.id) {
       setSelectedCardId(card.id);
+      playSound("select");
       triggerHaptic(8);
       return;
     }

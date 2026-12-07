@@ -2,9 +2,14 @@ let audioCtx: AudioContext | null = null;
 let soundEnabledGlobal = true;
 let hapticsEnabledGlobal = true;
 let listenersBound = false;
+const lastPlayedAt = new Map<string, number>();
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabledGlobal = enabled;
+}
+
+export function isSoundEnabled(): boolean {
+  return soundEnabledGlobal;
 }
 
 export function setHapticsEnabled(enabled: boolean): void {
@@ -69,135 +74,234 @@ export type SoundEffect =
   | "invite"
   | "uno"
   | "win"
+  | "loss"
+  | "draw"
   | "error"
   | "night"
   | "dawn"
   | "howl"
-  | "gavel";
+  | "gavel"
+  | "select"
+  | "move"
+  | "capture"
+  | "explosion"
+  | "splash"
+  | "hit"
+  | "miss"
+  | "penalty"
+  | "score"
+  | "reaction"
+  | "start"
+  | "ready"
+  | "tank_move"
+  | "whoosh";
+
+export function playNoiseBurst(
+  ctx: AudioContext,
+  options: {
+    delay?: number;
+    duration: number;
+    filterType?: BiquadFilterType;
+    freqStart: number;
+    freqEnd?: number;
+    q?: number;
+    gainPeak: number;
+  }
+): void {
+  const delay = options.delay ?? 0;
+  const dur = Math.max(0.02, options.duration);
+  const count = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buffer = ctx.createBuffer(1, count, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < count; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const t0 = ctx.currentTime + delay;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = options.filterType ?? "bandpass";
+  filter.frequency.setValueAtTime(Math.max(40, options.freqStart), t0);
+  if (options.freqEnd !== undefined) {
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, options.freqEnd), t0 + dur);
+  }
+  filter.Q.setValueAtTime(options.q ?? 1.2, t0);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, t0);
+  gain.gain.linearRampToValueAtTime(options.gainPeak, t0 + Math.min(0.015, dur * 0.2));
+  gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(t0);
+  src.stop(t0 + dur + 0.015);
+}
+
+export function playTone(
+  ctx: AudioContext,
+  options: {
+    delay?: number;
+    duration: number;
+    type?: OscillatorType;
+    freqStart: number;
+    freqEnd?: number;
+    gainPeak: number;
+  }
+): void {
+  const delay = options.delay ?? 0;
+  const dur = Math.max(0.02, options.duration);
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = options.type ?? "sine";
+  osc.frequency.setValueAtTime(Math.max(25, options.freqStart), t0);
+  if (options.freqEnd !== undefined) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(25, options.freqEnd), t0 + dur);
+  }
+  gain.gain.setValueAtTime(0.0008, t0);
+  gain.gain.linearRampToValueAtTime(options.gainPeak, t0 + Math.min(0.012, dur * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.015);
+}
 
 export function playSound(effect: SoundEffect): void {
   try {
+    const nowPerf = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const minGapMs = effect === "tick" || effect === "tick_urgent" ? 200 : 55;
+    const prev = lastPlayedAt.get(effect) ?? 0;
+    if (nowPerf - prev < minGapMs) return;
+    lastPlayedAt.set(effect, nowPerf);
+
     const ctx = getAudioContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
 
     switch (effect) {
       case "card":
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(340, now);
-        osc.frequency.exponentialRampToValueAtTime(160, now + 0.06);
-        gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-        osc.start(now);
-        osc.stop(now + 0.075);
+        playNoiseBurst(ctx, { duration: 0.06, filterType: "highpass", freqStart: 1800, freqEnd: 900, gainPeak: 0.08 });
+        playTone(ctx, { duration: 0.065, type: "triangle", freqStart: 360, freqEnd: 175, gainPeak: 0.12 });
         break;
       case "chip":
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(1450, now);
-        osc.frequency.exponentialRampToValueAtTime(980, now + 0.06);
-        gain.gain.setValueAtTime(0.1, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-        osc.start(now);
-        osc.stop(now + 0.075);
+        playTone(ctx, { duration: 0.055, type: "sine", freqStart: 1620, freqEnd: 1080, gainPeak: 0.1 });
+        playTone(ctx, { delay: 0.028, duration: 0.055, type: "triangle", freqStart: 2240, freqEnd: 1450, gainPeak: 0.05 });
         break;
       case "tile":
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(680, now + 0.05);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-        osc.start(now);
-        osc.stop(now + 0.065);
+        playTone(ctx, { duration: 0.055, type: "sine", freqStart: 540, freqEnd: 740, gainPeak: 0.09 });
         break;
-      case "wood_tap": {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(255, now);
-        osc.frequency.exponentialRampToValueAtTime(118, now + 0.038);
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.044);
-        osc.start(now);
-        osc.stop(now + 0.048);
-
-        const knockOsc = ctx.createOscillator();
-        const knockGain = ctx.createGain();
-        knockOsc.type = "sine";
-        knockOsc.frequency.setValueAtTime(690, now);
-        knockOsc.frequency.exponentialRampToValueAtTime(320, now + 0.022);
-        knockGain.gain.setValueAtTime(0.055, now);
-        knockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
-        knockOsc.connect(knockGain);
-        knockGain.connect(ctx.destination);
-        knockOsc.start(now);
-        knockOsc.stop(now + 0.03);
+      case "select":
+        playTone(ctx, { duration: 0.04, type: "sine", freqStart: 660, freqEnd: 880, gainPeak: 0.065 });
         break;
-      }
+      case "move":
+        playTone(ctx, { duration: 0.055, type: "triangle", freqStart: 310, freqEnd: 420, gainPeak: 0.08 });
+        break;
+      case "wood_tap":
+        playTone(ctx, { duration: 0.045, type: "triangle", freqStart: 260, freqEnd: 118, gainPeak: 0.13 });
+        playTone(ctx, { duration: 0.026, type: "sine", freqStart: 690, freqEnd: 320, gainPeak: 0.06 });
+        break;
+      case "capture":
+        playNoiseBurst(ctx, { duration: 0.08, filterType: "bandpass", freqStart: 1100, freqEnd: 420, gainPeak: 0.12 });
+        playTone(ctx, { duration: 0.09, type: "triangle", freqStart: 420, freqEnd: 150, gainPeak: 0.16 });
+        playTone(ctx, { delay: 0.045, duration: 0.11, type: "sine", freqStart: 640, freqEnd: 920, gainPeak: 0.09 });
+        break;
+      case "explosion":
+        playNoiseBurst(ctx, { duration: 0.42, filterType: "lowpass", freqStart: 1200, freqEnd: 140, gainPeak: 0.28 });
+        playTone(ctx, { duration: 0.34, type: "sine", freqStart: 135, freqEnd: 34, gainPeak: 0.28 });
+        playTone(ctx, { duration: 0.18, type: "sawtooth", freqStart: 190, freqEnd: 52, gainPeak: 0.11 });
+        break;
+      case "splash":
+        playNoiseBurst(ctx, { duration: 0.26, filterType: "bandpass", freqStart: 1600, freqEnd: 420, q: 1.5, gainPeak: 0.18 });
+        playTone(ctx, { duration: 0.14, type: "sine", freqStart: 380, freqEnd: 150, gainPeak: 0.08 });
+        break;
+      case "hit":
+        playNoiseBurst(ctx, { duration: 0.16, filterType: "bandpass", freqStart: 1400, freqEnd: 360, gainPeak: 0.18 });
+        playTone(ctx, { duration: 0.15, type: "triangle", freqStart: 220, freqEnd: 65, gainPeak: 0.2 });
+        playTone(ctx, { delay: 0.03, duration: 0.12, type: "sine", freqStart: 780, freqEnd: 520, gainPeak: 0.09 });
+        break;
+      case "miss":
+        playNoiseBurst(ctx, { duration: 0.14, filterType: "bandpass", freqStart: 700, freqEnd: 260, q: 2.0, gainPeak: 0.08 });
+        playTone(ctx, { duration: 0.1, type: "sine", freqStart: 310, freqEnd: 190, gainPeak: 0.05 });
+        break;
+      case "penalty":
+        playTone(ctx, { duration: 0.12, type: "sawtooth", freqStart: 420, freqEnd: 320, gainPeak: 0.09 });
+        playTone(ctx, { delay: 0.1, duration: 0.16, type: "sawtooth", freqStart: 310, freqEnd: 185, gainPeak: 0.09 });
+        break;
+      case "score":
+        playTone(ctx, { duration: 0.09, type: "triangle", freqStart: 659.25, freqEnd: 783.99, gainPeak: 0.11 });
+        playTone(ctx, { delay: 0.07, duration: 0.14, type: "sine", freqStart: 987.77, freqEnd: 1174.66, gainPeak: 0.1 });
+        break;
+      case "whoosh":
+        playNoiseBurst(ctx, { duration: 0.16, filterType: "bandpass", freqStart: 520, freqEnd: 1850, q: 1.8, gainPeak: 0.1 });
+        break;
+      case "tank_move":
+        playNoiseBurst(ctx, { duration: 0.18, filterType: "lowpass", freqStart: 360, freqEnd: 210, gainPeak: 0.12 });
+        playTone(ctx, { duration: 0.18, type: "sawtooth", freqStart: 76, freqEnd: 64, gainPeak: 0.07 });
+        playTone(ctx, { delay: 0.07, duration: 0.05, type: "triangle", freqStart: 155, freqEnd: 115, gainPeak: 0.06 });
+        playTone(ctx, { delay: 0.15, duration: 0.05, type: "triangle", freqStart: 145, freqEnd: 105, gainPeak: 0.06 });
+        break;
       case "tick":
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(640, now + 0.025);
-        gain.gain.setValueAtTime(0.04, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-        osc.start(now);
-        osc.stop(now + 0.035);
+        playTone(ctx, { duration: 0.032, type: "sine", freqStart: 880, freqEnd: 640, gainPeak: 0.04 });
         break;
       case "tick_urgent":
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(1180, now);
-        osc.frequency.exponentialRampToValueAtTime(860, now + 0.035);
-        gain.gain.setValueAtTime(0.06, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-        osc.start(now);
-        osc.stop(now + 0.05);
+        playTone(ctx, { duration: 0.042, type: "triangle", freqStart: 1180, freqEnd: 860, gainPeak: 0.065 });
         break;
       case "dice_roll": {
-        // Multi-tap wooden dice rattle followed by a soft table settle thud
-        osc.disconnect();
-        gain.disconnect();
         const clicks = [0, 0.14, 0.3, 0.5, 0.74, 1.04, 1.48];
         clicks.forEach((offset, idx) => {
-          const clickOsc = ctx.createOscillator();
-          const clickGain = ctx.createGain();
-          const t = now + offset;
           const isFinal = idx === clicks.length - 1;
-          clickOsc.type = isFinal ? "triangle" : "sine";
-          clickOsc.frequency.setValueAtTime(
-            isFinal ? 210 : 620 + (idx % 3) * 140,
-            t
-          );
-          clickOsc.frequency.exponentialRampToValueAtTime(isFinal ? 95 : 290, t + 0.045);
-          clickGain.gain.setValueAtTime(isFinal ? 0.14 : 0.065, t);
-          clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
-          clickOsc.connect(clickGain);
-          clickGain.connect(ctx.destination);
-          clickOsc.start(t);
-          clickOsc.stop(t + 0.06);
+          playTone(ctx, {
+            delay: offset,
+            duration: 0.055,
+            type: isFinal ? "triangle" : "sine",
+            freqStart: isFinal ? 210 : 620 + (idx % 3) * 140,
+            freqEnd: isFinal ? 95 : 290,
+            gainPeak: isFinal ? 0.14 : 0.065
+          });
         });
         break;
       }
       case "chat":
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(740, now);
-        osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.08);
-        gain.gain.setValueAtTime(0.06, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now);
-        osc.stop(now + 0.15);
+        playTone(ctx, { duration: 0.12, type: "sine", freqStart: 740, freqEnd: 1046.5, gainPeak: 0.06 });
         break;
-      case "turn":
+      case "reaction":
+        playTone(ctx, { duration: 0.08, type: "sine", freqStart: 620, freqEnd: 960, gainPeak: 0.08 });
+        playTone(ctx, { delay: 0.055, duration: 0.12, type: "triangle", freqStart: 960, freqEnd: 1320, gainPeak: 0.075 });
+        break;
+      case "ready":
+        playTone(ctx, { duration: 0.07, type: "sine", freqStart: 587.33, freqEnd: 783.99, gainPeak: 0.09 });
+        playTone(ctx, { delay: 0.06, duration: 0.11, type: "triangle", freqStart: 880, freqEnd: 1046.5, gainPeak: 0.08 });
+        break;
+      case "start":
+        playTone(ctx, { duration: 0.09, type: "triangle", freqStart: 523.25, gainPeak: 0.11 });
+        playTone(ctx, { delay: 0.08, duration: 0.1, type: "triangle", freqStart: 659.25, gainPeak: 0.11 });
+        playTone(ctx, { delay: 0.16, duration: 0.18, type: "triangle", freqStart: 1046.5, gainPeak: 0.13 });
+        break;
+      case "turn": {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
         osc.type = "sine";
         osc.frequency.setValueAtTime(587.33, now);
         osc.frequency.setValueAtTime(880, now + 0.08);
-        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.setValueAtTime(0.11, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         osc.start(now);
         osc.stop(now + 0.23);
         break;
+      }
       case "invite": {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
         osc.type = "triangle";
         osc.frequency.setValueAtTime(659.25, now);
         osc.frequency.setValueAtTime(880, now + 0.09);
@@ -208,53 +312,48 @@ export function playSound(effect: SoundEffect): void {
         osc.stop(now + 0.44);
         break;
       }
-      case "uno":
+      case "uno": {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
         osc.type = "square";
         osc.frequency.setValueAtTime(660, now);
         osc.frequency.setValueAtTime(990, now + 0.09);
-        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.setValueAtTime(0.09, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
         osc.start(now);
         osc.stop(now + 0.26);
         break;
+      }
       case "win":
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(523.25, now);
-        osc.frequency.setValueAtTime(659.25, now + 0.09);
-        osc.frequency.setValueAtTime(783.99, now + 0.18);
-        gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-        osc.start(now);
-        osc.stop(now + 0.42);
+        playTone(ctx, { duration: 0.11, type: "triangle", freqStart: 523.25, gainPeak: 0.13 });
+        playTone(ctx, { delay: 0.09, duration: 0.12, type: "triangle", freqStart: 659.25, gainPeak: 0.13 });
+        playTone(ctx, { delay: 0.18, duration: 0.26, type: "triangle", freqStart: 783.99, freqEnd: 1046.5, gainPeak: 0.15 });
+        break;
+      case "loss":
+        playTone(ctx, { duration: 0.14, type: "triangle", freqStart: 392, freqEnd: 349.23, gainPeak: 0.1 });
+        playTone(ctx, { delay: 0.13, duration: 0.24, type: "sine", freqStart: 311.13, freqEnd: 220, gainPeak: 0.11 });
+        break;
+      case "draw":
+        playTone(ctx, { duration: 0.14, type: "triangle", freqStart: 440, gainPeak: 0.09 });
+        playTone(ctx, { delay: 0.11, duration: 0.2, type: "triangle", freqStart: 523.25, gainPeak: 0.09 });
         break;
       case "error":
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.linearRampToValueAtTime(150, now + 0.12);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now);
-        osc.stop(now + 0.15);
+        playTone(ctx, { duration: 0.13, type: "sawtooth", freqStart: 220, freqEnd: 150, gainPeak: 0.08 });
         break;
       case "night":
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(329.63, now);
-        osc.frequency.exponentialRampToValueAtTime(220, now + 0.24);
-        gain.gain.setValueAtTime(0.07, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-        osc.start(now);
-        osc.stop(now + 0.27);
+        playTone(ctx, { duration: 0.25, type: "sine", freqStart: 329.63, freqEnd: 220, gainPeak: 0.07 });
         break;
       case "dawn":
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(523.25, now);
-        osc.frequency.setValueAtTime(783.99, now + 0.1);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-        osc.start(now);
-        osc.stop(now + 0.3);
+        playTone(ctx, { duration: 0.11, type: "triangle", freqStart: 523.25, gainPeak: 0.08 });
+        playTone(ctx, { delay: 0.1, duration: 0.2, type: "triangle", freqStart: 783.99, gainPeak: 0.08 });
         break;
-      case "howl":
+      case "howl": {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
         osc.type = "triangle";
         osc.frequency.setValueAtTime(230, now);
         osc.frequency.linearRampToValueAtTime(430, now + 0.16);
@@ -264,14 +363,9 @@ export function playSound(effect: SoundEffect): void {
         osc.start(now);
         osc.stop(now + 0.38);
         break;
+      }
       case "gavel":
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(190, now);
-        osc.frequency.exponentialRampToValueAtTime(115, now + 0.09);
-        gain.gain.setValueAtTime(0.11, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.13);
+        playTone(ctx, { duration: 0.11, type: "triangle", freqStart: 190, freqEnd: 115, gainPeak: 0.12 });
         break;
     }
   } catch {

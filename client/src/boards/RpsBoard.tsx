@@ -65,11 +65,13 @@ export function RpsBoard({
 
   useEffect(() => {
     if (state.phase !== "picking" && prevPhaseRef.current === "picking") {
-      playSound(state.roundWinnerIds.length > 0 ? "win" : "card");
+      const iWon = state.roundWinnerIds.includes(viewerId);
+      const isTie = state.roundWinnerIds.length === 0;
+      playSound(iWon ? "win" : isTie ? "draw" : "loss");
       triggerHaptic(18);
     }
     prevPhaseRef.current = state.phase;
-  }, [state.phase, state.roundWinnerIds.length]);
+  }, [state.phase, state.roundWinnerIds, viewerId]);
 
   const winnerId = state.matchWinnerIds[0] ?? state.roundWinnerIds[0] ?? null;
   const winnerPlayer = winnerId ? players.find((p) => p.id === winnerId) : null;

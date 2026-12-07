@@ -409,7 +409,7 @@ export function CallbreakBoard({
     if (key !== prevTrickKeyRef.current && state.currentTrick.length === 0) {
       prevTrickKeyRef.current = key;
       setHeldLastTrick(lt);
-      playSound("win");
+      playSound(lt.winnerId === viewerId ? "score" : "card");
       triggerHaptic([12, 18]);
 
       if (holdTimerRef.current !== null) {
@@ -430,15 +430,15 @@ export function CallbreakBoard({
       }
     }
     prevTrickPlayCountRef.current = state.currentTrick.length;
-  }, [state.lastTrick, state.currentTrick.length, state.round]);
+  }, [state.lastTrick, state.currentTrick.length, state.round, viewerId]);
 
   useEffect(() => {
     if (state.phase === "match_over" && prevPhaseRef.current !== "match_over") {
-      playSound("win");
+      playSound(state.winnerIds?.includes(viewerId) ? "win" : "loss");
       triggerHaptic([15, 25, 20]);
     }
     prevPhaseRef.current = state.phase;
-  }, [state.phase]);
+  }, [state.phase, state.winnerIds, viewerId]);
 
   const isPortrait = rootSize.h > rootSize.w * 1.05;
   const isShortLandscape = !isPortrait && rootSize.h <= 460;

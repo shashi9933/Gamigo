@@ -30,6 +30,7 @@ import type {
 } from "@shared/protocol";
 import type { VoiceChatController } from "../hooks/useVoiceChat";
 import { useFriends } from "../hooks/useFriends";
+import { playSound } from "../utils/sound";
 import { SOUND_EMOTES } from "../utils/soundEmotes";
 
 const PRESET_BANTER = ["Nice move!", "Hurry up 👀", "GG!", "Bluffing! 🤨", "No way!"];
@@ -774,7 +775,10 @@ export function ChatDrawer({
               {PRESET_BANTER.map((phrase) => (
                 <button
                   key={phrase}
-                  onClick={() => send({ type: "chat", text: phrase })}
+                  onClick={() => {
+                    playSound("chat");
+                    send({ type: "chat", text: phrase });
+                  }}
                   className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium active:scale-95"
                 >
                   {phrase}

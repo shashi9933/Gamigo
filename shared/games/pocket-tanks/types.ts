@@ -114,6 +114,7 @@ export interface PocketShotReplay {
   tankXsBefore: Record<string, number>;
   tankXsAfter?: Record<string, number>;
   terrainBefore?: number[]; // Optional snapshot for "Replay Best Shot"
+  flightSteps?: number;
   lastHitTotalDamage: number;
   buryBonus: number;
   selfDamage: number;

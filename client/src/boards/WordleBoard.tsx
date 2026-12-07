@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Share2, ShieldAlert } from "lucide-react";
 import type { Player } from "@shared/engine";
 import type { ClientMessage } from "@shared/protocol";
@@ -71,14 +71,36 @@ export function WordleBoard({
     state.setterId !== viewerId &&
     isMyCoopTurn;
 
+  const prevGuessesLenRef = useRef(myGuesses.length);
+  const prevSolvedRef = useRef(Boolean(myState?.solved));
+  const prevFailedRef = useRef(Boolean(myState?.failed));
+
   useEffect(() => {
     setDraft("");
   }, [state.roundNumber, myGuesses.length]);
+
+  useEffect(() => {
+    if (myState?.solved && !prevSolvedRef.current) {
+      playSound("win");
+      triggerHaptic([15, 25, 20]);
+    } else if (myState?.failed && !prevFailedRef.current) {
+      playSound("loss");
+      triggerHaptic(30);
+    } else if (myGuesses.length > prevGuessesLenRef.current) {
+      const latest = myGuesses[myGuesses.length - 1];
+      const hasGreen = latest?.marks.some((m) => m === "correct");
+      playSound(hasGreen ? "score" : "tile");
+    }
+    prevGuessesLenRef.current = myGuesses.length;
+    prevSolvedRef.current = Boolean(myState?.solved);
+    prevFailedRef.current = Boolean(myState?.failed);
+  }, [myGuesses, myGuesses.length, myState?.solved, myState?.failed]);
 
   const handleKey = useCallback(
     (key: string) => {
       if (!canGuess) return;
       if (key === "BACK" || key === "BACKSPACE") {
+        if (draft.length > 0) playSound("move");
         setDraft((d) => d.slice(0, -1));
         return;
       }
@@ -91,6 +113,7 @@ export function WordleBoard({
         return;
       }
       if (/^[A-Z]$/.test(key) && draft.length < state.config.wordLength) {
+        playSound("select");
         setDraft((d) => d + key);
       }
     },

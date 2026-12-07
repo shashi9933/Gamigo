@@ -66,13 +66,23 @@ export function BattleshipBoard({
   useEffect(() => {
     if (state.lastEvent !== prevEventRef.current) {
       prevEventRef.current = state.lastEvent;
-      playSound(state.lastShot?.hit ? "chip" : "wood_tap");
+      if (state.phase === "playing" || state.lastShot) {
+        playSound(
+          state.lastShot?.sunkName
+            ? "explosion"
+            : state.lastShot?.hit
+              ? "hit"
+              : state.lastShot
+                ? "splash"
+                : "ready"
+        );
+      }
     }
     if (state.phase === "match_over" && state.winnerId) {
-      playSound("win");
+      playSound(state.winnerId === viewerId ? "win" : "loss");
       triggerHaptic([15, 25, 20]);
     }
-  }, [state.lastEvent, state.lastShot?.hit, state.phase, state.winnerId]);
+  }, [state.lastEvent, state.lastShot, state.phase, state.winnerId, viewerId]);
 
   const p0Id = state.playerOrder[0];
   const p1Id = state.playerOrder[1];

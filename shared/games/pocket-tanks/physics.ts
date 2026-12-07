@@ -370,6 +370,7 @@ export function applyTerrainMod(
 
 export interface ProjectileTracePoint {
   step: number;
+  shellId?: number;
   x: number;
   y: number;
   color: string;
@@ -378,6 +379,23 @@ export interface ProjectileTracePoint {
 export interface TimedImpactEvent {
   step: number;
   impact: PocketShotImpact;
+}
+
+export type ProjectileSpecialCueKind =
+  | "bounce"
+  | "split"
+  | "burrow"
+  | "drill"
+  | "hopper"
+  | "ion_strike"
+  | "mine_plant";
+
+export interface TimedSpecialCue {
+  step: number;
+  x: number;
+  y: number;
+  cue: ProjectileSpecialCueKind;
+  color?: string;
 }
 
 export interface ShotSimulationResult {
@@ -395,6 +413,8 @@ export interface ShotSimulationResult {
   plantedMines: { x: number; y: number }[];
   points: ProjectileTracePoint[];
   timedImpacts: TimedImpactEvent[];
+  timedCues?: TimedSpecialCue[];
+  totalSteps: number;
 }
 
 function computeSplashDamage(
@@ -432,6 +452,7 @@ function computeSplashDamage(
 }
 
 interface ActiveShell {
+  id: number;
   x: number;
   y: number;
   vx: number;
@@ -519,10 +540,12 @@ export function simulateWeaponShot(params: {
             : 1) * gravityMult;
 
   const shells: ActiveShell[] = [];
+  let nextShellId = 1;
 
   const spawnAtAngle = (degOffset: number, overrides: Partial<ActiveShell> = {}) => {
     const a = ((params.angle + degOffset) * Math.PI) / 180;
     shells.push({
+      id: nextShellId++,
       x: params.startX + Math.cos(rad) * 18,
       y: params.startY - Math.sin(rad) * 18,
       vx: Math.cos(a) * baseSpeed,
@@ -597,7 +620,16 @@ export function simulateWeaponShot(params: {
 
   const impacts: PocketShotImpact[] = [];
   const timedImpacts: TimedImpactEvent[] = [];
+  const timedCues: TimedSpecialCue[] = [];
   const points: ProjectileTracePoint[] = [];
+  const pushCue = (stepNum: number, cx: number, cy: number, cue: ProjectileSpecialCueKind, color?: string) => {
+    if (params.recordTrace) {
+      timedCues.push({ step: stepNum, x: cx, y: cy, cue, color });
+    }
+  };
+  const pushShell = (list: ActiveShell[], draft: Omit<ActiveShell, "id">) => {
+    list.push({ ...draft, id: nextShellId++ });
+  };
   const damageTotals: Record<string, number> = { [params.shooterId]: 0 };
   const plantedMines: { x: number; y: number }[] = [];
   const plantedMud: { x: number; radius: number }[] = [];
@@ -727,7 +759,7 @@ export function simulateWeaponShot(params: {
 
   if (params.recordTrace) {
     for (const s of shells) {
-      points.push({ step: 0, x: s.x, y: s.y, color: s.color });
+      points.push({ step: 0, shellId: s.id, x: s.x, y: s.y, color: s.color });
     }
   }
 
@@ -749,7 +781,7 @@ export function simulateWeaponShot(params: {
         s.y = surfaceY + 14;
         applyTerrainMod(terrain, s.x, 7, "crater");
         if (params.recordTrace && step % 2 === 0) {
-          points.push({ step, x: s.x, y: s.y, color: s.color });
+          points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
         }
         const hitOppWorm = oppX !== undefined && Math.abs(s.x - oppX) <= 14;
         if (hitOppWorm || s.wormStepsLeft === 0) {
@@ -765,7 +797,7 @@ export function simulateWeaponShot(params: {
         s.y += 2.8;
         applyTerrainMod(terrain, s.x, 10, "crater");
         if (params.recordTrace && step % 2 === 0) {
-          points.push({ step, x: s.x, y: s.y, color: s.color });
+          points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
         }
         if (s.digStepsLeft === 0 || s.y >= POCKET_TERRAIN_HEIGHT - 16) {
           triggerBlast(step, s.x, s.y, s.radius, s.maxDmg, "crater", s.color);
@@ -784,7 +816,7 @@ export function simulateWeaponShot(params: {
         s.x += slopeDir * 3.5;
         s.y = getTerrainY(terrain, s.x) - 3;
         if (params.recordTrace && step % 2 === 0) {
-          points.push({ step, x: s.x, y: s.y, color: s.color });
+          points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
         }
         const hitTankRoll = oppX !== undefined && Math.abs(s.x - oppX) <= 14;
         if (hitTankRoll || s.rollStepsLeft === 0 || s.x <= 8 || s.x >= POCKET_TERRAIN_WIDTH - 8) {
@@ -812,9 +844,10 @@ export function simulateWeaponShot(params: {
 
       if (s.acidSplit && s.vy > 18) {
         s.acidSplit = false;
+        pushCue(step, s.x, s.y, "split", "#84CC16");
         triggerBlast(step, s.x, s.y, 12, 0, "crater", "#84CC16");
         for (const avx of [-135, -90, -45, 0, 45, 90, 135]) {
-          nextWave.push({
+          pushShell(nextWave, {
             x: s.x,
             y: s.y,
             vx: s.vx * 0.78 + avx,
@@ -836,9 +869,10 @@ export function simulateWeaponShot(params: {
 
       if (s.splitAtApex && s.vy > 18) {
         s.splitAtApex = false;
+        pushCue(step, s.x, s.y, "split", "#FB7185");
         triggerBlast(step, s.x, s.y, 12, 0, "crater", "#FB7185");
         for (const svxOff of [-115, -68, -22, 22, 68, 115]) {
-          nextWave.push({
+          pushShell(nextWave, {
             x: s.x,
             y: s.y,
             vx: s.vx * 0.85 + svxOff,
@@ -859,7 +893,7 @@ export function simulateWeaponShot(params: {
       }
 
       if (params.recordTrace && step % 2 === 0) {
-        points.push({ step, x: s.x, y: s.y, color: s.color });
+        points.push({ step, shellId: s.id, x: s.x, y: s.y, color: s.color });
       }
 
       // Side Wall rules
@@ -871,6 +905,7 @@ export function simulateWeaponShot(params: {
         }
         if (wallMode === "bouncy" || s.bouncesLeft > 0) {
           bouncedOffWall = true;
+          pushCue(step, Math.max(4, Math.min(POCKET_TERRAIN_WIDTH - 4, s.x)), s.y, "bounce", s.color);
           if (s.bouncesLeft > 0) s.bouncesLeft -= 1;
           s.vx = -s.vx * 0.85;
           s.x = Math.max(2, Math.min(POCKET_TERRAIN_WIDTH - 3, s.x));
@@ -895,14 +930,16 @@ export function simulateWeaponShot(params: {
           s.onImpactKind = "normal";
           s.wormStepsLeft = 32;
           s.y = hitY + 12;
+          pushCue(step, s.x, hitY, "burrow", s.color);
           nextWave.push(s);
           continue;
         }
 
         if (s.onImpactKind === "meteor_beacon") {
+          pushCue(step, s.x, hitY, "ion_strike", "#F97316");
           for (const offset of [-56, -28, 0, 28, 56]) {
             const dropX = Math.max(18, Math.min(POCKET_TERRAIN_WIDTH - 18, s.x + offset));
-            nextWave.push({
+            pushShell(nextWave, {
               x: dropX,
               y: 4,
               vx: 25,
@@ -923,6 +960,7 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "ion_beacon") {
+          pushCue(step, s.x, hitY, "ion_strike", "#38BDF8");
           triggerBlast(step, s.x, hitY, weapon.radius, weapon.damage, "crater", "#38BDF8", undefined, 1.3);
           continue;
         }
@@ -933,7 +971,7 @@ export function simulateWeaponShot(params: {
           if (qLeft > 0) {
             const qDir = Math.sign(s.vx) || 1;
             const qx = Math.max(20, Math.min(POCKET_TERRAIN_WIDTH - 20, s.x + qDir * 44));
-            nextWave.push({
+            pushShell(nextWave, {
               ...s,
               x: qx,
               y: getTerrainY(terrain, qx) - 4,
@@ -953,12 +991,14 @@ export function simulateWeaponShot(params: {
           s.digStepsLeft === 0 &&
           hitY < POCKET_TERRAIN_HEIGHT - 55
         ) {
+          pushCue(step, s.x, hitY, "burrow", s.color);
           s.digStepsLeft = 14;
           nextWave.push(s);
           continue;
         }
 
         if (s.onImpactKind === "roller" && !directHitTank) {
+          pushCue(step, s.x, hitY, "bounce", s.color);
           s.onImpactKind = "normal";
           s.rollStepsLeft = 42;
           s.y = hitY - 3;
@@ -967,6 +1007,7 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "spider_mine") {
+          pushCue(step, s.x, hitY, "mine_plant", s.color);
           for (const offset of [-34, 0, 34]) {
             const mx = Math.max(20, Math.min(POCKET_TERRAIN_WIDTH - 20, Math.round(s.x + offset)));
             plantedMines.push({ x: mx, y: getTerrainY(terrain, mx) });
@@ -976,6 +1017,7 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "jackhammer" && (s.drillsLeft ?? 0) > 0) {
+          pushCue(step, s.x, hitY, "drill", s.color);
           triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", s.color);
           s.drillsLeft = (s.drillsLeft ?? 1) - 1;
           s.y = hitY - 4;
@@ -987,6 +1029,7 @@ export function simulateWeaponShot(params: {
 
         if (s.bouncesLeft > 0) {
           bouncedOffWall = true;
+          pushCue(step, s.x, groundY, "bounce", s.color);
           s.bouncesLeft -= 1;
           s.y = groundY - 3;
           s.vy = -Math.max(120, Math.abs(s.vy) * 0.72);
@@ -996,9 +1039,10 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "air_strike_beacon") {
+          pushCue(step, s.x, hitY, "split", weapon.color);
           for (const offset of [-32, 0, 32]) {
             const dropX = Math.max(18, Math.min(POCKET_TERRAIN_WIDTH - 18, s.x + offset));
-            nextWave.push({
+            pushShell(nextWave, {
               x: dropX,
               y: 4,
               vx: 0,
@@ -1019,9 +1063,10 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "pineapple_parent") {
+          pushCue(step, s.x, hitY, "split", s.color);
           triggerBlast(step, s.x, hitY, 15, 10, "crater", s.color);
           for (const svx of [-85, -28, 28, 85]) {
-            nextWave.push({
+            pushShell(nextWave, {
               x: s.x,
               y: hitY - 8,
               vx: svx,
@@ -1042,9 +1087,10 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "napalm_parent") {
+          pushCue(step, s.x, hitY, "split", "#F97316");
           triggerBlast(step, s.x, hitY, 18, 12, "crater", "#F97316");
           for (const nvx of [-90, -50, -15, 15, 50, 90]) {
-            nextWave.push({
+            pushShell(nextWave, {
               x: s.x,
               y: hitY - 4,
               vx: nvx,
@@ -1065,9 +1111,10 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "mud_geyser_parent") {
+          pushCue(step, s.x, hitY, "split", "#92400E");
           triggerBlast(step, s.x, hitY, 26, 12, "mud", "#78350F", 28);
           for (const mvx of [-75, 0, 75]) {
-            nextWave.push({
+            pushShell(nextWave, {
               x: s.x,
               y: hitY - 6,
               vx: mvx,
@@ -1089,6 +1136,7 @@ export function simulateWeaponShot(params: {
         }
 
         if (s.onImpactKind === "hopper" && (s.hopsLeft ?? 0) > 0) {
+          pushCue(step, s.x, hitY, "hopper", s.color);
           triggerBlast(step, s.x, hitY, s.radius, s.maxDmg, "crater", s.color);
           s.hopsLeft = (s.hopsLeft ?? 1) - 1;
           s.y = hitY - 6;
@@ -1132,6 +1180,8 @@ export function simulateWeaponShot(params: {
     bouncedOffWall,
     plantedMines,
     points,
-    timedImpacts
+    timedImpacts,
+    ...(params.recordTrace ? { timedCues } : {}),
+    totalSteps: step
   };
 }
