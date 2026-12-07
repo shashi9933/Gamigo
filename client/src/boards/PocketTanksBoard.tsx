@@ -283,6 +283,7 @@ export function PocketTanksBoard({
   const wheelPhaseRef = useRef<Record<string, number>>({});
   const lastServerTankXRef = useRef<Record<string, number>>({ ...state.tankX });
   const lastSeenSeqRef = useRef<number>(state.lastShotReplay?.seq ?? 0);
+  const prevPhaseRef = useRef<PocketTanksPublicState["phase"]>(state.phase);
   const lastAimSentAtRef = useRef<number>(0);
   const lastSliderHapticAtRef = useRef<number>(0);
 
@@ -320,8 +321,6 @@ export function PocketTanksBoard({
     palette,
     showAimHud
   });
-  latestRef.current = { state, viewerId, angle, power, selectedWeapon, palette, showAimHud };
-
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
   const isMyTurn = state.currentTurnId === viewerId;
@@ -330,6 +329,15 @@ export function PocketTanksBoard({
     if (selectedWeapon && arsenal.includes(selectedWeapon)) return selectedWeapon;
     return arsenal[0] ?? null;
   }, [selectedWeapon, state.myArsenal]);
+  latestRef.current = {
+    state,
+    viewerId,
+    angle,
+    power,
+    selectedWeapon: activeWeaponId,
+    palette,
+    showAimHud
+  };
 
   useEffect(() => {
     setAngle(state.myLastAngle);
@@ -445,25 +453,35 @@ export function PocketTanksBoard({
 
   useEffect(() => {
     const replay = state.lastShotReplay;
+    const isFreshRematch =
+      !replay &&
+      (lastSeenSeqRef.current > 0 ||
+        (prevPhaseRef.current === "match_over" && state.phase !== "match_over"));
+    prevPhaseRef.current = state.phase;
+
     if (!replay) {
-      // Fresh match / Rematch: reset replay cursor & animation state completely
-      lastSeenSeqRef.current = 0;
-      animRef.current.active = false;
-      animRef.current.particles = [];
-      animRef.current.shockwaves = [];
-      animRef.current.flashes = [];
-      animRef.current.floats = [];
-      animRef.current.mushrooms = [];
-      displayTerrainRef.current = [...state.terrain];
-      displayTankXRef.current = { ...state.tankX };
-      lastServerTankXRef.current = { ...state.tankX };
-      setShotOutcomeBanner(null);
-      setIsPlayingShot(false);
-      setReplayingHighlight(false);
-      setShowWeaponDrawer(false);
-      setAngle(state.myLastAngle ?? 45);
-      setPower(state.myLastPower ?? 64);
-      setSelectedWeapon(state.myArsenal?.[0] ?? null);
+      if (isFreshRematch) {
+        // Fresh match / Rematch: reset replay cursor & animation state completely
+        lastSeenSeqRef.current = 0;
+        animRef.current.active = false;
+        animRef.current.particles = [];
+        animRef.current.shockwaves = [];
+        animRef.current.flashes = [];
+        animRef.current.floats = [];
+        animRef.current.mushrooms = [];
+        displayTankXRef.current = { ...state.tankX };
+        lastServerTankXRef.current = { ...state.tankX };
+        setShotOutcomeBanner(null);
+        setIsPlayingShot(false);
+        setReplayingHighlight(false);
+        setShowWeaponDrawer(false);
+        setAngle(state.myLastAngle ?? 45);
+        setPower(state.myLastPower ?? 64);
+        setSelectedWeapon(state.myArsenal?.[0] ?? null);
+      }
+      if (!animRef.current.active) {
+        displayTerrainRef.current = [...state.terrain];
+      }
       return;
     }
     if (replay.seq === lastSeenSeqRef.current) {
@@ -475,7 +493,7 @@ export function PocketTanksBoard({
 
     lastSeenSeqRef.current = replay.seq;
     startReplayAnimation(replay, replay.terrainBefore ?? displayTerrainRef.current);
-  }, [state.lastShotReplay, state.terrain]);
+  }, [state.lastShotReplay, state.terrain, state.phase]);
 
   useEffect(() => {
     if (state.phase === "match_over") {
