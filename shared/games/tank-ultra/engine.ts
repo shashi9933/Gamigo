@@ -25,9 +25,9 @@ export const tankUltraModule = {
   getBotDelayMs: (state: PocketTanksMasterState) => {
     if (state.phase === "draft") return 1900;
     if (state.lastShotReplay) {
-      // Matches Tank Ultra's 0.40x projectile speed + 2.1s aftermath hold + 1.7s transition beat
+      // Matches Tank Ultra's 0.40x projectile speed + 3.16s aftermath hold + 1.55s silent preload
       const flightMs = Math.round(((state.lastShotReplay.flightSteps ?? 95) / (60 * 0.40)) * 1000);
-      return Math.min(13000, Math.max(6000, flightMs + 3700));
+      return Math.min(18000, Math.max(6500, flightMs + 5000));
     }
     return 2200;
   }

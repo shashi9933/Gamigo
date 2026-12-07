@@ -178,7 +178,14 @@ export function useGlobalTurnTransition(snapshot: RoomSnapshot | null): {
     const exemptLock = SIMULTANEOUS_NO_LOCK_GAMES.has(game);
 
     // 2. Game sub-phase transitioned (e.g. choosing_word -> drawing, betting -> playing)
-    if (prevGamePhase && gamePhase && prevGamePhase !== gamePhase && gamePhase !== "match_over") {
+    if (
+      prevGamePhase &&
+      gamePhase &&
+      prevGamePhase !== gamePhase &&
+      gamePhase !== "match_over" &&
+      game !== "tank-ultra" &&
+      game !== "pocket-tanks"
+    ) {
       const label = formatPhaseLabel(gamePhase);
       const isTurnMine = activeTurnId === snapshot.viewerId;
       showBanner(

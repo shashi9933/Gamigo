@@ -300,6 +300,9 @@ export function TankUltraBoard({
   );
   const [isDraggingAim, setIsDraggingAim] = useState(false);
   const [isPlayingShot, setIsPlayingShot] = useState(false);
+  const [completedShotSeq, setCompletedShotSeq] = useState<number>(
+    state.lastShotReplay?.seq ?? 0
+  );
   const [turnHandoffHold, setTurnHandoffHold] = useState(false);
   const [matchEndSettling, setMatchEndSettling] = useState(false);
   const [turnNotice, setTurnNotice] = useState<{ text: string; isMine: boolean } | null>(null);
@@ -440,6 +443,7 @@ export function TankUltraBoard({
     floats: [],
     mushrooms: []
   });
+  const activeReplaySeqRef = useRef<number>(state.lastShotReplay?.seq ?? 0);
 
   const [shotOutcomeBanner, setShotOutcomeBanner] = useState<{
     text: string;
@@ -516,7 +520,7 @@ export function TankUltraBoard({
     const maxImpactStep =
       sim.timedImpacts[sim.timedImpacts.length - 1]?.step ?? 0;
     const impactEndStep = Math.max(maxPointStep, maxImpactStep);
-    const maxStep = impactEndStep + 52;
+    const maxStep = impactEndStep + 76;
 
     const pointsByShell = new Map<number, ProjectileTracePoint[]>();
     for (const pt of sim.points) {
@@ -563,6 +567,7 @@ export function TankUltraBoard({
     setMatchEndSettling(false);
     setTurnNotice(null);
     setShotOutcomeBanner(null);
+    activeReplaySeqRef.current = replay.seq;
     setIsPlayingShot(true);
 
     const launchRad = (replay.angle * Math.PI) / 180;
@@ -648,6 +653,8 @@ export function TankUltraBoard({
     if (!replay) {
       if (isFreshRematch) {
         lastSeenSeqRef.current = 0;
+        activeReplaySeqRef.current = 0;
+        setCompletedShotSeq(0);
         animRef.current.active = false;
         animRef.current.particles = [];
         animRef.current.shockwaves = [];
@@ -1161,6 +1168,7 @@ export function TankUltraBoard({
             if (anim.step >= anim.maxStep) {
               anim.active = false;
               setIsPlayingShot(false);
+              setCompletedShotSeq(activeReplaySeqRef.current);
               setReplayingHighlight(false);
               setShotOutcomeBanner(null);
               displayTerrainRef.current = [...s.terrain];
@@ -2049,18 +2057,6 @@ export function TankUltraBoard({
               ctx.restore();
             }
 
-            const byShell = new Map<number, ProjectileTracePoint[]>();
-            for (const pt of anim.points) {
-              if (pt.step > anim.step) continue;
-              const sid = pt.shellId ?? 0;
-              let list = byShell.get(sid);
-              if (!list) {
-                list = [];
-                byShell.set(sid, list);
-              }
-              list.push(pt);
-            }
-
             for (const [, shellAllPts] of anim.pointsByShell.entries()) {
               // Binary search or scan prefix up to anim.step (fast & zero GC)
               let endIdx = 0;
@@ -2426,7 +2422,9 @@ export function TankUltraBoard({
   const myHits = state.hitsLanded?.[viewerId] ?? 0;
   const accuracyPct = myShots > 0 ? Math.round((myHits / myShots) * 100) : 0;
   const hasPendingReplay = Boolean(
-    state.lastShotReplay && state.lastShotReplay.seq !== lastSeenSeqRef.current
+    state.lastShotReplay &&
+      (state.lastShotReplay.seq !== lastSeenSeqRef.current ||
+        state.lastShotReplay.seq > completedShotSeq)
   );
   const keepAimDeckOpen =
     state.phase === "aim" ||

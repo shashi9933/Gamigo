@@ -194,8 +194,11 @@ export function processRoomSnapshotAudio(
     return;
   }
 
-  // Match finished: play outcome-appropriate cue (loss if viewer lost, draw if tie, win if won)
+  // Match finished: play outcome-appropriate cue (tank boards play theirs after final shot lands & settles)
   if (prev.phase !== "finished" && next.phase === "finished") {
+    if (next.selectedGame === "tank-ultra" || next.selectedGame === "pocket-tanks") {
+      return;
+    }
     const telemetry = extractMatchTelemetry(next);
     if (telemetry) {
       if (telemetry.won) {
