@@ -938,12 +938,12 @@ export function App() {
       )}
 
       {voice.inVoice && !showChat && (
-        <div className="fixed bottom-16 right-3 z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-slate-950/95 px-2.5 py-1.5 text-xs font-bold text-emerald-200 shadow-2xl">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+        <div className="fixed bottom-12 right-2.5 z-40 flex items-center gap-1 rounded-full border border-emerald-400/40 bg-slate-950/95 px-2 py-0.5 text-[10.5px] font-bold text-emerald-200 shadow-xl">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
           <button
             type="button"
             onClick={() => setShowChat(true)}
-            className="pr-1 hover:underline"
+            className="pr-0.5 hover:underline"
           >
             Voice ({Math.max(1, voicePeerIds.length)})
           </button>

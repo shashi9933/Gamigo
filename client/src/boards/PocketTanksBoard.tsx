@@ -251,7 +251,8 @@ export function PocketTanksBoard({
     w: POCKET_TERRAIN_WIDTH,
     h: POCKET_TERRAIN_HEIGHT,
     dpr: 1,
-    scale: 1,
+    scaleX: 1,
+    scaleY: 1,
     offsetX: 0,
     offsetY: 0
   });
@@ -449,23 +450,26 @@ export function PocketTanksBoard({
 
       const scaleW = w / POCKET_TERRAIN_WIDTH;
       const scaleH = h / POCKET_TERRAIN_HEIGHT;
-      let scale = scaleW;
+      let scaleX = scaleW;
+      let scaleY = scaleW;
       let offsetX = 0;
       let offsetY = 0;
 
       if (scaleW <= scaleH) {
         // Portrait or tall container: anchor battlefield ground cleanly to bottom edge, expand sky above
-        scale = scaleW;
+        scaleX = scaleW;
+        scaleY = scaleW;
         offsetX = 0;
-        offsetY = h - POCKET_TERRAIN_HEIGHT * scale;
+        offsetY = h - POCKET_TERRAIN_HEIGHT * scaleY;
       } else {
-        // Wide landscape container: fill nearly full width edge-to-edge while keeping all terrain visible vertically
-        scale = Math.min(scaleW, h / 305);
-        offsetX = Math.max(0, (w - POCKET_TERRAIN_WIDTH * scale) / 2);
-        offsetY = h - POCKET_TERRAIN_HEIGHT * scale;
+        // Wide landscape container: restore FULL 0..450 sky height AND span full edge-to-edge width
+        scaleX = scaleW;
+        scaleY = scaleH;
+        offsetX = 0;
+        offsetY = 0;
       }
 
-      viewportRef.current = { w, h, dpr, scale, offsetX, offsetY };
+      viewportRef.current = { w, h, dpr, scaleX, scaleY, offsetX, offsetY };
     };
 
     syncCanvasSize();
@@ -649,8 +653,8 @@ export function PocketTanksBoard({
           ctx.moveTo(0, vp.h);
           for (let x = 0; x <= vp.w; x += 24) {
             const t = x / Math.max(1, vp.w);
-            const baseRidgeY = vp.offsetY + 230 * vp.scale;
-            const ry = baseRidgeY + Math.sin(t * 7.2) * 36 * vp.scale + Math.cos(t * 14.5) * 16 * vp.scale;
+            const baseRidgeY = vp.offsetY + 230 * vp.scaleY;
+            const ry = baseRidgeY + Math.sin(t * 7.2) * 36 * vp.scaleY + Math.cos(t * 14.5) * 16 * vp.scaleY;
             ctx.lineTo(x, ry);
           }
           ctx.lineTo(vp.w, vp.h);
@@ -660,10 +664,10 @@ export function PocketTanksBoard({
           ctx.fill();
           ctx.globalAlpha = 1;
 
-          // World coordinate transform (1:1 aspect ratio, shake applied cleanly inside world space)
+          // World coordinate transform (full width + full sky; shake applied cleanly inside world space)
           ctx.save();
           ctx.translate(vp.offsetX, vp.offsetY);
-          ctx.scale(vp.scale, vp.scale);
+          ctx.scale(vp.scaleX, vp.scaleY);
 
           if (anim.shake > 0.2) {
             const sx = (Math.random() - 0.5) * anim.shake;
@@ -674,25 +678,30 @@ export function PocketTanksBoard({
             anim.shake = 0;
           }
 
-          // Warm Glowing Sun/Moon Orb positioned comfortably inside visible sky
-          const worldLeft = -vp.offsetX / vp.scale;
-          const worldRight = (vp.w - vp.offsetX) / vp.scale;
-          const worldBottom = (vp.h - vp.offsetY) / vp.scale;
+          // Warm Glowing Sun/Moon Orb positioned comfortably inside full sky
+          const worldLeft = -vp.offsetX / vp.scaleX;
+          const worldRight = (vp.w - vp.offsetX) / vp.scaleX;
+          const worldBottom = (vp.h - vp.offsetY) / vp.scaleY;
+          const spriteAspectFix = vp.scaleY / Math.max(0.01, vp.scaleX);
           const moonX = Math.min(worldRight - 72, POCKET_TERRAIN_WIDTH - 150);
-          const moonY = Math.max(54, Math.min(92, -vp.offsetY / vp.scale + 76));
+          const moonY = Math.max(54, Math.min(92, -vp.offsetY / vp.scaleY + 76));
 
-          const orbGrad = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, 48);
+          ctx.save();
+          ctx.translate(moonX, moonY);
+          ctx.scale(spriteAspectFix, 1);
+          const orbGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
           orbGrad.addColorStop(0, "#FEF9C3");
           orbGrad.addColorStop(0.45, "#FDE047");
           orbGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
           ctx.fillStyle = orbGrad;
           ctx.beginPath();
-          ctx.arc(moonX, moonY, 48, 0, Math.PI * 2);
+          ctx.arc(0, 0, 48, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "#FEF08A";
           ctx.beginPath();
-          ctx.arc(moonX, moonY, 21, 0, Math.PI * 2);
+          ctx.arc(0, 0, 21, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
 
           const sampleExtendedTerrainY = (wx: number): number => {
             if (wx < 0) {
@@ -931,6 +940,23 @@ export function PocketTanksBoard({
             ctx.save();
             ctx.translate(tx, ty);
 
+            // Barrel stays true to world angle (un-skewed so barrel matches trajectory spline)
+            const bx2 = Math.cos(barrelRad) * 26;
+            const by2 = -12 - Math.sin(barrelRad) * 26;
+            ctx.beginPath();
+            ctx.moveTo(0, -12);
+            ctx.lineTo(bx2, by2);
+            ctx.strokeStyle = "#E2E8F0";
+            ctx.lineWidth = 5.2;
+            ctx.lineCap = "round";
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(bx2, by2, 2.8, 0, Math.PI * 2);
+            ctx.fillStyle = bodyColor;
+            ctx.fill();
+
+            ctx.scale(spriteAspectFix, 1);
+
             // Turn Spotlight Aura
             if (isTurn) {
               const pulseR = 26 + Math.sin(timeMs * 0.005) * 3;
@@ -958,22 +984,6 @@ export function PocketTanksBoard({
               ctx.closePath();
               ctx.fill();
             }
-
-            // Barrel stays true to world angle
-            const bx2 = Math.cos(barrelRad) * 26;
-            const by2 = -12 - Math.sin(barrelRad) * 26;
-            ctx.beginPath();
-            ctx.moveTo(0, -12);
-            ctx.lineTo(bx2, by2);
-            ctx.strokeStyle = "#E2E8F0";
-            ctx.lineWidth = 5.5;
-            ctx.lineCap = "round";
-            ctx.stroke();
-            // Muzzle tip cap
-            ctx.beginPath();
-            ctx.arc(bx2, by2, 3, 0, Math.PI * 2);
-            ctx.fillStyle = bodyColor;
-            ctx.fill();
 
             // Slope-tilted Hull & Treads
             ctx.rotate(slopeAngle);
@@ -1213,8 +1223,8 @@ export function PocketTanksBoard({
     if (!isMyTurn || state.phase !== "aim" || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const vp = viewportRef.current;
-    const cx = (e.clientX - rect.left - vp.offsetX) / Math.max(0.01, vp.scale);
-    const cy = (e.clientY - rect.top - vp.offsetY) / Math.max(0.01, vp.scale);
+    const cx = (e.clientX - rect.left - vp.offsetX) / Math.max(0.01, vp.scaleX);
+    const cy = (e.clientY - rect.top - vp.offsetY) / Math.max(0.01, vp.scaleY);
     const tx = displayTankXRef.current[viewerId] ?? state.tankX[viewerId] ?? 120;
     const ty = (displayTerrainRef.current[Math.round(tx)] ?? 320) - 12;
     const dx = cx - tx;

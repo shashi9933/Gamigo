@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   ArrowLeft,
   Check,
+  GripHorizontal,
   MessageCircle,
   Mic,
   MicOff,
@@ -303,6 +304,13 @@ export function ChatDrawer({
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [recordError, setRecordError] = useState<string | null>(null);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragStartRef = useRef<{
+    px: number;
+    py: number;
+    ox: number;
+    oy: number;
+  } | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderStreamRef = useRef<MediaStream | null>(null);
@@ -467,58 +475,112 @@ export function ChatDrawer({
     send({ type: "friend_accept", targetId: player.id });
   };
 
+  useEffect(() => {
+    const clampDrag = () => {
+      const maxLeft = Math.max(0, window.innerWidth - 280);
+      const maxTop = Math.max(0, window.innerHeight - 220);
+      setDragPos((prev) => ({
+        x: Math.max(-maxLeft, Math.min(8, prev.x)),
+        y: Math.max(-maxTop, Math.min(8, prev.y))
+      }));
+    };
+    window.addEventListener("resize", clampDrag);
+    return () => window.removeEventListener("resize", clampDrag);
+  }, []);
+
+  const handleHeaderDragDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragStartRef.current = {
+      px: e.clientX,
+      py: e.clientY,
+      ox: dragPos.x,
+      oy: dragPos.y
+    };
+  };
+
+  const handleHeaderDragMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const cur = dragStartRef.current;
+    if (!cur) return;
+    const dx = e.clientX - cur.px;
+    const dy = e.clientY - cur.py;
+    const maxLeft = Math.max(0, window.innerWidth - 280);
+    const maxTop = Math.max(0, window.innerHeight - 200);
+    setDragPos({
+      x: Math.max(-maxLeft, Math.min(8, cur.ox + dx)),
+      y: Math.max(-maxTop, Math.min(8, cur.oy + dy))
+    });
+  };
+
+  const handleHeaderDragUp = () => {
+    dragStartRef.current = null;
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/70 sm:items-center sm:p-4">
-      <div className="glass-panel flex h-[78dvh] w-full flex-col rounded-t-3xl p-4 shadow-2xl sm:h-[580px] sm:max-w-sm sm:rounded-3xl">
-        {/* Header + Live Voice Controls */}
-        <div className="flex items-center justify-between gap-2 pb-2">
-          <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Room Chat
-            </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {players.length} in room{voicePeerIds.length > 0 ? ` · ${voicePeerIds.length} in voice` : ""}
-            </p>
+    <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-end p-2 sm:p-3">
+      <div
+        style={{ transform: `translate3d(${dragPos.x}px, ${dragPos.y}px, 0)` }}
+        className="glass-panel pointer-events-auto flex h-[min(78dvh,480px)] max-h-[calc(100dvh-16px)] w-[min(94vw,350px)] flex-col rounded-2xl border border-white/25 bg-[#180A30]/95 p-2.5 shadow-[0_16px_48px_rgba(0,0,0,0.8)] backdrop-blur-md sm:w-[340px] landscape:h-[calc(100dvh-18px)] landscape:w-[min(46vw,340px)]"
+      >
+        {/* Movable Header + Live Voice Controls */}
+        <div
+          onPointerDown={handleHeaderDragDown}
+          onPointerMove={handleHeaderDragMove}
+          onPointerUp={handleHeaderDragUp}
+          onPointerCancel={handleHeaderDragUp}
+          className="flex cursor-grab touch-none items-center justify-between gap-1.5 border-b border-white/10 pb-1.5 active:cursor-grabbing"
+          title="Drag to move Chat & Voice window"
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-white/50" />
+            <div className="min-w-0">
+              <h3 className="truncate text-xs font-black uppercase tracking-wider text-white">
+                Room Chat
+              </h3>
+              <p className="truncate text-[10px] text-[var(--text-muted)]">
+                {players.length} in room{voicePeerIds.length > 0 ? ` · ${voicePeerIds.length} voice` : ""}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {!voice.inVoice ? (
               <button
                 type="button"
                 disabled={voice.connecting}
                 onClick={() => void voice.joinVoice()}
-                className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/35 hover:bg-emerald-500/30 active:scale-95 disabled:opacity-60"
+                className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/35 hover:bg-emerald-500/30 active:scale-95 disabled:opacity-60"
                 title="Join live room voice call"
               >
-                <PhoneCall className="h-3.5 w-3.5" />
-                <span>{voice.connecting ? "Joining..." : "Join Voice"}</span>
+                <PhoneCall className="h-3 w-3" />
+                <span>{voice.connecting ? "Joining..." : "Voice"}</span>
               </button>
             ) : (
               <>
                 <button
                   type="button"
                   onClick={voice.toggleMute}
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold active:scale-95 ${
+                  className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold active:scale-95 ${
                     voice.muted
                       ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40"
                       : "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/45"
                   }`}
                   title={voice.muted ? "Unmute microphone" : "Mute microphone"}
                 >
-                  {voice.muted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  {voice.muted ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
                   <span>{voice.muted ? "Muted" : "Live"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={voice.leaveVoice}
-                  className="rounded-full bg-rose-500/20 p-1.5 text-rose-300 ring-1 ring-rose-400/35 hover:bg-rose-500/35 active:scale-95"
+                  className="rounded-full bg-rose-500/20 p-1 text-rose-300 ring-1 ring-rose-400/35 hover:bg-rose-500/35 active:scale-95"
                   title="Leave voice call"
                 >
-                  <PhoneOff className="h-3.5 w-3.5" />
+                  <PhoneOff className="h-3 w-3" />
                 </button>
               </>
             )}
-            <button onClick={onClose} className="rounded-full p-1 hover:bg-white/10">
+            <button onClick={onClose} className="rounded-full p-1 hover:bg-white/10" aria-label="Close chat">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -565,32 +627,32 @@ export function ChatDrawer({
         )}
 
         {/* Chat vs Players/Add-Friend Tabs */}
-        <div className="mb-2 grid grid-cols-2 gap-1 rounded-2xl bg-black/25 p-1 text-xs font-bold">
+        <div className="my-1.5 grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-black/25 p-0.5 text-[11px] font-bold">
           <button
             type="button"
             onClick={() => setTab("chat")}
-            className={`flex items-center justify-center gap-1.5 rounded-xl py-1.5 transition ${
+            className={`flex items-center justify-center gap-1 rounded-lg py-1 transition ${
               tab === "chat"
                 ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow"
                 : "text-[var(--text-muted)] hover:text-white"
             }`}
           >
-            <MessageCircle className="h-3.5 w-3.5" />
+            <MessageCircle className="h-3 w-3" />
             <span>Chat ({messages.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setTab("people")}
-            className={`relative flex items-center justify-center gap-1.5 rounded-xl py-1.5 transition ${
+            className={`relative flex items-center justify-center gap-1 rounded-lg py-1 transition ${
               tab === "people"
                 ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow"
                 : "text-[var(--text-muted)] hover:text-white"
             }`}
           >
-            <Users className="h-3.5 w-3.5" />
-            <span>Add Friends ({humanRoomPeers.length})</span>
+            <Users className="h-3 w-3" />
+            <span>Friends ({humanRoomPeers.length})</span>
             {pendingRoomRequestsCount > 0 && (
-              <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white">
+              <span className="rounded-full bg-rose-500 px-1.5 text-[9.5px] font-extrabold text-white">
                 {pendingRoomRequestsCount}
               </span>
             )}
@@ -683,7 +745,7 @@ export function ChatDrawer({
         ) : (
           <>
             {/* Quick Emoji & Sound Emotes */}
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-black/25 p-1.5">
+            <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto rounded-xl bg-black/25 p-1">
               {SOUND_EMOTES.map((emote) => (
                 <button
                   key={emote.id}
@@ -696,11 +758,11 @@ export function ChatDrawer({
                       label: emote.callout
                     })
                   }
-                  className="flex shrink-0 flex-col items-center rounded-xl bg-white/8 px-2 py-1 transition hover:bg-white/15 active:scale-110"
+                  className="flex shrink-0 flex-col items-center rounded-lg bg-white/8 px-1.5 py-0.5 transition hover:bg-white/15 active:scale-110"
                   title={emote.name}
                 >
-                  <span className="text-lg leading-none">{emote.emoji}</span>
-                  <span className="mt-0.5 text-[9px] font-bold text-[#D8C9EA]">
+                  <span className="text-sm leading-none">{emote.emoji}</span>
+                  <span className="mt-0.5 text-[8px] font-bold text-[#D8C9EA] landscape:hidden">
                     {emote.name}
                   </span>
                 </button>
@@ -708,12 +770,12 @@ export function ChatDrawer({
             </div>
 
             {/* Preset Banter */}
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="no-scrollbar mt-1 flex shrink-0 gap-1 overflow-x-auto pb-0.5">
               {PRESET_BANTER.map((phrase) => (
                 <button
                   key={phrase}
                   onClick={() => send({ type: "chat", text: phrase })}
-                  className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium active:scale-95"
+                  className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium active:scale-95"
                 >
                   {phrase}
                 </button>
@@ -721,7 +783,7 @@ export function ChatDrawer({
             </div>
 
             {/* Messages */}
-            <div className="mt-2 flex-1 space-y-2 overflow-y-auto pr-1 text-sm">
+            <div className="mt-1.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1 text-xs">
               {messages.length === 0 && (
                 <p className="py-8 text-center text-xs text-[var(--text-muted)]">
                   No messages yet. Drop a reaction, text, or voice note!
@@ -777,27 +839,27 @@ export function ChatDrawer({
                 </div>
               </div>
             ) : (
-              <form onSubmit={submit} className="mt-2 flex gap-1.5">
+              <form onSubmit={submit} className="mt-1.5 flex shrink-0 gap-1">
                 <button
                   type="button"
                   onClick={() => void startVoiceNote()}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-black/25 px-3 py-2 text-[var(--text-muted)] hover:bg-white/10 hover:text-white active:scale-95"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-black/25 px-2.5 py-1.5 text-[var(--text-muted)] hover:bg-white/10 hover:text-white active:scale-95"
                   title="Record voice note (max 10s)"
                 >
-                  <Mic className="h-4 w-4" />
+                  <Mic className="h-3.5 w-3.5" />
                 </button>
                 <input
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   maxLength={240}
                   placeholder="Message room..."
-                  className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-black/25 px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                  className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-black/25 px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-[var(--accent)] px-3.5 py-2 text-[var(--accent-fg)] active:scale-95"
+                  className="rounded-xl bg-[var(--accent)] px-3 py-1.5 text-[var(--accent-fg)] active:scale-95"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-3.5 w-3.5" />
                 </button>
               </form>
             )}
