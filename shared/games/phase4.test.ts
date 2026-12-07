@@ -30,9 +30,10 @@ function makePlayers(count: number): Player[] {
 }
 
 describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
-  it("registers 35 total games including pocket-tanks", () => {
-    expect(Object.keys(GAME_REGISTRY).length).toBe(35);
+  it("registers 36 total games including pocket-tanks and tank-ultra", () => {
+    expect(Object.keys(GAME_REGISTRY).length).toBe(36);
     expect(GAME_REGISTRY["pocket-tanks"]).toBeDefined();
+    expect(GAME_REGISTRY["tank-ultra"]).toBeDefined();
   });
 
   it("supports all 7 terrain presets, game modes (moon_low_g, heavy_metal), and crater/dirt carving", () => {

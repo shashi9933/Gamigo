@@ -164,6 +164,9 @@ const Group4Board = lazy(() =>
 const PocketTanksBoard = lazy(() =>
   import("./boards/PocketTanksBoard").then((m) => ({ default: m.PocketTanksBoard }))
 );
+const TankUltraBoard = lazy(() =>
+  import("./boards/TankUltraBoard").then((m) => ({ default: m.TankUltraBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -864,6 +867,7 @@ export function App() {
           />
           {!isLandscapeMode &&
             activeGame !== "pocket-tanks" &&
+            activeGame !== "tank-ultra" &&
             activeGame !== "callbreak" &&
             activeGame !== "blackjack" &&
             activeGame !== "teenpatti" &&
@@ -1527,6 +1531,21 @@ export function App() {
           />
         ) : snapshot.gameState.game === "pocket-tanks" ? (
           <PocketTanksBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
+        ) : snapshot.gameState.game === "tank-ultra" ? (
+          <TankUltraBoard
             state={snapshot.gameState.state}
             players={snapshot.players}
             viewerId={snapshot.viewerId}

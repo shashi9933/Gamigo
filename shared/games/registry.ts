@@ -34,6 +34,7 @@ import { rummyModule, defaultRummyConfig } from "./rummy/engine";
 import { categoriesModule, defaultCategoriesConfig } from "./categories/engine";
 import { group4Module, defaultGroup4Config } from "./group4/engine";
 import { pocketTanksModule, defaultPocketTanksConfig } from "./pocket-tanks/engine";
+import { tankUltraModule, defaultTankUltraConfig } from "./tank-ultra/engine";
 import type { GameConfigs } from "../protocol";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -72,7 +73,8 @@ export const GAME_REGISTRY: Record<GameId, GameModule<any, any, any, any>> = {
   rummy: rummyModule,
   categories: categoriesModule,
   group4: group4Module,
-  "pocket-tanks": pocketTanksModule
+  "pocket-tanks": pocketTanksModule,
+  "tank-ultra": tankUltraModule
 };
 
 export function createDefaultGameConfigs(): GameConfigs {
@@ -111,6 +113,7 @@ export function createDefaultGameConfigs(): GameConfigs {
     rummy: { ...defaultRummyConfig },
     categories: { ...defaultCategoriesConfig },
     group4: { ...defaultGroup4Config },
-    "pocket-tanks": { ...defaultPocketTanksConfig }
+    "pocket-tanks": { ...defaultPocketTanksConfig },
+    "tank-ultra": { ...defaultTankUltraConfig }
   };
 }

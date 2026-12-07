@@ -19,6 +19,7 @@ const SIMULTANEOUS_NO_LOCK_GAMES = new Set<GameId>([
   "group4",
   "mindsync",
   "pocket-tanks",
+  "tank-ultra",
   "callbreak",
   "ludo",
   "snakes"

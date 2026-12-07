@@ -71,7 +71,8 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   rummy: { title: "Gin Rummy", emoji: "🃏", accent: "#34D399" },
   categories: { title: "Categories", emoji: "🔤", accent: "#FBBF24" },
   group4: { title: "Group 4", emoji: "🟦", accent: "#A78BFA" },
-  "pocket-tanks": { title: "Tank Blitz", emoji: "🚀", accent: "#38BDF8" }
+  "pocket-tanks": { title: "Tank Blitz", emoji: "🚀", accent: "#38BDF8" },
+  "tank-ultra": { title: "Tank Ultra", emoji: "⚡", accent: "#22D3EE" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

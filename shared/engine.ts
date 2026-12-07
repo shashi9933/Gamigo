@@ -33,7 +33,8 @@ export type GameId =
   | "rummy"
   | "categories"
   | "group4"
-  | "pocket-tanks";
+  | "pocket-tanks"
+  | "tank-ultra";
 
 export interface Player {
   id: string;

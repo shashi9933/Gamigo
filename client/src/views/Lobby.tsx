@@ -105,7 +105,8 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "rummy", title: "Gin Rummy", icon: "🃏", subtitle: "2–4 Players · Melds & Knock/Gin" },
   { id: "categories", title: "Categories", icon: "🔤", subtitle: "1–10 Players · Name Place Animal Thing" },
   { id: "group4", title: "Group 4", icon: "🟦", subtitle: "1–10 Players · 4×4 Word Links" },
-  { id: "pocket-tanks", title: "Tank Blitz", icon: "🚀", subtitle: "2 Players · Ballistic artillery & destructible hills" }
+  { id: "pocket-tanks", title: "Tank Blitz", icon: "🚀", subtitle: "2 Players · Ballistic artillery & destructible hills" },
+  { id: "tank-ultra", title: "Tank Ultra", icon: "⚡", subtitle: "2 Players · HD Aurora 3D tanks, zoom cam & craters" }
 ];
 
 const GAME_PRESETS: Record<
@@ -408,6 +409,13 @@ const GAME_PRESETS: Record<
     { id: "heavy", label: "Heavy Metal", timer: 30, patch: { mode: "heavy_metal", terrainPreset: "fortress", rounds: 5, draftEnabled: true } },
     { id: "sniper", label: "Sniper Duel", timer: 30, patch: { mode: "sniper_duel", terrainPreset: "canyon", windMode: "off", rounds: 3, draftEnabled: true } },
     { id: "quick3", label: "All-In Express", timer: 30, patch: { mode: "chaos_all_in", rounds: 3, draftEnabled: false } }
+  ],
+  "tank-ultra": [
+    { id: "ultra5", label: "Ultra 5-Volley", timer: 60, patch: { mode: "classic", rounds: 5, draftEnabled: true } },
+    { id: "moon", label: "Aurora Moon", timer: 60, patch: { mode: "moon_low_g", terrainPreset: "crater_moon", rounds: 5, draftEnabled: true } },
+    { id: "heavy", label: "Heavy Metal", timer: 60, patch: { mode: "heavy_metal", terrainPreset: "fortress", rounds: 5, draftEnabled: true } },
+    { id: "sniper", label: "Sniper Duel", timer: 60, patch: { mode: "sniper_duel", terrainPreset: "canyon", windMode: "off", rounds: 3, draftEnabled: true } },
+    { id: "allin", label: "30 Weapons Ultra", timer: 60, patch: { mode: "classic", rounds: 5, draftEnabled: false, draftMode: "all_weapons" } }
   ]
 };
 
@@ -3384,17 +3392,20 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                 </div>
               )}
 
-              {snapshot.selectedGame === "pocket-tanks" && (
+              {(snapshot.selectedGame === "pocket-tanks" || snapshot.selectedGame === "tank-ultra") && (() => {
+                const tankGameId = snapshot.selectedGame;
+                const tankCfg = snapshot.gameConfigs[tankGameId];
+                return (
                 <div className="space-y-2.5 rounded-2xl bg-black/20 p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold">Game Mode</span>
                     <select
                       disabled={!isHost}
-                      value={snapshot.gameConfigs["pocket-tanks"].mode ?? "classic"}
+                      value={tankCfg.mode ?? "classic"}
                       onChange={(e) =>
                         send({
                           type: "update_game_config",
-                          game: "pocket-tanks",
+                          game: tankGameId,
                           config: { mode: e.target.value as "classic" | "moon_low_g" | "heavy_metal" | "sniper_duel" | "chaos_all_in" }
                         })
                       }
@@ -3411,11 +3422,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <span className="font-bold">Terrain Map</span>
                     <select
                       disabled={!isHost}
-                      value={snapshot.gameConfigs["pocket-tanks"].terrainPreset ?? "hills"}
+                      value={tankCfg.terrainPreset ?? "hills"}
                       onChange={(e) =>
                         send({
                           type: "update_game_config",
-                          game: "pocket-tanks",
+                          game: tankGameId,
                           config: { terrainPreset: e.target.value as "hills" | "twin_peaks" | "canyon" | "flatlands" | "fortress" | "staircase" | "crater_moon" }
                         })
                       }
@@ -3434,11 +3445,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <span className="font-bold">Side Walls</span>
                     <select
                       disabled={!isHost}
-                      value={snapshot.gameConfigs["pocket-tanks"].wallMode ?? "open"}
+                      value={tankCfg.wallMode ?? "open"}
                       onChange={(e) =>
                         send({
                           type: "update_game_config",
-                          game: "pocket-tanks",
+                          game: tankGameId,
                           config: { wallMode: e.target.value as "open" | "bouncy" | "wrap" }
                         })
                       }
@@ -3453,11 +3464,11 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <span className="font-bold">Wind Mode</span>
                     <select
                       disabled={!isHost}
-                      value={snapshot.gameConfigs["pocket-tanks"].windMode ?? "dynamic"}
+                      value={tankCfg.windMode ?? "dynamic"}
                       onChange={(e) =>
                         send({
                           type: "update_game_config",
-                          game: "pocket-tanks",
+                          game: tankGameId,
                           config: { windMode: e.target.value as "dynamic" | "off" | "blind" }
                         })
                       }
@@ -3473,7 +3484,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <div className="flex items-center gap-1">
                       {([5, 6, 7, 8, 9, 10] as const).map((cnt) => {
                         const active =
-                          (snapshot.gameConfigs["pocket-tanks"].rounds ?? 5) === cnt;
+                          (tankCfg.rounds ?? 5) === cnt;
                         return (
                           <button
                             key={cnt}
@@ -3482,7 +3493,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                             onClick={() =>
                               send({
                                 type: "update_game_config",
-                                game: "pocket-tanks",
+                                game: tankGameId,
                                 config: { rounds: cnt }
                               })
                             }
@@ -3502,7 +3513,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <span className="font-bold">Weapon Selection</span>
                     <select
                       disabled={!isHost}
-                      value={snapshot.gameConfigs["pocket-tanks"].draftMode ?? "alternating"}
+                      value={tankCfg.draftMode ?? "alternating"}
                       onChange={(e) => {
                         const nextMode = e.target.value as
                           | "alternating"
@@ -3510,7 +3521,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                           | "all_weapons";
                         send({
                           type: "update_game_config",
-                          game: "pocket-tanks",
+                          game: tankGameId,
                           config: {
                             draftMode: nextMode,
                             draftEnabled: nextMode !== "all_weapons"
@@ -3521,7 +3532,7 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     >
                       <option value="alternating">Alternating (A→B→A→B)</option>
                       <option value="snake">Snake Draft (A→B→B→A)</option>
-                      <option value="all_weapons">All 22 Weapons (Pick Live)</option>
+                      <option value="all_weapons">All 30 Weapons (Pick Live)</option>
                     </select>
                   </div>
                   <label className="flex items-center justify-between">
@@ -3529,18 +3540,19 @@ export function Lobby({ snapshot, send, onOpenInvite }: LobbyProps) {
                     <input
                       type="checkbox"
                       disabled={!isHost}
-                      checked={snapshot.gameConfigs["pocket-tanks"].suddenDeath2x ?? true}
+                      checked={tankCfg.suddenDeath2x ?? true}
                       onChange={(e) =>
                         send({
                           type: "update_game_config",
-                          game: "pocket-tanks",
+                          game: tankGameId,
                           config: { suddenDeath2x: e.target.checked }
                         })
                       }
                     />
                   </label>
                 </div>
-              )}
+                );
+              })()}
             </div>
           </div>
         </div>

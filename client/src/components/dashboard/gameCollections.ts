@@ -293,6 +293,14 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/pocket-tanks-card-art.svg",
     theme: "gm-pocket-tanks-card",
     buttonStyle: "bg-[#38BDF8] text-[#020617]"
+  },
+  {
+    id: "tank-ultra",
+    title: "Tank Ultra",
+    subtitle: "HD Next-Gen Artillery",
+    image: "/assets/games/tank-ultra.jpg",
+    theme: "gm-pocket-tanks-card",
+    buttonStyle: "bg-gradient-to-r from-[#22D3EE] to-[#FACC15] text-[#020617]"
   }
 ];
 
@@ -302,6 +310,7 @@ export const RECOMMENDED_GAMES: {
 }[] = [
   { id: "uno", badge: "MOST PLAYED" },
   { id: "callbreak", badge: "HOT" },
+  { id: "tank-ultra", badge: "NEW HD" },
   { id: "pocket-tanks", badge: "TRENDING" },
   { id: "poker", badge: "MOST PLAYED" },
   { id: "imposter", badge: "HOT" },
@@ -315,6 +324,7 @@ export const RECOMMENDED_GAMES: {
 const POPULAR_MOST_PLAYED_FALLBACK: GameCardConfig["id"][] = [
   "uno",
   "callbreak",
+  "tank-ultra",
   "pocket-tanks",
   "poker",
   "teenpatti",
@@ -364,9 +374,11 @@ export function buildRecommendedGames(
     badge:
       (playedByGame?.[game.id] ?? 0) > 0
         ? "MOST PLAYED"
-        : game.id === "pocket-tanks" || game.id === "callbreak"
-          ? "TRENDING"
-          : "POPULAR"
+        : game.id === "tank-ultra"
+          ? "NEW HD"
+          : game.id === "pocket-tanks" || game.id === "callbreak"
+            ? "TRENDING"
+            : "POPULAR"
   }));
 
   return [...topTwo, ...pinned, ...rest].slice(0, 10);
@@ -401,7 +413,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#38BDF8",
     folderGradient: "from-[#1E3A8A]/90 via-[#31105E]/90 to-[#120B2B]/95",
     borderClass: "border-[#38BDF8]/40",
-    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom", "pocket-tanks"]
+    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom", "pocket-tanks", "tank-ultra"]
   },
   {
     id: "party",

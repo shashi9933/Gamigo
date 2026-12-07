@@ -35,8 +35,8 @@ export function playActionDispatchSound(
 ): void {
   const rawType = typeof action.type === "string" ? action.type.toLowerCase() : "";
 
-  // Tank Blitz plays specialized 30-weapon launch & diesel track sounds inside PocketTanksBoard
-  if (game === "pocket-tanks") {
+  // Tank Blitz / Tank Ultra play specialized 30-weapon launch & diesel track sounds
+  if (game === "pocket-tanks" || game === "tank-ultra") {
     if (rawType === "pick_weapon") playSound("select");
     return;
   }
@@ -209,8 +209,8 @@ export function processRoomSnapshotAudio(
     return;
   }
 
-  // Turn handoff to viewer in active gameplay (PocketTanksBoard triggers turn sound after its 2s shot hold)
-  if (next.phase === "playing" && next.selectedGame !== "pocket-tanks") {
+  // Turn handoff to viewer in active gameplay (PocketTanksBoard / TankUltraBoard trigger turn sound after 2s shot hold)
+  if (next.phase === "playing" && next.selectedGame !== "pocket-tanks" && next.selectedGame !== "tank-ultra") {
     const prevTurnId = extractActiveTurnId(prev);
     const nextTurnId = extractActiveTurnId(next);
     if (nextTurnId && nextTurnId === next.viewerId && prevTurnId !== next.viewerId) {

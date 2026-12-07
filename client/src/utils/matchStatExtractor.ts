@@ -360,7 +360,8 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       highlight = `${prog?.solvedCount ?? 0}/4 groups solved`;
       break;
     }
-    case "pocket-tanks": {
+    case "pocket-tanks":
+    case "tank-ultra": {
       const s = gs.state;
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);

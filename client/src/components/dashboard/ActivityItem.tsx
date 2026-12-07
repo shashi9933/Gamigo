@@ -42,7 +42,8 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   rummy: { img: "/assets/games/rummy-card-art.svg", label: "Gin Rummy" },
   categories: { img: "/assets/games/categories-card-art.svg", label: "Categories" },
   group4: { img: "/assets/games/group4-card-art.svg", label: "Group 4" },
-  "pocket-tanks": { img: "/assets/games/pocket-tanks-card-art.svg", label: "Tank Blitz" }
+  "pocket-tanks": { img: "/assets/games/pocket-tanks-card-art.svg", label: "Tank Blitz" },
+  "tank-ultra": { img: "/assets/games/tank-ultra.jpg", label: "Tank Ultra" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

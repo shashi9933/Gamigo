@@ -62,7 +62,8 @@ const GAME_SPECIFIC_ASSETS: Partial<Record<GameId, string[]>> = {
   rummy: ["/assets/games/rummy-card-art.svg"],
   categories: ["/assets/games/categories-card-art.svg"],
   group4: ["/assets/games/group4-card-art.svg"],
-  "pocket-tanks": ["/assets/games/pocket-tanks-card-art.svg"]
+  "pocket-tanks": ["/assets/games/pocket-tanks-card-art.svg"],
+  "tank-ultra": ["/assets/games/tank-ultra.jpg"]
 };
 
 const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
@@ -100,7 +101,8 @@ const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
   rummy: () => import("../boards/RummyBoard"),
   categories: () => import("../boards/CategoriesBoard"),
   group4: () => import("../boards/Group4Board"),
-  "pocket-tanks": () => import("../boards/PocketTanksBoard")
+  "pocket-tanks": () => import("../boards/PocketTanksBoard"),
+  "tank-ultra": () => import("../boards/TankUltraBoard")
 };
 
 function preloadImageUrl(url: string): Promise<void> {

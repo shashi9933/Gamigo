@@ -248,7 +248,8 @@ export const DEFAULT_GAME_BOARD_THEMES: Record<GameId, BoardThemeId> = {
   rummy: "emerald-jade",
   categories: "cyber-cyan",
   group4: "violet-lounge",
-  "pocket-tanks": "cyber-cyan"
+  "pocket-tanks": "cyber-cyan",
+  "tank-ultra": "cyber-cyan"
 };
 
 export function getBoardTheme(id?: BoardThemeId): BoardThemeSpec {

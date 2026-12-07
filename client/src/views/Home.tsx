@@ -1153,7 +1153,8 @@ export function Home({
                   createGameChoice === "carrom" ||
                   createGameChoice === "rummy" ||
                   createGameChoice === "group4" ||
-                  createGameChoice === "pocket-tanks"
+                  createGameChoice === "pocket-tanks" ||
+                  createGameChoice === "tank-ultra"
                     ? 1
                     : createGameChoice === "werewolf" ||
                         createGameChoice === "mafia"

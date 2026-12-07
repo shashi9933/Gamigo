@@ -72,6 +72,7 @@ export interface GameConfigs {
   categories: CategoriesConfig;
   group4: Group4Config;
   "pocket-tanks": PocketTanksConfig;
+  "tank-ultra": PocketTanksConfig;
 }
 
 export type PublicGameState =
@@ -109,7 +110,8 @@ export type PublicGameState =
   | { game: "rummy"; state: RummyPublicState }
   | { game: "categories"; state: CategoriesPublicState }
   | { game: "group4"; state: Group4PublicState }
-  | { game: "pocket-tanks"; state: PocketTanksPublicState };
+  | { game: "pocket-tanks"; state: PocketTanksPublicState }
+  | { game: "tank-ultra"; state: PocketTanksPublicState };
 
 export interface ChatMessage {
   id: string;
@@ -301,7 +303,8 @@ export const GAME_ID_SCHEMA = v.picklist([
   "rummy",
   "categories",
   "group4",
-  "pocket-tanks"
+  "pocket-tanks",
+  "tank-ultra"
 ]);
 
 export const ClientMessageSchema = v.variant("type", [

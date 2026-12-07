@@ -957,5 +957,30 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
       pillBg: "rgba(56, 189, 248, 0.2)",
       pillText: "#E0F2FE"
     }
+  },
+  "tank-ultra": {
+    id: "tank-ultra",
+    title: "Tank Ultra",
+    emoji: "⚡",
+    playersBadge: "2 Players (1v1)",
+    tagline: "Next-gen aurora artillery with 3D-shaded tanks, dynamic camera zoom, glowing lava craters & 30 weapons!",
+    image: "/assets/games/tank-ultra.jpg",
+    objective: "Outscore your rival across cinematic ballistic volleys with all 30 munitions.",
+    howToPlay: [
+      "Draft your arsenal or enter Express Chaos with all 30 signature weapons unlocked.",
+      "Drag on the aurora battlefield or use Angle & Power sliders to curve your shot through live wind.",
+      "Watch dynamic tracking cam, scorched lava craters, volumetric shockwaves, and mud-burial traps!"
+    ],
+    specialRules: [
+      "Includes all 30 physics munitions: Super Nuke mushroom blasts, Orbital Ion beams, Tunnel Worms, Plasma Spheres & more!"
+    ],
+    howToWin: "Rack up the highest total splash, direct-hit, and tactical bury score across all volleys.",
+    theme: {
+      accentHex: "#22D3EE",
+      headerBg: "linear-gradient(135deg, rgba(14,165,233,0.55), rgba(88,28,135,0.65))",
+      borderColor: "rgba(34, 211, 238, 0.65)",
+      pillBg: "rgba(34, 211, 238, 0.22)",
+      pillText: "#ECFEFF"
+    }
   }
 };
