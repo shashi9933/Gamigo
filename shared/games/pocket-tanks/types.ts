@@ -1,4 +1,4 @@
-export const POCKET_TERRAIN_WIDTH = 800;
+export const POCKET_TERRAIN_WIDTH = 1050;
 export const POCKET_TERRAIN_HEIGHT = 450;
 export const MAX_MOVES_PER_MATCH = 8;
 
@@ -42,7 +42,15 @@ export type PocketWeaponId =
   | "roller"
   | "jackhammer"
   | "spider_mine"
-  | "heat_seeker";
+  | "heat_seeker"
+  | "sand_worm"
+  | "mega_nuke"
+  | "thermobaric"
+  | "meteor_shower"
+  | "ion_cannon"
+  | "seismic_quake"
+  | "mud_tsunami"
+  | "acid_rain";
 
 export interface PocketWeaponDef {
   id: PocketWeaponId;
@@ -104,6 +112,7 @@ export interface PocketShotReplay {
   startX: number;
   startY: number;
   tankXsBefore: Record<string, number>;
+  tankXsAfter?: Record<string, number>;
   terrainBefore?: number[]; // Optional snapshot for "Replay Best Shot"
   lastHitTotalDamage: number;
   buryBonus: number;

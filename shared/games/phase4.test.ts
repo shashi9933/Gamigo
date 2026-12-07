@@ -116,7 +116,7 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     });
     expect(alt.currentTurnIndex).toBe(0);
 
-    // All 22 Weapons mode skips draft & allows 8 attacks each from full arsenal
+    // All 30 Weapons mode skips draft & allows 8 attacks each from full arsenal
     const allWeap = pocketTanksModule.init(players, {
       ...defaultPocketTanksConfig,
       rounds: 8,
@@ -125,8 +125,8 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     });
     expect(allWeap.phase).toBe("aim");
     expect(allWeap.totalVolleys).toBe(8);
-    expect(allWeap.arsenals["p1"]!.length).toBe(22);
-    expect(allWeap.arsenals["p2"]!.length).toBe(22);
+    expect(allWeap.arsenals["p1"]!.length).toBe(30);
+    expect(allWeap.arsenals["p2"]!.length).toBe(30);
 
     while (s.phase === "draft") {
       const pid = s.playerOrder[s.currentTurnIndex]!;
@@ -224,9 +224,9 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       startX: 140,
       startY: terrain[140]! - 12
     });
-    expect(skyShot.terrainAfter).toHaveLength(800);
+    expect(skyShot.terrainAfter).toHaveLength(POCKET_TERRAIN_WIDTH);
 
-    // Exercise Roller, Jackhammer, Spider Mine, Heat Seeker, Mud Bomb, Mud Geyser, Cluster Storm, Plasma Sphere
+    // Exercise existing special weapons + 8 new weapons (total 30)
     for (const w of [
       "roller",
       "jackhammer",
@@ -235,7 +235,15 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       "mud_splash",
       "mud_geyser",
       "cluster_bomb",
-      "plasma_orb"
+      "plasma_orb",
+      "sand_worm",
+      "mega_nuke",
+      "thermobaric",
+      "meteor_shower",
+      "ion_cannon",
+      "seismic_quake",
+      "mud_tsunami",
+      "acid_rain"
     ] as const) {
       const res = simulateWeaponShot({
         terrain,
@@ -252,6 +260,36 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
       });
       expect(res.impacts.length).toBeGreaterThanOrEqual(1);
     }
+
+    // Verify mud splash directly buries + mires target tank and blast shockwave moves tank
+    const flatTerrain = generateProceduralTerrain("flatlands");
+    const closeTanks = { p1: 120, p2: 185 };
+    const mudHit = simulateWeaponShot({
+      terrain: flatTerrain,
+      tankX: closeTanks,
+      shooterId: "p1",
+      weaponId: "mud_tsunami",
+      angle: 65,
+      power: 24,
+      wind: 0,
+      startX: 120,
+      startY: flatTerrain[120]! - 12
+    });
+    expect(mudHit.buriedTargets).toContain("p2");
+    expect(mudHit.muddiedTargets).toContain("p2");
+
+    const blastHit = simulateWeaponShot({
+      terrain: flatTerrain,
+      tankX: closeTanks,
+      shooterId: "p1",
+      weaponId: "thermobaric",
+      angle: 65,
+      power: 24,
+      wind: 0,
+      startX: 120,
+      startY: flatTerrain[120]! - 12
+    });
+    expect(blastHit.tankXAfter.p2).not.toBe(closeTanks.p2);
   });
 
   it("completes getBotAction quickly across randomized terrains (< 5ms avg)", () => {

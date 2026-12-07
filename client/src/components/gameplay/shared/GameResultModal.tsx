@@ -24,6 +24,8 @@ interface GameResultModalProps {
   subtitle: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
+  reviewActionLabel?: string;
+  onReviewAction?: () => void;
   isHost: boolean;
   onRematch?: () => void;
   onBackToLobby: () => void;
@@ -38,6 +40,8 @@ export function GameResultModal({
   subtitle,
   primaryActionLabel,
   onPrimaryAction,
+  reviewActionLabel,
+  onReviewAction,
   isHost,
   onRematch,
   onBackToLobby,
@@ -259,7 +263,16 @@ export function GameResultModal({
               {primaryActionLabel}
             </button>
           )}
-          {isHost && onRematch && (
+          {reviewActionLabel && onReviewAction && (
+            <button
+              type="button"
+              onClick={onReviewAction}
+              className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#FFD43B]/60 bg-[#34145B] py-2.5 text-xs font-black text-[#FFD43B] shadow active:scale-95"
+            >
+              <span>{reviewActionLabel}</span>
+            </button>
+          )}
+          {(isHost || !roomActions.isSpectator) && onRematch && (
             <button
               type="button"
               onClick={onRematch}
@@ -299,7 +312,7 @@ export function GameResultModal({
           {!isHost && (
             <>
               <div className="rounded-xl border border-white/12 bg-black/25 px-3 py-1.5 text-[11px] font-semibold text-[#D8C9EA]">
-                Waiting for <span className="font-extrabold text-[#FFD43B]">{roomActions.hostName}</span> to start rematch or switch game
+                Waiting for <span className="font-extrabold text-[#FFD43B]">{roomActions.hostName}</span> or tap <span className="font-extrabold text-[#19E58B]">1-Tap Rematch</span> above
               </div>
               {roomActions.isSpectator && roomActions.send && (
                 <button

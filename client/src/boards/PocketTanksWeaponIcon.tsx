@@ -218,5 +218,72 @@ export function PocketWeaponIcon({
           <circle cx="25" cy="14" r="1.6" fill="#F43F5E" />
         </svg>
       );
+    case "sand_worm":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#4C0519" stroke="#FB7185" strokeWidth="1.5" />
+          <path d="M6 22 Q11 27 16 21 T26 17 L29 11" fill="none" stroke="#FB7185" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="29" cy="11" r="2.6" fill="#FFE4E6" />
+          <line x1="6" y1="24" x2="30" y2="24" stroke="#D97706" strokeWidth="1.6" strokeDasharray="3 2" />
+        </svg>
+      );
+    case "mega_nuke":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#422006" stroke="#FACC15" strokeWidth="1.6" />
+          <circle cx="18" cy="18" r="3" fill="#FACC15" />
+          <path d="M18 14 L13 8 A8 8 0 0 1 23 8 Z M15 20 L8 23 A8 8 0 0 1 13 28 Z M21 20 L23 28 A8 8 0 0 1 28 23 Z" fill="#FACC15" />
+        </svg>
+      );
+    case "thermobaric":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#450A0A" stroke="#EF4444" strokeWidth="1.5" />
+          <circle cx="18" cy="18" r="10" fill="none" stroke="#FCA5A5" strokeWidth="1.6" strokeDasharray="3 2" />
+          <circle cx="18" cy="18" r="6" fill="#EF4444" stroke="#FEF08A" strokeWidth="1.5" />
+        </svg>
+      );
+    case "meteor_shower":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#431407" stroke="#F97316" strokeWidth="1.5" />
+          <path d="M10 10 L15 20 M18 7 L22 18 M25 11 L28 22" stroke="#FDBA74" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="15" cy="21" r="2.8" fill="#F97316" />
+          <circle cx="22" cy="19" r="3.2" fill="#FACC15" />
+          <circle cx="28" cy="23" r="2.5" fill="#EF4444" />
+        </svg>
+      );
+    case "ion_cannon":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#082F49" stroke="#38BDF8" strokeWidth="1.5" />
+          <line x1="18" y1="5" x2="18" y2="28" stroke="#38BDF8" strokeWidth="5" strokeLinecap="round" />
+          <line x1="18" y1="5" x2="18" y2="28" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+          <ellipse cx="18" cy="28" rx="7" ry="2.2" fill="#7DD3FC" />
+        </svg>
+      );
+    case "seismic_quake":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#3B0764" stroke="#A855F7" strokeWidth="1.5" />
+          <path d="M7 22 L12 14 L16 24 L21 12 L25 23 L29 17" fill="none" stroke="#D8B4FE" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "mud_tsunami":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#271406" stroke="#B45309" strokeWidth="1.5" />
+          <path d="M6 25 Q12 12 20 18 T30 25 Z" fill="#92400E" stroke="#F59E0B" strokeWidth="1.6" />
+          <circle cx="14" cy="16" r="2.2" fill="#D97706" />
+          <circle cx="23" cy="14" r="2" fill="#B45309" />
+        </svg>
+      );
+    case "acid_rain":
+      return (
+        <svg viewBox="0 0 36 36" className={className}>
+          <circle cx="18" cy="18" r="16" fill="#1A2E05" stroke="#84CC16" strokeWidth="1.5" />
+          <path d="M11 10 L10 17 M18 8 L17 17 M25 10 L24 17 M14 20 L13 26 M22 20 L21 26" stroke="#BEF264" strokeWidth="2.3" strokeLinecap="round" />
+        </svg>
+      );
   }
 }

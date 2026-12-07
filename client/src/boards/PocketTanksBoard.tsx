@@ -190,6 +190,7 @@ interface AnimPlayback {
   timedImpacts: TimedImpactEvent[];
   firedImpacts: Set<number>;
   tankXs: Record<string, number>;
+  tankXsAfter: Record<string, number>;
   particles: Particle[];
   shockwaves: Shockwave[];
   flashes: FlashOrb[];
@@ -222,6 +223,27 @@ export function PocketTanksBoard({
   const [isPlayingShot, setIsPlayingShot] = useState(false);
   const [showWeaponDrawer, setShowWeaponDrawer] = useState(false);
   const [replayingHighlight, setReplayingHighlight] = useState(false);
+  const [showAimHud, setShowAimHud] = useState(true);
+  const aimHudTimerRef = useRef<number | null>(null);
+
+  const pulseAimHud = () => {
+    setShowAimHud(true);
+    if (aimHudTimerRef.current !== null) {
+      window.clearTimeout(aimHudTimerRef.current);
+    }
+    aimHudTimerRef.current = window.setTimeout(() => {
+      setShowAimHud(false);
+      aimHudTimerRef.current = null;
+    }, 2000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (aimHudTimerRef.current !== null) {
+        window.clearTimeout(aimHudTimerRef.current);
+      }
+    };
+  }, []);
 
   const arenaContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -248,6 +270,7 @@ export function PocketTanksBoard({
     timedImpacts: [],
     firedImpacts: new Set(),
     tankXs: { ...state.tankX },
+    tankXsAfter: { ...state.tankX },
     particles: [],
     shockwaves: [],
     flashes: [],
@@ -260,9 +283,10 @@ export function PocketTanksBoard({
     angle,
     power,
     selectedWeapon,
-    palette
+    palette,
+    showAimHud
   });
-  latestRef.current = { state, viewerId, angle, power, selectedWeapon, palette };
+  latestRef.current = { state, viewerId, angle, power, selectedWeapon, palette, showAimHud };
 
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
@@ -277,6 +301,10 @@ export function PocketTanksBoard({
     setAngle(state.myLastAngle);
     setPower(state.myLastPower);
   }, [state.playerOrder.join("|")]);
+
+  useEffect(() => {
+    pulseAimHud();
+  }, [state.lastEvent, state.volleyNumber, state.currentTurnId]);
 
   const startReplayAnimation = (replay: PocketShotReplay, baseTerrain: number[]) => {
     displayTerrainRef.current = [...baseTerrain];
@@ -317,6 +345,7 @@ export function PocketTanksBoard({
       timedImpacts: sim.timedImpacts,
       firedImpacts: new Set(),
       tankXs: { ...replay.tankXsBefore },
+      tankXsAfter: { ...(replay.tankXsAfter ?? sim.tankXAfter) },
       particles: [],
       shockwaves: [],
       flashes: [],
@@ -430,10 +459,10 @@ export function PocketTanksBoard({
         offsetX = 0;
         offsetY = h - POCKET_TERRAIN_HEIGHT * scale;
       } else {
-        // Wide landscape container: scale vertically without clipping sky, extend terrain edge-to-edge
-        scale = scaleH;
-        offsetX = (w - POCKET_TERRAIN_WIDTH * scale) / 2;
-        offsetY = 0;
+        // Wide landscape container: fill nearly full width edge-to-edge while keeping all terrain visible vertically
+        scale = Math.min(scaleW, h / 305);
+        offsetX = Math.max(0, (w - POCKET_TERRAIN_WIDTH * scale) / 2);
+        offsetY = h - POCKET_TERRAIN_HEIGHT * scale;
       }
 
       viewportRef.current = { w, h, dpr, scale, offsetX, offsetY };
@@ -458,7 +487,7 @@ export function PocketTanksBoard({
       if (canvas) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          const { state: s, viewerId: vid, angle: curAngle, power: curPower, selectedWeapon: selW, palette: pal } =
+          const { state: s, viewerId: vid, angle: curAngle, power: curPower, selectedWeapon: selW, palette: pal, showAimHud: aimHudVisible } =
             latestRef.current;
           const anim = animRef.current;
           const terr = displayTerrainRef.current;
@@ -514,6 +543,9 @@ export function PocketTanksBoard({
                   }
                 }
                 anim.shake = Math.min(11, anim.shake + (imp.radius > 34 ? 8.5 : 4.5));
+                if (imp.mode === "crater" && Object.keys(anim.tankXsAfter).length > 0) {
+                  anim.tankXs = { ...anim.tankXsAfter };
+                }
                 anim.flashes.push({
                   x: imp.x,
                   y: imp.y,
@@ -646,7 +678,7 @@ export function PocketTanksBoard({
           const worldLeft = -vp.offsetX / vp.scale;
           const worldRight = (vp.w - vp.offsetX) / vp.scale;
           const worldBottom = (vp.h - vp.offsetY) / vp.scale;
-          const moonX = Math.min(worldRight - 72, 640);
+          const moonX = Math.min(worldRight - 72, POCKET_TERRAIN_WIDTH - 150);
           const moonY = Math.max(54, Math.min(92, -vp.offsetY / vp.scale + 76));
 
           const orbGrad = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, 48);
@@ -803,7 +835,7 @@ export function PocketTanksBoard({
             const isSniper = selW === "sniper";
             const isLaser = selW === "laser_beam";
             const modeG = s.config?.mode === "moon_low_g" ? 0.52 : 1;
-            const spd = isSniper ? curPower * 6.0 : isLaser ? 880 : curPower * 5.25;
+            const spd = isSniper ? curPower * 6.8 : isLaser ? 980 : curPower * 6.0;
             const wScale = isSniper || isLaser ? 0 : 1.1;
             const gScale = (isSniper ? 0.62 : isLaser ? 0 : 1) * modeG;
             const windNum = s.wind ?? ((s.windDirection ?? 0) * 10);
@@ -848,25 +880,28 @@ export function PocketTanksBoard({
               ctx.restore();
             }
 
-            // Floating Angle | Power pill right above player's tank (like arcade mockup)
-            ctx.save();
-            const pillText = `${curAngle}°  |  ${curPower}%`;
-            ctx.font = "900 12px system-ui, sans-serif";
-            const tw = ctx.measureText(pillText).width + 18;
-            const pxBox = Math.max(8, Math.min(POCKET_TERRAIN_WIDTH - tw - 8, myX - tw / 2));
-            const pyBox = Math.max(8, myY - 62);
-            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.roundRect(pxBox, pyBox, tw, 22, 11);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = "#F8FAFC";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(pillText, pxBox + tw / 2, pyBox + 11.5);
-            ctx.restore();
+            // Floating Angle | Power | Weapon pill (auto-hides after 2s)
+            if (aimHudVisible) {
+              ctx.save();
+              const wLabel = selW && POCKET_WEAPONS[selW] ? ` · ${POCKET_WEAPONS[selW].name}` : "";
+              const pillText = `${curAngle}°  |  ${curPower}%${wLabel}`;
+              ctx.font = "900 11.5px system-ui, sans-serif";
+              const tw = ctx.measureText(pillText).width + 18;
+              const pxBox = Math.max(8, Math.min(POCKET_TERRAIN_WIDTH - tw - 8, myX - tw / 2));
+              const pyBox = Math.max(8, myY - 62);
+              ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.roundRect(pxBox, pyBox, tw, 22, 11);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = "#F8FAFC";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(pillText, pxBox + tw / 2, pyBox + 11.5);
+              ctx.restore();
+            }
           }
 
           // 5. Detailed Slope-Tilted Tanks + Suspension Wheels + Wind Flag
@@ -875,7 +910,10 @@ export function PocketTanksBoard({
               ? (anim.tankXs[pid] ?? s.tankX[pid] ?? 120)
               : (displayTankXRef.current[pid] ?? s.tankX[pid] ?? 120);
             const rx = Math.max(8, Math.min(POCKET_TERRAIN_WIDTH - 9, Math.round(tx)));
-            const ty = terr[rx] ?? 320;
+            const isTankBuried = Boolean(s.buriedPlayers?.[pid]);
+            const isTankMuddy = Boolean(s.muddiedPlayers?.[pid]);
+            const burySink = isTankBuried ? 6 : isTankMuddy ? 3 : 0;
+            const ty = (terr[rx] ?? 320) + burySink;
             const slopeAngle = Math.atan2(
               (terr[Math.min(POCKET_TERRAIN_WIDTH - 1, rx + 8)] ?? ty) -
                 (terr[Math.max(0, rx - 8)] ?? ty),
@@ -971,13 +1009,28 @@ export function PocketTanksBoard({
 
             ctx.restore();
 
-            if (s.muddiedPlayers?.[pid] || s.buriedPlayers?.[pid]) {
+            // Render actual mud/dirt burial mound OVER tank treads & lower hull when buried or mired
+            if (isTankBuried || isTankMuddy) {
               ctx.save();
+              ctx.fillStyle = isTankMuddy ? "#78350F" : "#92400E";
+              ctx.beginPath();
+              ctx.arc(tx, ty + 1, 21, Math.PI, 0);
+              ctx.closePath();
+              ctx.fill();
+              ctx.strokeStyle = isTankMuddy ? "#B45309" : "#D97706";
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              for (const cx of [-11, -3, 6, 13]) {
+                ctx.fillStyle = isTankMuddy ? "#451A03" : "#78350F";
+                ctx.beginPath();
+                ctx.arc(tx + cx, ty - 4 - (Math.abs(cx) % 3), 2.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
               ctx.font = "900 10px system-ui, sans-serif";
               ctx.textAlign = "center";
-              ctx.fillStyle = s.muddiedPlayers?.[pid] ? "#F59E0B" : "#FBBF24";
+              ctx.fillStyle = isTankMuddy ? "#F59E0B" : "#FBBF24";
               ctx.fillText(
-                s.muddiedPlayers?.[pid] ? "MUDDY (-20%)" : "BURIED",
+                isTankMuddy ? "MUD BURIED (-20%)" : "BURIED (-20%)",
                 tx,
                 ty - 42
               );
@@ -990,19 +1043,34 @@ export function PocketTanksBoard({
             const visiblePts = anim.points.filter(
               (pt) => pt.step <= anim.step && pt.step >= anim.step - 38
             );
-            if (anim.weaponId === "laser_beam" && anim.points.length > 0 && anim.step < 24) {
+            if ((anim.weaponId === "laser_beam" || anim.weaponId === "ion_cannon") && anim.points.length > 0 && anim.step < 24) {
               const lastPt = anim.points[anim.points.length - 1]!;
               ctx.save();
-              ctx.strokeStyle = "#EC4899";
-              ctx.globalAlpha = Math.max(0.25, 1 - anim.step / 24);
-              ctx.lineWidth = 8;
-              ctx.beginPath();
-              ctx.moveTo(anim.startX ?? lastPt.x, anim.startY ?? lastPt.y);
-              ctx.lineTo(lastPt.x, lastPt.y);
-              ctx.stroke();
-              ctx.strokeStyle = "#FDF2F8";
-              ctx.lineWidth = 2.5;
-              ctx.stroke();
+              if (anim.weaponId === "ion_cannon") {
+                const impX = anim.timedImpacts[0]?.impact.x ?? lastPt.x;
+                const impY = anim.timedImpacts[0]?.impact.y ?? lastPt.y;
+                ctx.strokeStyle = "#38BDF8";
+                ctx.globalAlpha = Math.max(0.25, 1 - anim.step / 24);
+                ctx.lineWidth = 14;
+                ctx.beginPath();
+                ctx.moveTo(impX, 0);
+                ctx.lineTo(impX, impY);
+                ctx.stroke();
+                ctx.strokeStyle = "#FFFFFF";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+              } else {
+                ctx.strokeStyle = "#EC4899";
+                ctx.globalAlpha = Math.max(0.25, 1 - anim.step / 24);
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.moveTo(anim.startX ?? lastPt.x, anim.startY ?? lastPt.y);
+                ctx.lineTo(lastPt.x, lastPt.y);
+                ctx.stroke();
+                ctx.strokeStyle = "#FDF2F8";
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+              }
               ctx.restore();
             }
             if (visiblePts.length >= 2) {
@@ -1158,6 +1226,7 @@ export function PocketTanksBoard({
     const nextPower = Math.max(15, Math.min(100, Math.round((dist / 260) * 100)));
     setAngle(clampedDeg);
     setPower(nextPower);
+    pulseAimHud();
     pushThrottledAim(clampedDeg, nextPower);
   };
 
@@ -1309,7 +1378,7 @@ export function PocketTanksBoard({
                     </div>
                   </div>
 
-                  {/* Mobile Timer + Status Pill stacked cleanly under center */}
+                  {/* Mobile Timer + 2s Auto-Hide Status Pill stacked cleanly under center */}
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <div className="sm:hidden">
                       <TurnTimer
@@ -1318,9 +1387,11 @@ export function PocketTanksBoard({
                         isPlaying={state.phase !== "match_over"}
                       />
                     </div>
-                    <span className="rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-0.5 text-[10px] font-bold text-cyan-100 backdrop-blur">
-                      {state.lastEvent}
-                    </span>
+                    {showAimHud && (
+                      <span className="rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-bold text-cyan-100 backdrop-blur transition-opacity">
+                        {state.lastEvent}
+                      </span>
+                    )}
                     {isBuried && (
                       <span className="rounded-full bg-amber-500/90 px-2 py-0.5 text-[10px] font-black text-slate-950">
                         ⚠ BURIED (-20%)
@@ -1331,77 +1402,6 @@ export function PocketTanksBoard({
               );
             })()}
           </div>
-
-          {/* Floating Unified Tactical Strip (Fuel + Weapon Picker anchored cleanly inside lower arena like Showcase) */}
-          {state.phase === "aim" && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-2 sm:px-4">
-              {/* Left Fuel Pill */}
-              <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-indigo-400/45 bg-[#090F26]/90 px-2 py-1 shadow-xl backdrop-blur">
-                <button
-                  type="button"
-                  disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
-                  onClick={() => {
-                    triggerHaptic(6);
-                    sendGameAction({ type: "MOVE", direction: -1 });
-                  }}
-                  title="Drive left (A / Left Arrow)"
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
-                >
-                  ◀
-                </button>
-                <span className="text-[11px] font-black text-white">
-                  Fuel {myMovesLeft}/{MAX_MOVES_PER_MATCH}
-                </span>
-                <div className="hidden items-center gap-0.5 sm:flex">
-                  {Array.from({ length: MAX_MOVES_PER_MATCH }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`h-3.5 w-1.5 rounded-sm ${
-                        idx < myMovesLeft
-                          ? "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.65)]"
-                          : "bg-slate-700"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
-                  onClick={() => {
-                    triggerHaptic(6);
-                    sendGameAction({ type: "MOVE", direction: 1 });
-                  }}
-                  title="Drive right (D / Right Arrow)"
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
-                >
-                  ▶
-                </button>
-              </div>
-
-              {/* Right/Center Unified Weapon Picker Pill */}
-              {activeWeaponId && POCKET_WEAPONS[activeWeaponId] && (
-                <button
-                  type="button"
-                  onClick={() => setShowWeaponDrawer((v) => !v)}
-                  className="pointer-events-auto flex items-center gap-1.5 rounded-full border-2 border-cyan-400/55 bg-[#090F26]/95 px-3 py-1 shadow-[0_0_16px_rgba(34,211,238,0.28)] backdrop-blur transition hover:border-amber-300 active:scale-95 sm:gap-2"
-                >
-                  <PocketWeaponIcon weaponId={activeWeaponId} className="h-6 w-6 shrink-0" />
-                  <span className="max-w-[96px] truncate text-xs font-black text-white sm:max-w-none">
-                    {POCKET_WEAPONS[activeWeaponId].name}
-                  </span>
-                  <span
-                    style={{ backgroundColor: POCKET_WEAPONS[activeWeaponId].color }}
-                    className="rounded-full px-1.5 py-0.5 text-[9px] font-black text-slate-950"
-                  >
-                    {POCKET_WEAPONS[activeWeaponId].damage} DMG
-                  </span>
-                  <span className="text-[10px] font-black text-cyan-300">
-                    {showWeaponDrawer ? "▲" : "▼"}
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Full-Viewport Responsive Weapon Draft Modal */}
@@ -1514,6 +1514,7 @@ export function PocketTanksBoard({
                         onClick={() => {
                           setSelectedWeapon(wId);
                           setShowWeaponDrawer(false);
+                          pulseAimHud();
                         }}
                         className={`flex flex-col items-center gap-1 rounded-xl border-2 p-2 text-center transition ${
                           selected
@@ -1538,15 +1539,84 @@ export function PocketTanksBoard({
               </div>
             )}
 
-            {/* Showcase Bottom Fire Deck: Separate Touch Sliders + Prominent FIRE! with Safe-Area Inset */}
-            <div className="mx-auto grid w-full max-w-6xl grid-cols-2 items-stretch gap-2 border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur sm:grid-cols-[1fr_1fr_auto] sm:items-center sm:px-4">
+            {/* Unified Bottom Fire Deck: Fuel + Weapon Selector + Angle + Power + FIRE! in one box */}
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-1.5 border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur sm:px-4">
+              {/* Fuel & Weapon Selector Row inside Control Box */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-[#0C1538]/95 px-2 py-1">
+                  <button
+                    type="button"
+                    disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
+                    onClick={() => {
+                      triggerHaptic(6);
+                      sendGameAction({ type: "MOVE", direction: -1 });
+                    }}
+                    title="Drive left (A / Left Arrow)"
+                    className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-800 text-[11px] font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
+                  >
+                    ◀
+                  </button>
+                  <span className="text-[10.5px] font-black text-white">
+                    Fuel {myMovesLeft}/{MAX_MOVES_PER_MATCH}
+                  </span>
+                  <div className="hidden items-center gap-0.5 sm:flex">
+                    {Array.from({ length: MAX_MOVES_PER_MATCH }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-3 w-1.5 rounded-sm ${
+                          idx < myMovesLeft
+                            ? "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.65)]"
+                            : "bg-slate-700"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
+                    onClick={() => {
+                      triggerHaptic(6);
+                      sendGameAction({ type: "MOVE", direction: 1 });
+                    }}
+                    title="Drive right (D / Right Arrow)"
+                    className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-800 text-[11px] font-black text-white hover:bg-cyan-600 active:scale-95 disabled:opacity-35"
+                  >
+                    ▶
+                  </button>
+                </div>
+
+                {activeWeaponId && POCKET_WEAPONS[activeWeaponId] && (
+                  <button
+                    type="button"
+                    onClick={() => setShowWeaponDrawer((v) => !v)}
+                    className="flex items-center gap-1.5 rounded-xl border border-cyan-400/55 bg-[#0C1538]/95 px-2.5 py-1 shadow transition hover:border-amber-300 active:scale-95 sm:gap-2"
+                  >
+                    <PocketWeaponIcon weaponId={activeWeaponId} className="h-5 w-5 shrink-0" />
+                    <span className="max-w-[100px] truncate text-[11px] font-black text-white sm:max-w-none">
+                      {POCKET_WEAPONS[activeWeaponId].name}
+                    </span>
+                    <span
+                      style={{ backgroundColor: POCKET_WEAPONS[activeWeaponId].color }}
+                      className="rounded-full px-1.5 py-0.5 text-[8.5px] font-black text-slate-950"
+                    >
+                      {POCKET_WEAPONS[activeWeaponId].damage} DMG
+                    </span>
+                    <span className="text-[10px] font-black text-cyan-300">
+                      {showWeaponDrawer ? "▲" : "▼"}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Angle Slider + Power Slider + FIRE! */}
+              <div className="grid grid-cols-2 items-stretch gap-1.5 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
               {/* Angle Slider Card */}
-              <div className="flex flex-col justify-center gap-1 rounded-2xl border-2 border-cyan-500/30 bg-[#0C1538]/95 px-3 py-1.5 shadow-inner">
+              <div className="flex flex-col justify-center gap-1 rounded-2xl border-2 border-cyan-500/30 bg-[#0C1538]/95 px-2.5 py-1 shadow-inner sm:px-3 sm:py-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-300">
                     ∠ ANGLE
                   </span>
-                  <span className="text-sm font-black tabular-nums text-cyan-300 sm:text-base">
+                  <span className="text-xs font-black tabular-nums text-cyan-300 sm:text-sm">
                     {angle}°
                   </span>
                 </div>
@@ -1558,9 +1628,10 @@ export function PocketTanksBoard({
                       const next = Math.min(180, angle + 1);
                       setAngle(next);
                       triggerHaptic(4);
+                      pulseAimHud();
                       pushThrottledAim(next, power);
                     }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-cyan-700 active:scale-95 disabled:opacity-40"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-cyan-700 active:scale-95 disabled:opacity-40 sm:h-7 sm:w-7"
                     aria-label="Angle left"
                   >
                     ◀
@@ -1575,6 +1646,7 @@ export function PocketTanksBoard({
                       const next = Number(e.target.value);
                       setAngle(next);
                       triggerSliderHaptic();
+                      pulseAimHud();
                       pushThrottledAim(next, power);
                     }}
                     style={
@@ -1593,9 +1665,10 @@ export function PocketTanksBoard({
                       const next = Math.max(0, angle - 1);
                       setAngle(next);
                       triggerHaptic(4);
+                      pulseAimHud();
                       pushThrottledAim(next, power);
                     }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-cyan-700 active:scale-95 disabled:opacity-40"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-cyan-700 active:scale-95 disabled:opacity-40 sm:h-7 sm:w-7"
                     aria-label="Angle right"
                   >
                     ▶
@@ -1604,12 +1677,12 @@ export function PocketTanksBoard({
               </div>
 
               {/* Power Slider Card */}
-              <div className="flex flex-col justify-center gap-1 rounded-2xl border-2 border-amber-500/30 bg-[#0C1538]/95 px-3 py-1.5 shadow-inner">
+              <div className="flex flex-col justify-center gap-1 rounded-2xl border-2 border-amber-500/30 bg-[#0C1538]/95 px-2.5 py-1 shadow-inner sm:px-3 sm:py-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-300">
                     ⚡ POWER
                   </span>
-                  <span className="text-sm font-black tabular-nums text-amber-300 sm:text-base">
+                  <span className="text-xs font-black tabular-nums text-amber-300 sm:text-sm">
                     {power}%
                   </span>
                 </div>
@@ -1621,9 +1694,10 @@ export function PocketTanksBoard({
                       const next = Math.max(10, power - 2);
                       setPower(next);
                       triggerHaptic(4);
+                      pulseAimHud();
                       pushThrottledAim(angle, next);
                     }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-amber-700 active:scale-95 disabled:opacity-40"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-amber-700 active:scale-95 disabled:opacity-40 sm:h-7 sm:w-7"
                     aria-label="Decrease power"
                   >
                     −
@@ -1638,6 +1712,7 @@ export function PocketTanksBoard({
                       const next = Number(e.target.value);
                       setPower(next);
                       triggerSliderHaptic();
+                      pulseAimHud();
                       pushThrottledAim(angle, next);
                     }}
                     style={
@@ -1656,9 +1731,10 @@ export function PocketTanksBoard({
                       const next = Math.min(100, power + 2);
                       setPower(next);
                       triggerHaptic(4);
+                      pulseAimHud();
                       pushThrottledAim(angle, next);
                     }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-amber-700 active:scale-95 disabled:opacity-40"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-xs font-black text-white hover:bg-amber-700 active:scale-95 disabled:opacity-40 sm:h-7 sm:w-7"
                     aria-label="Increase power"
                   >
                     +
@@ -1674,6 +1750,7 @@ export function PocketTanksBoard({
                   if (!activeWeaponId) return;
                   setShowWeaponDrawer(false);
                   triggerHaptic(15);
+                  pulseAimHud();
                   sendGameAction({
                     type: "FIRE",
                     weaponId: activeWeaponId,
@@ -1681,10 +1758,11 @@ export function PocketTanksBoard({
                     power
                   });
                 }}
-                className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-base font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:h-14 md:px-8"
+                className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-sm font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base"
               >
                 🎯 {isPlayingShot ? "FIRING..." : "FIRE!"}
               </button>
+              </div>
             </div>
           </div>
         )}
@@ -1743,6 +1821,20 @@ export function PocketTanksBoard({
         }
         subtitle={`${state.lastEvent}${myFeats.length > 0 ? ` · Badges: ${myFeats.join(" ")}` : ""}`}
         isHost={isHost}
+        reviewActionLabel={
+          state.bestShotReplay?.terrainBefore ? "🎬 Review Best Shot" : undefined
+        }
+        onReviewAction={
+          state.bestShotReplay?.terrainBefore
+            ? () => {
+                setReplayingHighlight(true);
+                startReplayAnimation(
+                  state.bestShotReplay!,
+                  state.bestShotReplay!.terrainBefore!
+                );
+              }
+            : undefined
+        }
         onRematch={() => send({ type: "rematch" })}
         onBackToLobby={() => send({ type: "return_to_lobby" })}
       />

@@ -35,11 +35,18 @@ export const defaultPocketTanksConfig: PocketTanksConfig = {
 
 const HEAVY_METAL_POOL: PocketWeaponId[] = [
   "big_bertha",
+  "mega_nuke",
+  "thermobaric",
+  "ion_cannon",
+  "meteor_shower",
+  "seismic_quake",
+  "sand_worm",
   "napalm",
   "air_strike",
   "jackhammer",
   "cluster_bomb",
   "plasma_orb",
+  "mud_tsunami",
   "mud_splash",
   "roller",
   "spider_mine",
@@ -177,8 +184,8 @@ export const pocketTanksModule: GameModule<
     );
 
     const terrain = generateProceduralTerrain(normalizedConfig.terrainPreset);
-    const x1 = 104 + cryptoRandomInt(44);
-    const x2 = 652 + cryptoRandomInt(44);
+    const x1 = 105 + cryptoRandomInt(60);
+    const x2 = 885 + cryptoRandomInt(60);
 
     const arsenals: Record<string, PocketWeaponId[]> = isAllWeapons
       ? {
@@ -272,11 +279,11 @@ export const pocketTanksModule: GameModule<
       const curX = state.tankX[playerId] ?? 120;
       const stepPx =
         Boolean(state.muddiedPlayers?.[playerId]) || isInMudZone(curX, state.mudZones)
-          ? 22
-          : 44;
+          ? 26
+          : 56;
       const nextX = Math.max(26, Math.min(POCKET_TERRAIN_WIDTH - 26, curX + action.direction * stepPx));
       const slopeRise = Math.abs(getTerrainY(state.terrain, nextX) - getTerrainY(state.terrain, curX));
-      if (slopeRise > 96) {
+      if (slopeRise > 110) {
         return "Terrain cliff is too steep to climb!";
       }
       return null;
@@ -355,7 +362,7 @@ export const pocketTanksModule: GameModule<
       const stuckInMud =
         Boolean(state.muddiedPlayers?.[playerId]) ||
         isInMudZone(currentX, state.mudZones);
-      const stepPx = stuckInMud ? 22 : 44;
+      const stepPx = stuckInMud ? 26 : 56;
       let candidate = Math.max(
         26,
         Math.min(POCKET_TERRAIN_WIDTH - 26, currentX + action.direction * stepPx)
@@ -451,12 +458,18 @@ export const pocketTanksModule: GameModule<
         [playerId]: (state.hitsLanded[playerId] ?? 0) + (shotDmg > 0 ? 1 : 0)
       };
 
-      // Update buried & muddied flags
+      // Update buried & muddied flags cleanly (craters blast tanks free; mud/dirt buries them)
       const nextBuried = { ...state.buriedPlayers, [playerId]: false };
+      for (const uId of sim.unburiedTargets) {
+        nextBuried[uId] = false;
+      }
       for (const bId of sim.buriedTargets) {
         nextBuried[bId] = true;
       }
       const nextMuddied = { ...(state.muddiedPlayers ?? {}), [playerId]: false };
+      for (const uId of sim.unburiedTargets) {
+        nextMuddied[uId] = isInMudZone(sim.tankXAfter[uId] ?? state.tankX[uId] ?? 120, state.mudZones);
+      }
       for (const mId of sim.muddiedTargets) {
         nextMuddied[mId] = true;
       }
@@ -480,7 +493,7 @@ export const pocketTanksModule: GameModule<
 
       // Feats & Trick-Shot Badges
       let myFeats = [...(state.featsByPlayer[playerId] ?? [])];
-      if (shotDmg > 0 && distBetween > 500 && !sim.bouncedOffWall) {
+      if (shotDmg > 0 && distBetween > 650 && !sim.bouncedOffWall) {
         myFeats = addFeat(myFeats, "🎯 Sniper Elite");
       }
       if (sim.buryBonus > 0) {
@@ -508,6 +521,7 @@ export const pocketTanksModule: GameModule<
         startX,
         startY,
         tankXsBefore: { ...state.tankX },
+        tankXsAfter: { ...sim.tankXAfter },
         terrainBefore: terrainSnapshot,
         lastHitTotalDamage: shotDmg,
         buryBonus: sim.buryBonus,
@@ -525,6 +539,7 @@ export const pocketTanksModule: GameModule<
       const nextState: PocketTanksMasterState = {
         ...state,
         terrain: sim.terrainAfter,
+        tankX: sim.tankXAfter,
         arsenals: { ...state.arsenals, [playerId]: nextArsenal },
         scores: nextScores,
         hitsLanded: nextHits,

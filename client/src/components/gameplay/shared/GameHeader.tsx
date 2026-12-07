@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, Maximize2, Minimize2, Monitor, MoreVertical, Settings, Smartphone } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, ChevronUp, Maximize2, Minimize2, Monitor, MoreVertical, Settings, Smartphone } from "lucide-react";
 import type { ScreenOrientationPref } from "../../../utils/screenOrientation";
 import { Modal } from "../../common/Modal";
 
@@ -34,14 +34,37 @@ export function GameHeader({
 }: GameHeaderProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [showOrientationMenu, setShowOrientationMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   useEffect(() => {
-    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const syncFs = () => {
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+      setHeaderCollapsed(fs);
+    };
     document.addEventListener("fullscreenchange", syncFs);
     return () => document.removeEventListener("fullscreenchange", syncFs);
   }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowDown" && headerCollapsed) {
+        e.preventDefault();
+        setHeaderCollapsed(false);
+      } else if (e.key === "ArrowUp" && !headerCollapsed) {
+        e.preventDefault();
+        setHeaderCollapsed(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreen, headerCollapsed]);
 
   const toggleLandscapeFullscreen = async () => {
     try {
@@ -80,6 +103,19 @@ export function GameHeader({
 
   return (
     <>
+      {isFullscreen && headerCollapsed && (
+        <button
+          type="button"
+          onClick={() => setHeaderCollapsed(false)}
+          className="fixed left-1/2 top-1 z-[65] flex h-6 -translate-x-1/2 items-center gap-1 rounded-full border border-[#BD83FF]/50 bg-[#1B0B36]/90 px-3 text-[10px] font-black text-[#FFD43B] shadow-lg backdrop-blur transition hover:bg-[#2F1458] active:scale-95"
+          title="Pull Down Header (↓ Arrow)"
+          aria-label="Show header"
+        >
+          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
+      )}
+
+      {(!isFullscreen || !headerCollapsed) && (
       <header className="gm-glass-bar gm-hud-header relative z-30 flex w-full shrink-0 items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 sm:py-2">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
@@ -175,6 +211,17 @@ export function GameHeader({
                   <Maximize2 className="h-3.5 w-3.5 text-[#BD83FF]" />
                 )}
               </button>
+              {isFullscreen && (
+                <button
+                  type="button"
+                  onClick={() => setHeaderCollapsed(true)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#FFD43B]/45 bg-[#34145B]/90 text-[#FFD43B] transition active:scale-90 sm:h-9 sm:w-9"
+                  title="Collapse Header (↑ Arrow)"
+                  aria-label="Hide header"
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </button>
+              )}
             </div>
           )}
 
@@ -295,6 +342,7 @@ export function GameHeader({
           </div>
         </div>
       </header>
+      )}
 
       <Modal
         open={confirmExit}

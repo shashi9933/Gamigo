@@ -1276,6 +1276,52 @@ export class ArcadeRoom extends Server<Env> {
       return;
     }
 
+    // Allow any seated player to trigger 1-Tap Rematch once the current match has finished
+    if (cmd.type === "rematch") {
+      const mod = GAME_REGISTRY[room.selectedGame];
+      const matchFinished = Boolean(
+        room.gameMasterState && mod.isMatchOver?.(room.gameMasterState)
+      );
+      if (!sender.isHost && (sender.isSpectator || !matchFinished)) {
+        this.sendTo(connection, {
+          type: "error",
+          message: "Only the host can restart before the match ends."
+        });
+        return;
+      }
+      this.promoteQueuedSpectators(room);
+      const seated = room.players.filter((p) => !p.isSpectator);
+      if (seated.length < mod.minPlayers) {
+        this.sendTo(connection, {
+          type: "error",
+          message: `${room.selectedGame.toUpperCase()} needs at least ${mod.minPlayers} seated players.`
+        });
+        return;
+      }
+      if (seated.length > mod.maxPlayers) {
+        this.sendTo(connection, {
+          type: "error",
+          message: `${room.selectedGame.toUpperCase()} supports at most ${mod.maxPlayers} players.`
+        });
+        return;
+      }
+      room.phase = "playing";
+      room.pausedRemainingMs = null;
+      room.tutorialPausedByIds = [];
+      room.matchStatsRecorded = false;
+      room.wagers = [];
+      room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
+      room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
+      room.gameMasterState = this.initGameWithNoRepeat(room, room.selectedGame, seated);
+      this.pushSystemChat(
+        `${sender.name} started a 1-Tap Rematch (${room.selectedGame.toUpperCase()})!`
+      );
+      await this.scheduleNextAlarm();
+      this.persistState();
+      this.broadcastSync();
+      return;
+    }
+
     // Host-only controls below
     if (!sender.isHost) {
       this.sendTo(connection, { type: "error", message: "Only the host can do that." });
@@ -1482,11 +1528,7 @@ export class ArcadeRoom extends Server<Env> {
         }
         break;
       }
-      case "start_game":
-      case "rematch": {
-        if (cmd.type === "rematch") {
-          this.promoteQueuedSpectators(room);
-        }
+      case "start_game": {
         const mod = GAME_REGISTRY[room.selectedGame];
         const seated = room.players.filter((p) => !p.isSpectator);
         if (seated.length < mod.minPlayers) {
@@ -1511,11 +1553,7 @@ export class ArcadeRoom extends Server<Env> {
         room.postMatchVotes = { rematchPlayerIds: [], nextGameVotes: {} };
         room.players = room.players.map((p) => ({ ...p, botTakeover: false, isReady: false }));
         room.gameMasterState = this.initGameWithNoRepeat(room, room.selectedGame, seated);
-        this.pushSystemChat(
-          cmd.type === "rematch"
-            ? `Rematch started (${room.selectedGame.toUpperCase()})!`
-            : `Started ${room.selectedGame.toUpperCase()}!`
-        );
+        this.pushSystemChat(`Started ${room.selectedGame.toUpperCase()}!`);
         await this.scheduleNextAlarm();
         break;
       }
