@@ -241,10 +241,11 @@ export function playSound(effect: SoundEffect): void {
         playNoiseBurst(ctx, { duration: 0.16, filterType: "bandpass", freqStart: 520, freqEnd: 1850, q: 1.8, gainPeak: 0.1 });
         break;
       case "tank_move":
-        playNoiseBurst(ctx, { duration: 0.18, filterType: "lowpass", freqStart: 360, freqEnd: 210, gainPeak: 0.12 });
-        playTone(ctx, { duration: 0.18, type: "sawtooth", freqStart: 76, freqEnd: 64, gainPeak: 0.07 });
-        playTone(ctx, { delay: 0.07, duration: 0.05, type: "triangle", freqStart: 155, freqEnd: 115, gainPeak: 0.06 });
-        playTone(ctx, { delay: 0.15, duration: 0.05, type: "triangle", freqStart: 145, freqEnd: 105, gainPeak: 0.06 });
+        playNoiseBurst(ctx, { duration: 0.44, filterType: "lowpass", freqStart: 420, freqEnd: 170, gainPeak: 0.16 });
+        playTone(ctx, { duration: 0.42, type: "sawtooth", freqStart: 68, freqEnd: 54, gainPeak: 0.1 });
+        playTone(ctx, { delay: 0.06, duration: 0.07, type: "triangle", freqStart: 165, freqEnd: 105, gainPeak: 0.085 });
+        playTone(ctx, { delay: 0.17, duration: 0.07, type: "triangle", freqStart: 155, freqEnd: 95, gainPeak: 0.085 });
+        playTone(ctx, { delay: 0.29, duration: 0.07, type: "triangle", freqStart: 160, freqEnd: 98, gainPeak: 0.08 });
         break;
       case "tick":
         playTone(ctx, { duration: 0.032, type: "sine", freqStart: 880, freqEnd: 640, gainPeak: 0.04 });

@@ -299,10 +299,14 @@ export function TankUltraBoard({
   );
   const [isDraggingAim, setIsDraggingAim] = useState(false);
   const [isPlayingShot, setIsPlayingShot] = useState(false);
+  const [turnHandoffHold, setTurnHandoffHold] = useState(false);
+  const [turnNotice, setTurnNotice] = useState<{ text: string; isMine: boolean } | null>(null);
   const [showWeaponDrawer, setShowWeaponDrawer] = useState(false);
   const [replayingHighlight, setReplayingHighlight] = useState(false);
   const [showAimHud, setShowAimHud] = useState(true);
   const aimHudTimerRef = useRef<number | null>(null);
+  const turnHandoffTimerRef = useRef<number | null>(null);
+  const turnNoticeTimerRef = useRef<number | null>(null);
 
   const pulseAimHud = () => {
     setShowAimHud(true);
@@ -312,13 +316,47 @@ export function TankUltraBoard({
     aimHudTimerRef.current = window.setTimeout(() => {
       setShowAimHud(false);
       aimHudTimerRef.current = null;
-    }, 2000);
+    }, 2400);
+  };
+
+  const triggerTurnTransition = (nextTurnId: string | null) => {
+    if (turnHandoffTimerRef.current !== null) {
+      window.clearTimeout(turnHandoffTimerRef.current);
+    }
+    if (turnNoticeTimerRef.current !== null) {
+      window.clearTimeout(turnNoticeTimerRef.current);
+    }
+    const mine = Boolean(nextTurnId && nextTurnId === viewerId);
+    const nextPlayer = players.find((p) => p.id === nextTurnId);
+    setTurnHandoffHold(true);
+    setTurnNotice({
+      text: mine ? "✨ YOUR TURN — Aim & Fire!" : `⏳ ${nextPlayer?.name ?? "Opponent"}'s Turn`,
+      isMine: mine
+    });
+    if (mine) {
+      playSound("turn");
+      triggerHaptic(10);
+    }
+    turnHandoffTimerRef.current = window.setTimeout(() => {
+      setTurnHandoffHold(false);
+      turnHandoffTimerRef.current = null;
+    }, 700);
+    turnNoticeTimerRef.current = window.setTimeout(() => {
+      setTurnNotice(null);
+      turnNoticeTimerRef.current = null;
+    }, 2100);
   };
 
   useEffect(() => {
     return () => {
       if (aimHudTimerRef.current !== null) {
         window.clearTimeout(aimHudTimerRef.current);
+      }
+      if (turnHandoffTimerRef.current !== null) {
+        window.clearTimeout(turnHandoffTimerRef.current);
+      }
+      if (turnNoticeTimerRef.current !== null) {
+        window.clearTimeout(turnNoticeTimerRef.current);
       }
     };
   }, []);
@@ -386,6 +424,9 @@ export function TankUltraBoard({
   const me = players.find((p) => p.id === viewerId);
   const isHost = Boolean(me?.isHost);
   const isMyTurn = state.currentTurnId === viewerId;
+  const controlsReady = isMyTurn && !isPlayingShot && !turnHandoffHold;
+  const effectiveTurnId =
+    isPlayingShot && state.lastShotReplay ? state.lastShotReplay.shooterId : state.currentTurnId;
   const activeWeaponId: PocketWeaponId | null = useMemo(() => {
     const arsenal = state.myArsenal ?? [];
     if (selectedWeapon && arsenal.includes(selectedWeapon)) return selectedWeapon;
@@ -399,7 +440,8 @@ export function TankUltraBoard({
     power,
     selectedWeapon: activeWeaponId,
     palette,
-    showAimHud
+    showAimHud,
+    triggerTurnTransition
   });
   latestRef.current = {
     state,
@@ -408,7 +450,8 @@ export function TankUltraBoard({
     power,
     selectedWeapon: activeWeaponId,
     palette,
-    showAimHud
+    showAimHud,
+    triggerTurnTransition
   };
 
   useEffect(() => {
@@ -442,7 +485,7 @@ export function TankUltraBoard({
     const maxImpactStep =
       sim.timedImpacts[sim.timedImpacts.length - 1]?.step ?? 0;
     const impactEndStep = Math.max(maxPointStep, maxImpactStep);
-    const maxStep = impactEndStep + 125;
+    const maxStep = impactEndStep + 95;
 
     const wName = POCKET_WEAPONS[replay.weaponId]?.name ?? "Shell";
     const summaryText =
@@ -462,6 +505,16 @@ export function TankUltraBoard({
 
     playWeaponLaunchSound(replay.weaponId);
     triggerHaptic(12);
+    if (turnHandoffTimerRef.current !== null) {
+      window.clearTimeout(turnHandoffTimerRef.current);
+      turnHandoffTimerRef.current = null;
+    }
+    if (turnNoticeTimerRef.current !== null) {
+      window.clearTimeout(turnNoticeTimerRef.current);
+      turnNoticeTimerRef.current = null;
+    }
+    setTurnHandoffHold(false);
+    setTurnNotice(null);
     setShotOutcomeBanner(null);
     setIsPlayingShot(true);
 
@@ -721,7 +774,7 @@ export function TankUltraBoard({
             const prevX = displayTankXRef.current[pid] ?? targetX;
             const delta = targetX - prevX;
             if (Math.abs(delta) > 0.35) {
-              const speed = Math.min(2.6, Math.max(0.95, Math.abs(delta) * 0.16));
+              const speed = Math.min(1.45, Math.max(0.55, Math.abs(delta) * 0.085));
               const moveStep = Math.sign(delta) * Math.min(Math.abs(delta), speed);
               const stepX = prevX + moveStep;
               displayTankXRef.current[pid] = stepX;
@@ -778,23 +831,23 @@ export function TankUltraBoard({
 
           if (anim.active) {
             const prevStep = anim.step;
-            anim.step += 1.05;
+            anim.step += 0.58;
 
             const activeFlightPts = anim.points.filter(
               (pt) => pt.step <= anim.step && pt.step >= anim.step - 6
             );
             if (activeFlightPts.length > 0 && anim.step < anim.impactEndStep) {
               const lead = activeFlightPts[activeFlightPts.length - 1]!;
-              targetZoom = 1.15;
+              targetZoom = 1.13;
               targetCamX = lead.x;
               targetCamY = Math.max(120, Math.min(340, lead.y));
             } else if (
               anim.timedImpacts.length > 0 &&
               anim.step >= anim.impactEndStep &&
-              anim.step < anim.impactEndStep + 65
+              anim.step < anim.impactEndStep + 52
             ) {
               const lastImp = anim.timedImpacts[anim.timedImpacts.length - 1]!.impact;
-              targetZoom = lastImp.radius > 40 ? 1.24 : 1.16;
+              targetZoom = lastImp.radius > 40 ? 1.22 : 1.15;
               targetCamX = lastImp.x;
               targetCamY = Math.max(160, Math.min(350, lastImp.y));
             }
@@ -891,8 +944,8 @@ export function TankUltraBoard({
                   x: imp.x,
                   y: imp.y,
                   radius: imp.radius * 1.25,
-                  life: 16,
-                  maxLife: 16,
+                  life: 26,
+                  maxLife: 26,
                   color:
                     imp.mode === "mud"
                       ? "#92400E"
@@ -930,8 +983,8 @@ export function TankUltraBoard({
                   anim.mushrooms.push({
                     x: imp.x,
                     y: imp.y,
-                    life: 105,
-                    maxLife: 105,
+                    life: 165,
+                    maxLife: 165,
                     scale: Math.max(0.9, imp.radius / 40),
                     color: imp.color
                   });
@@ -1026,17 +1079,17 @@ export function TankUltraBoard({
               setReplayingHighlight(false);
               setShotOutcomeBanner(null);
               displayTerrainRef.current = [...s.terrain];
-              if (s.phase === "aim" && s.currentTurnId === vid) {
-                playSound("turn");
+              if (s.phase === "aim") {
+                latestRef.current.triggerTurnTransition(s.currentTurnId);
               }
             }
           }
 
           // Smooth camera pan/zoom interpolation (clamped safely inside viewport)
           const cam = camRef.current;
-          cam.zoom += (targetZoom - cam.zoom) * 0.075;
-          cam.cx += (targetCamX - cam.cx) * 0.085;
-          cam.cy += (targetCamY - cam.cy) * 0.085;
+          cam.zoom += (targetZoom - cam.zoom) * 0.045;
+          cam.cx += (targetCamX - cam.cx) * 0.055;
+          cam.cy += (targetCamY - cam.cy) * 0.055;
 
           const vp = viewportRef.current;
           ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
@@ -1834,8 +1887,8 @@ export function TankUltraBoard({
 
           anim.shockwaves = anim.shockwaves.filter((sw) => sw.alpha > 0.05);
           for (const sw of anim.shockwaves) {
-            sw.radius += (sw.maxRadius - sw.radius) * 0.2;
-            sw.alpha *= 0.89;
+            sw.radius += (sw.maxRadius - sw.radius) * 0.11;
+            sw.alpha *= 0.935;
             ctx.save();
             ctx.globalCompositeOperation = "lighter";
             ctx.globalAlpha = sw.alpha;
@@ -1866,7 +1919,7 @@ export function TankUltraBoard({
 
           anim.floats = anim.floats.filter((f) => f.life > 0);
           for (const f of anim.floats) {
-            f.y -= 0.7;
+            f.y -= 0.45;
             f.life -= 1;
             ctx.globalAlpha = Math.min(1, f.life / 18);
             ctx.font = "900 20px system-ui, sans-serif";
@@ -1966,8 +2019,8 @@ export function TankUltraBoard({
               const p2Id = state.playerOrder[1];
               const p1 = players.find((p) => p.id === p1Id);
               const p2 = players.find((p) => p.id === p2Id);
-              const p1Turn = state.currentTurnId === p1Id && state.phase !== "match_over";
-              const p2Turn = state.currentTurnId === p2Id && state.phase !== "match_over";
+              const p1Turn = effectiveTurnId === p1Id && state.phase !== "match_over";
+              const p2Turn = effectiveTurnId === p2Id && state.phase !== "match_over";
               return (
                 <>
                   <div className="flex w-full max-w-6xl items-center justify-between gap-1.5 sm:gap-3">
@@ -2073,9 +2126,21 @@ export function TankUltraBoard({
                         isPlaying={state.phase !== "match_over"}
                       />
                     </div>
-                    {showAimHud && !shotOutcomeBanner && (
-                      <span className="rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-bold text-cyan-100 backdrop-blur transition-opacity">
-                        {state.lastEvent}
+                    {(showAimHud || isPlayingShot || turnNotice) && !shotOutcomeBanner && (
+                      <span
+                        className={`rounded-full border px-3 py-0.5 text-[10.5px] font-black backdrop-blur transition-all duration-500 ${
+                          turnNotice?.isMine
+                            ? "border-emerald-300/75 bg-emerald-950/90 text-emerald-200 shadow-[0_0_16px_rgba(52,211,153,0.45)]"
+                            : isPlayingShot
+                              ? "border-amber-300/55 bg-slate-950/90 text-amber-200"
+                              : "border-white/15 bg-slate-950/80 text-cyan-100"
+                        }`}
+                      >
+                        {isPlayingShot
+                          ? `🚀 ${POCKET_WEAPONS[state.lastShotReplay?.weaponId ?? "single_shot"]?.name ?? "Shell"} in flight...`
+                          : turnNotice
+                            ? turnNotice.text
+                            : state.lastEvent}
                       </span>
                     )}
                     {isBuried && (
@@ -2236,12 +2301,18 @@ export function TankUltraBoard({
               </div>
             )}
 
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-1.5 border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur sm:px-4">
+            <div
+              className={`mx-auto flex w-full max-w-6xl flex-col gap-1.5 border-t border-indigo-400/30 bg-[#070B1E]/95 px-2.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] backdrop-blur transition-all duration-500 sm:px-4 ${
+                controlsReady
+                  ? "opacity-100 ring-1 ring-inset ring-cyan-400/20"
+                  : "opacity-60 saturate-50"
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-[#0C1538]/95 px-2 py-1">
                   <button
                     type="button"
-                    disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
+                    disabled={!controlsReady || myMovesLeft <= 0}
                     onClick={() => {
                       playSound("tank_move");
                       triggerHaptic(6);
@@ -2269,7 +2340,7 @@ export function TankUltraBoard({
                   </div>
                   <button
                     type="button"
-                    disabled={!isMyTurn || isPlayingShot || myMovesLeft <= 0}
+                    disabled={!controlsReady || myMovesLeft <= 0}
                     onClick={() => {
                       playSound("tank_move");
                       triggerHaptic(6);
@@ -2281,6 +2352,16 @@ export function TankUltraBoard({
                     ▶
                   </button>
                 </div>
+
+                {!controlsReady && (
+                  <span className="rounded-full border border-amber-400/35 bg-slate-900/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200 transition-all duration-300">
+                    {isPlayingShot
+                      ? "🚀 Shot in flight..."
+                      : turnHandoffHold
+                        ? "⚡ Switching control..."
+                        : "⏳ Opponent aiming"}
+                  </span>
+                )}
 
                 {activeWeaponId && POCKET_WEAPONS[activeWeaponId] && (
                   <button
@@ -2318,7 +2399,7 @@ export function TankUltraBoard({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={!isMyTurn}
+                      disabled={!controlsReady}
                       onClick={() => {
                         const next = Math.min(180, angle + 1);
                         setAngle(next);
@@ -2336,7 +2417,7 @@ export function TankUltraBoard({
                       min={0}
                       max={180}
                       value={angle}
-                      disabled={!isMyTurn}
+                      disabled={!controlsReady}
                       onChange={(e) => {
                         const next = Number(e.target.value);
                         setAngle(next);
@@ -2355,7 +2436,7 @@ export function TankUltraBoard({
                     />
                     <button
                       type="button"
-                      disabled={!isMyTurn}
+                      disabled={!controlsReady}
                       onClick={() => {
                         const next = Math.max(0, angle - 1);
                         setAngle(next);
@@ -2383,7 +2464,7 @@ export function TankUltraBoard({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={!isMyTurn}
+                      disabled={!controlsReady}
                       onClick={() => {
                         const next = Math.max(10, power - 2);
                         setPower(next);
@@ -2401,7 +2482,7 @@ export function TankUltraBoard({
                       min={10}
                       max={100}
                       value={power}
-                      disabled={!isMyTurn}
+                      disabled={!controlsReady}
                       onChange={(e) => {
                         const next = Number(e.target.value);
                         setPower(next);
@@ -2420,7 +2501,7 @@ export function TankUltraBoard({
                     />
                     <button
                       type="button"
-                      disabled={!isMyTurn}
+                      disabled={!controlsReady}
                       onClick={() => {
                         const next = Math.min(100, power + 2);
                         setPower(next);
@@ -2438,7 +2519,7 @@ export function TankUltraBoard({
 
                 <button
                   type="button"
-                  disabled={!isMyTurn || isPlayingShot || !activeWeaponId}
+                  disabled={!controlsReady || !activeWeaponId}
                   onClick={() => {
                     if (!activeWeaponId) return;
                     setShowWeaponDrawer(false);
@@ -2451,9 +2532,9 @@ export function TankUltraBoard({
                       power
                     });
                   }}
-                  className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-sm font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base"
+                  className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-6 text-sm font-black uppercase tracking-wider text-white shadow-[0_0_26px_rgba(249,115,22,0.6)] transition-all duration-300 hover:brightness-110 active:scale-95 disabled:opacity-40 sm:col-span-1 sm:h-12 md:px-8 md:text-base"
                 >
-                  🎯 {isPlayingShot ? "FIRING..." : "FIRE!"}
+                  🎯 {isPlayingShot ? "FIRING..." : turnHandoffHold ? "READYING..." : "FIRE!"}
                 </button>
               </div>
             </div>
