@@ -361,7 +361,8 @@ export function extractMatchTelemetry(snapshot: RoomSnapshot): RecordMatchInput 
       break;
     }
     case "pocket-tanks":
-    case "tank-ultra": {
+    case "tank-ultra":
+    case "divyastra": {
       const s = gs.state;
       winnerIds = s.winnerIds;
       won = winnerIds.includes(me.id);

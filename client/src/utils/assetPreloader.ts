@@ -63,7 +63,19 @@ const GAME_SPECIFIC_ASSETS: Partial<Record<GameId, string[]>> = {
   categories: ["/assets/games/categories-card-art.svg"],
   group4: ["/assets/games/group4-card-art.svg"],
   "pocket-tanks": ["/assets/games/pocket-tanks-card-art.jpg"],
-  "tank-ultra": ["/assets/games/tank-ultra.jpg"]
+  "tank-ultra": ["/assets/games/tank-ultra.jpg"],
+  divyastra: [
+    "/assets/games/divyastra-card-art.jpg",
+    "/assets/divyastra/bg_sky_nebula.jpg",
+    "/assets/divyastra/bg_far_temples.png",
+    "/assets/divyastra/bg_mid_cliffs.png",
+    "/assets/divyastra/tex_rock_cliff.jpg",
+    "/assets/divyastra/chariot_blue.png",
+    "/assets/divyastra/chariot_red.png",
+    "/assets/divyastra/archer_body.png",
+    "/assets/divyastra/archer_red_body.png",
+    "/assets/divyastra/archer_bow_arm.png"
+  ]
 };
 
 const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
@@ -102,7 +114,8 @@ const BOARD_LOADERS: Record<GameId, () => Promise<unknown>> = {
   categories: () => import("../boards/CategoriesBoard"),
   group4: () => import("../boards/Group4Board"),
   "pocket-tanks": () => import("../boards/PocketTanksBoard"),
-  "tank-ultra": () => import("../boards/TankUltraBoard")
+  "tank-ultra": () => import("../boards/TankUltraBoard"),
+  divyastra: () => import("../boards/DivyastraBoard")
 };
 
 function preloadImageUrl(url: string): Promise<void> {

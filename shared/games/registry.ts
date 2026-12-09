@@ -35,6 +35,7 @@ import { categoriesModule, defaultCategoriesConfig } from "./categories/engine";
 import { group4Module, defaultGroup4Config } from "./group4/engine";
 import { pocketTanksModule, defaultPocketTanksConfig } from "./pocket-tanks/engine";
 import { tankUltraModule, defaultTankUltraConfig } from "./tank-ultra/engine";
+import { divyastraModule, defaultDivyastraConfig } from "./divyastra/engine";
 import type { GameConfigs } from "../protocol";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +75,8 @@ export const GAME_REGISTRY: Record<GameId, GameModule<any, any, any, any>> = {
   categories: categoriesModule,
   group4: group4Module,
   "pocket-tanks": pocketTanksModule,
-  "tank-ultra": tankUltraModule
+  "tank-ultra": tankUltraModule,
+  divyastra: divyastraModule
 };
 
 export function createDefaultGameConfigs(): GameConfigs {
@@ -114,6 +116,7 @@ export function createDefaultGameConfigs(): GameConfigs {
     categories: { ...defaultCategoriesConfig },
     group4: { ...defaultGroup4Config },
     "pocket-tanks": { ...defaultPocketTanksConfig },
-    "tank-ultra": { ...defaultTankUltraConfig }
+    "tank-ultra": { ...defaultTankUltraConfig },
+    divyastra: { ...defaultDivyastraConfig }
   };
 }

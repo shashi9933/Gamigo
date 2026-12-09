@@ -43,7 +43,8 @@ const GAME_BADGE: Record<GameId, { img: string; label: string }> = {
   categories: { img: "/assets/games/categories-card-art.svg", label: "Categories" },
   group4: { img: "/assets/games/group4-card-art.svg", label: "Group 4" },
   "pocket-tanks": { img: "/assets/games/pocket-tanks-card-art.jpg", label: "Tank Blitz" },
-  "tank-ultra": { img: "/assets/games/tank-ultra.jpg", label: "Tank Ultra" }
+  "tank-ultra": { img: "/assets/games/tank-ultra.jpg", label: "Tank Ultra" },
+  divyastra: { img: "/assets/games/divyastra-card-art.jpg", label: "DIVYASTRA" }
 };
 
 export function ActivityItem({ activity }: ActivityItemProps) {

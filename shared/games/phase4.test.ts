@@ -10,6 +10,9 @@ import {
   simulateWeaponShot
 } from "./pocket-tanks/physics";
 import { POCKET_TERRAIN_WIDTH } from "./pocket-tanks/types";
+import { divyastraModule, defaultDivyastraConfig } from "./divyastra/engine";
+import { simulateDivyaShot } from "./divyastra/physics";
+import { DIVYA_TERRAIN_WIDTH } from "./divyastra/types";
 import { GAME_REGISTRY } from "./registry";
 
 function makePlayers(count: number): Player[] {
@@ -30,10 +33,11 @@ function makePlayers(count: number): Player[] {
 }
 
 describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
-  it("registers 36 total games including pocket-tanks and tank-ultra", () => {
-    expect(Object.keys(GAME_REGISTRY).length).toBe(36);
+  it("registers 37 total games including pocket-tanks, tank-ultra, and divyastra", () => {
+    expect(Object.keys(GAME_REGISTRY).length).toBe(37);
     expect(GAME_REGISTRY["pocket-tanks"]).toBeDefined();
     expect(GAME_REGISTRY["tank-ultra"]).toBeDefined();
+    expect(GAME_REGISTRY.divyastra).toBeDefined();
   });
 
   it("supports all 7 terrain presets, game modes (moon_low_g, heavy_metal), and crater/dirt carving", () => {
@@ -363,5 +367,129 @@ describe("Phase 4 — Tank Blitz (Pocket Tanks GDD Verification)", () => {
     }
     const elapsedAvg = (performance.now() - t0) / 20;
     expect(elapsedAvg).toBeLessThan(15); // typically ~0.5-2ms
+  });
+});
+
+describe("Phase 5 — DIVYASTRA: Cosmic Clash (8-Astra Starter Engine)", () => {
+  it("initializes chariots, terrain surfaces, Tapasya economy, and validates steps & Astra costs", () => {
+    const players = makePlayers(2);
+    const state = divyastraModule.init(players, defaultDivyastraConfig);
+    expect(state.terrain).toHaveLength(DIVYA_TERRAIN_WIDTH);
+    expect(state.chariots.p1?.tapasya).toBe(30);
+    expect(state.stepsRemaining).toBe(3);
+
+    // Brahmastra costs 80 TP, so turn 1 validation blocks it cleanly
+    expect(
+      divyastraModule.validateAction(state, "p1", {
+        type: "fire",
+        angle: 45,
+        power: 70,
+        astra: "brahmastra"
+      })
+    ).toContain("80 Tapasya");
+
+    // Celestial Arrow (0 TP) is always legal and grants Tapasya
+    expect(
+      divyastraModule.validateAction(state, "p1", {
+        type: "fire",
+        angle: 45,
+        power: 70,
+        astra: "basic_arrow"
+      })
+    ).toBeNull();
+    const afterShot = divyastraModule.applyAction(state, "p1", {
+      type: "fire",
+      angle: 45,
+      power: 70,
+      astra: "basic_arrow"
+    });
+    expect(afterShot.chariots.p1!.tapasya).toBeGreaterThanOrEqual(58);
+    expect(afterShot.turnIndex).toBe(1);
+  });
+
+  it("triggers Elemental Alchemy (Steam Storm + Conductive Surge) and Supreme Brahmadanda counter", () => {
+    const players = makePlayers(2);
+    const base = divyastraModule.init(players, { ...defaultDivyastraConfig, startingTapasya: 60 });
+    const terrain = new Array<number>(DIVYA_TERRAIN_WIDTH).fill(320);
+    const surface = new Array<"normal" | "fire" | "flood" | "rock" | "scorched">(DIVYA_TERRAIN_WIDTH).fill("normal");
+    const timers = new Array<number>(DIVYA_TERRAIN_WIDTH).fill(0);
+
+    // Paint p2 location as burning fire, then strike with Varunastra -> Steam Storm + flood!
+    const p2X = Math.round(base.chariots.p2!.x);
+    for (let x = p2X - 40; x <= p2X + 40; x++) {
+      surface[x] = "fire";
+    }
+    const simSteam = simulateDivyaShot({
+      astra: "varunastra",
+      shooterId: "p1",
+      startX: p2X - 360,
+      startY: 296,
+      angle: 45,
+      power: 24,
+      wind: 0,
+      terrain: [...terrain],
+      terrainSurface: surface,
+      terrainTimers: timers,
+      chariots: { p1: { ...base.chariots.p1! }, p2: { ...base.chariots.p2!, x: p2X, y: 320 } }
+    });
+    expect(simSteam.comboEvent).toBe("steam_storm");
+    expect(surface[p2X]).toBe("flood");
+
+    // Strike flooded rival with Indrastra -> Conductive Surge!
+    const simLightning = simulateDivyaShot({
+      astra: "indrastra",
+      shooterId: "p1",
+      startX: p2X - 350,
+      startY: 296,
+      angle: 55,
+      power: 22,
+      wind: 0,
+      terrain: [...terrain],
+      terrainSurface: surface,
+      terrainTimers: timers,
+      chariots: { p1: { ...base.chariots.p1! }, p2: { ...base.chariots.p2!, x: p2X, y: 320 } }
+    });
+    expect(simLightning.comboEvent).toBe("conductive_surge");
+
+    // Parvatastra raises solid mountain ridge; Brahmadanda absorbs Brahmastra cleanly
+    const simMount = simulateDivyaShot({
+      astra: "parvatastra",
+      shooterId: "p1",
+      startX: 400,
+      startY: 296,
+      angle: 60,
+      power: 28,
+      wind: 0,
+      terrain,
+      terrainSurface: surface,
+      terrainTimers: timers,
+      chariots: { p1: { ...base.chariots.p1! }, p2: { ...base.chariots.p2! } }
+    });
+    expect(simMount.impacts[0]?.raisedMountain).toBe(true);
+    expect(Math.min(...terrain)).toBeLessThan(320);
+
+    const shielded = { ...base.chariots.p2!, x: p2X, y: 320, brahmadandaTurns: 1 };
+    const simBlocked = simulateDivyaShot({
+      astra: "brahmastra",
+      shooterId: "p1",
+      startX: p2X - 385,
+      startY: 296,
+      angle: 45,
+      power: 18,
+      wind: 0,
+      terrain: new Array<number>(DIVYA_TERRAIN_WIDTH).fill(320),
+      terrainSurface: new Array<"normal">(DIVYA_TERRAIN_WIDTH).fill("normal"),
+      terrainTimers: new Array<number>(DIVYA_TERRAIN_WIDTH).fill(0),
+      chariots: { p1: { ...base.chariots.p1! }, p2: shielded }
+    });
+    expect(simBlocked.comboEvent).toBe("cosmic_countered");
+    expect(simBlocked.impacts.some((i) => i.blockedByBrahmadanda && (i.damageByPlayer.p2 ?? 0) === 0)).toBe(true);
+  });
+
+  it("picks legal smart AI shots via getBotAction", () => {
+    const players = makePlayers(2);
+    const state = divyastraModule.init(players, defaultDivyastraConfig);
+    const act = divyastraModule.getBotAction!(state, "p1");
+    expect(act?.type).toBe("fire");
   });
 });

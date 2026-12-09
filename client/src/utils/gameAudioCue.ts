@@ -36,7 +36,7 @@ export function playActionDispatchSound(
   const rawType = typeof action.type === "string" ? action.type.toLowerCase() : "";
 
   // Tank Blitz / Tank Ultra play specialized 30-weapon launch & diesel track sounds
-  if (game === "pocket-tanks" || game === "tank-ultra") {
+  if (game === "pocket-tanks" || game === "tank-ultra" || game === "divyastra") {
     if (rawType === "pick_weapon") playSound("select");
     return;
   }
@@ -196,7 +196,11 @@ export function processRoomSnapshotAudio(
 
   // Match finished: play outcome-appropriate cue (tank boards play theirs after final shot lands & settles)
   if (prev.phase !== "finished" && next.phase === "finished") {
-    if (next.selectedGame === "tank-ultra" || next.selectedGame === "pocket-tanks") {
+    if (
+      next.selectedGame === "tank-ultra" ||
+      next.selectedGame === "pocket-tanks" ||
+      next.selectedGame === "divyastra"
+    ) {
       return;
     }
     const telemetry = extractMatchTelemetry(next);
@@ -213,7 +217,12 @@ export function processRoomSnapshotAudio(
   }
 
   // Turn handoff to viewer in active gameplay (PocketTanksBoard / TankUltraBoard trigger turn sound after 2s shot hold)
-  if (next.phase === "playing" && next.selectedGame !== "pocket-tanks" && next.selectedGame !== "tank-ultra") {
+  if (
+    next.phase === "playing" &&
+    next.selectedGame !== "pocket-tanks" &&
+    next.selectedGame !== "tank-ultra" &&
+    next.selectedGame !== "divyastra"
+  ) {
     const prevTurnId = extractActiveTurnId(prev);
     const nextTurnId = extractActiveTurnId(next);
     if (nextTurnId && nextTurnId === next.viewerId && prevTurnId !== next.viewerId) {

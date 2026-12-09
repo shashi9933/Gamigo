@@ -20,6 +20,7 @@ const SIMULTANEOUS_NO_LOCK_GAMES = new Set<GameId>([
   "mindsync",
   "pocket-tanks",
   "tank-ultra",
+  "divyastra",
   "callbreak",
   "ludo",
   "snakes"
@@ -184,7 +185,8 @@ export function useGlobalTurnTransition(snapshot: RoomSnapshot | null): {
       prevGamePhase !== gamePhase &&
       gamePhase !== "match_over" &&
       game !== "tank-ultra" &&
-      game !== "pocket-tanks"
+      game !== "pocket-tanks" &&
+      game !== "divyastra"
     ) {
       const label = formatPhaseLabel(gamePhase);
       const isTurnMine = activeTurnId === snapshot.viewerId;

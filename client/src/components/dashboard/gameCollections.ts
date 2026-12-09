@@ -301,6 +301,14 @@ export const DASHBOARD_GAMES: GameCardConfig[] = [
     image: "/assets/games/tank-ultra.jpg",
     theme: "gm-pocket-tanks-card",
     buttonStyle: "bg-gradient-to-r from-[#22D3EE] to-[#FACC15] text-[#020617]"
+  },
+  {
+    id: "divyastra",
+    title: "DIVYASTRA",
+    subtitle: "Cosmic Astra 1v1",
+    image: "/assets/games/divyastra-card-art.jpg",
+    theme: "gm-imposter-card",
+    buttonStyle: "bg-gradient-to-r from-[#FACC15] to-[#F97316] text-[#170B2B]"
   }
 ];
 
@@ -413,7 +421,7 @@ export const GAME_COLLECTIONS: GameCollectionDef[] = [
     accentHex: "#38BDF8",
     folderGradient: "from-[#1E3A8A]/90 via-[#31105E]/90 to-[#120B2B]/95",
     borderClass: "border-[#38BDF8]/40",
-    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom", "pocket-tanks", "tank-ultra"]
+    gameIds: ["connect4", "tictactoe", "dots", "rps", "chess", "checkers", "othello", "battleship", "mancala", "carrom", "pocket-tanks", "tank-ultra", "divyastra"]
   },
   {
     id: "party",
@@ -480,7 +488,8 @@ export const GAME_SEARCH_KEYWORDS: Record<GameCardConfig["id"], string[]> = {
   categories: ["name", "place", "animal", "thing", "alphabet", "word", "party", "letter"],
   group4: ["connections", "4x4", "word", "category", "links", "puzzle", "groups"],
   "pocket-tanks": ["tank", "tanks", "artillery", "missile", "bomb", "cannon", "nuke", "mud", "desert", "lava", "ice", "lunar", "pocket", "blitz", "shoot"],
-  "tank-ultra": ["tank", "tanks", "artillery", "hd", "3d", "missile", "bomb", "cannon", "nuke", "mud", "ultra", "shoot"]
+  "tank-ultra": ["tank", "tanks", "artillery", "hd", "3d", "missile", "bomb", "cannon", "nuke", "mud", "ultra", "shoot"],
+  divyastra: ["astra", "bow", "arrow", "chariot", "ratha", "cosmic", "brahmastra", "brahmadanda", "agneyastra", "varunastra", "indrastra", "duel", "mythic", "gamigo"]
 };
 
 export function searchDashboardGames(query: string): GameCardConfig[] {

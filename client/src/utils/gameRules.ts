@@ -982,5 +982,30 @@ export const GAME_RULES_MAP: Record<GameId, GameRuleSpec> = {
       pillBg: "rgba(34, 211, 238, 0.22)",
       pillText: "#ECFEFF"
     }
+  },
+  divyastra: {
+    id: "divyastra",
+    title: "DIVYASTRA: Cosmic Clash",
+    emoji: "🏹",
+    playersBadge: "2 Players (1v1)",
+    tagline: "Mythic bow-and-chariot duel powered by Tapasya energy & 8 signature elemental Astras!",
+    image: "/assets/games/divyastra-card-art.jpg",
+    objective: "Shatter your rival's Celestial Chariot or outlast them across 5 cosmic rounds.",
+    howToPlay: [
+      "Fire Celestial Arrows (0 TP) to build Tapasya charge while reading live wind on the 2.5D parallax sky.",
+      "Combine elements: Varunastra extinguishes Agneyastra fire into Steam Storms; Indrastra conducts 1.5× lightning through flooded ground!",
+      "Raise mountain walls with Parvatastra, tunnel underneath with Bhaumastra, or block Brahmastra cleanly using Brahmadanda (50 TP)!"
+    ],
+    specialRules: [
+      "Powered by PixiJS WebGL 5-layer parallax, textured destructible ridges & reactive elemental terrain states."
+    ],
+    howToWin: "Reduce opponent HP to 0 or hold the higher remaining HP & damage score at Round 5.",
+    theme: {
+      accentHex: "#FACC15",
+      headerBg: "linear-gradient(135deg, rgba(250,204,21,0.45), rgba(147,51,234,0.55))",
+      borderColor: "rgba(250, 204, 21, 0.6)",
+      pillBg: "rgba(250, 204, 21, 0.2)",
+      pillText: "#FEF9C3"
+    }
   }
 };

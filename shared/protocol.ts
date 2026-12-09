@@ -35,6 +35,7 @@ import type { RummyConfig, RummyPublicState } from "./games/rummy/types";
 import type { CategoriesConfig, CategoriesPublicState } from "./games/categories/types";
 import type { Group4Config, Group4PublicState } from "./games/group4/types";
 import type { PocketTanksConfig, PocketTanksPublicState } from "./games/pocket-tanks/types";
+import type { DivyastraConfig, DivyastraPublicState } from "./games/divyastra/types";
 
 export interface GameConfigs {
   wordle: WordleConfig;
@@ -73,6 +74,7 @@ export interface GameConfigs {
   group4: Group4Config;
   "pocket-tanks": PocketTanksConfig;
   "tank-ultra": PocketTanksConfig;
+  divyastra: DivyastraConfig;
 }
 
 export type PublicGameState =
@@ -111,7 +113,8 @@ export type PublicGameState =
   | { game: "categories"; state: CategoriesPublicState }
   | { game: "group4"; state: Group4PublicState }
   | { game: "pocket-tanks"; state: PocketTanksPublicState }
-  | { game: "tank-ultra"; state: PocketTanksPublicState };
+  | { game: "tank-ultra"; state: PocketTanksPublicState }
+  | { game: "divyastra"; state: DivyastraPublicState };
 
 export interface ChatMessage {
   id: string;
@@ -304,7 +307,8 @@ export const GAME_ID_SCHEMA = v.picklist([
   "categories",
   "group4",
   "pocket-tanks",
-  "tank-ultra"
+  "tank-ultra",
+  "divyastra"
 ]);
 
 export const ClientMessageSchema = v.variant("type", [

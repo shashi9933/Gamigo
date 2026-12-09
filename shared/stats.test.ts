@@ -27,9 +27,10 @@ describe("Career Stats & Protocol Extensions", () => {
     expect(rMax.nextXp).toBeGreaterThan(rMax.minXp);
   });
 
-  it("covers all 36 games and unique achievement IDs", () => {
-    expect(ALL_GAME_IDS).toHaveLength(36);
+  it("covers all 37 games and unique achievement IDs", () => {
+    expect(ALL_GAME_IDS).toHaveLength(37);
     expect(ALL_GAME_IDS).toContain("tank-ultra");
+    expect(ALL_GAME_IDS).toContain("divyastra");
     const ids = new Set(ACHIEVEMENT_DEFS.map((d) => d.id));
     expect(ids.size).toBe(ACHIEVEMENT_DEFS.length);
   });

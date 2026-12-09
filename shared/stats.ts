@@ -36,7 +36,8 @@ export const ALL_GAME_IDS: GameId[] = [
   "categories",
   "group4",
   "pocket-tanks",
-  "tank-ultra"
+  "tank-ultra",
+  "divyastra"
 ];
 
 export interface GameCareerStat {

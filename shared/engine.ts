@@ -34,7 +34,8 @@ export type GameId =
   | "categories"
   | "group4"
   | "pocket-tanks"
-  | "tank-ultra";
+  | "tank-ultra"
+  | "divyastra";
 
 export interface Player {
   id: string;

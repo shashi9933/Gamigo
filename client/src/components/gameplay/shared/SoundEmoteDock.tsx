@@ -18,6 +18,7 @@ interface SoundEmoteDockProps {
   size?: "compact" | "mini";
   placement?: "top" | "bottom";
   floatingBottomRight?: boolean;
+  bottomOffsetClass?: string;
 }
 
 export function SoundEmoteDock({
@@ -30,7 +31,8 @@ export function SoundEmoteDock({
   canEditTheme = true,
   size = "compact",
   placement = "bottom",
-  floatingBottomRight = true
+  floatingBottomRight = true,
+  bottomOffsetClass = "bottom-[max(0.55rem,env(safe-area-inset-bottom))]"
 }: SoundEmoteDockProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -120,7 +122,7 @@ export function SoundEmoteDock({
         }
         className={
           floatingBottomRight
-            ? "pointer-events-auto fixed bottom-[max(0.55rem,env(safe-area-inset-bottom))] right-2.5 z-[45] flex touch-none items-center gap-1 rounded-full border border-white/25 bg-[#1B0A36]/92 px-1 py-0.5 shadow-[0_8px_22px_rgba(0,0,0,0.62)] backdrop-blur-md"
+            ? `pointer-events-auto fixed ${bottomOffsetClass} right-2.5 z-[45] flex touch-none items-center gap-1 rounded-full border border-white/25 bg-[#1B0A36]/92 px-1 py-0.5 shadow-[0_8px_22px_rgba(0,0,0,0.62)] backdrop-blur-md`
             : "pointer-events-auto relative flex items-center gap-1 rounded-full border border-white/20 bg-[#1C0B38]/95 px-1 py-0.5 shadow-lg"
         }
       >

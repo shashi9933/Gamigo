@@ -167,6 +167,9 @@ const PocketTanksBoard = lazy(() =>
 const TankUltraBoard = lazy(() =>
   import("./boards/TankUltraBoard").then((m) => ({ default: m.TankUltraBoard }))
 );
+const DivyastraBoard = lazy(() =>
+  import("./boards/DivyastraBoard").then((m) => ({ default: m.DivyastraBoard }))
+);
 
 function getInitialRoomFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -936,6 +939,7 @@ export function App() {
           {!isLandscapeMode &&
             activeGame !== "pocket-tanks" &&
             activeGame !== "tank-ultra" &&
+            activeGame !== "divyastra" &&
             activeGame !== "callbreak" &&
             activeGame !== "blackjack" &&
             activeGame !== "teenpatti" &&
@@ -1631,6 +1635,21 @@ export function App() {
             sendGameAction={sendGameAction}
             send={send}
           />
+        ) : snapshot.gameState.game === "divyastra" ? (
+          <DivyastraBoard
+            state={snapshot.gameState.state}
+            players={snapshot.players}
+            viewerId={snapshot.viewerId}
+            viewerAvatarUrl={profile.avatarUrl}
+            boardThemeId={currentBoardThemeId}
+            turnDeadline={snapshot.turnDeadline}
+            turnTimerSeconds={snapshot.settings.turnTimerSeconds}
+            voice={voice}
+            voicePeerIds={voicePeerIds}
+            voiceMutedIds={voiceMutedIds}
+            sendGameAction={sendGameAction}
+            send={send}
+          />
         ) : (
           <PokerTable
             state={snapshot.gameState.state}
@@ -1680,6 +1699,11 @@ export function App() {
           size="compact"
           placement="bottom"
           floatingBottomRight
+          bottomOffsetClass={
+            activeGame === "divyastra"
+              ? "bottom-[82px] sm:bottom-[72px]"
+              : "bottom-[max(0.55rem,env(safe-area-inset-bottom))]"
+          }
         />
       )}
 

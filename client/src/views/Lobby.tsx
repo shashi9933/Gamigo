@@ -54,6 +54,7 @@ import {
   DEFAULT_GAME_BOARD_THEMES,
   type BoardThemeId
 } from "../utils/boardThemes";
+import { CARROM_PALETTES } from "../utils/carromPalettes";
 import { preloadGameAssets } from "../utils/assetPreloader";
 import { resolvePlayerAvatarUrl } from "../components/gameplay/shared/avatarMap";
 import {
@@ -128,7 +129,8 @@ const GAME_CARDS: { id: GameId; title: string; icon: string; subtitle: string }[
   { id: "categories", title: "Categories", icon: "🔤", subtitle: "1–10 Players · Name Place Animal Thing" },
   { id: "group4", title: "Group 4", icon: "🟦", subtitle: "1–10 Players · 4×4 Word Links" },
   { id: "pocket-tanks", title: "Tank Blitz", icon: "🚀", subtitle: "2 Players · Ballistic artillery & destructible hills" },
-  { id: "tank-ultra", title: "Tank Ultra", icon: "⚡", subtitle: "2 Players · HD Aurora 3D tanks, zoom cam & craters" }
+  { id: "tank-ultra", title: "Tank Ultra", icon: "⚡", subtitle: "2 Players · HD Aurora 3D tanks, zoom cam & craters" },
+  { id: "divyastra", title: "DIVYASTRA", icon: "🏹", subtitle: "2 Players · Mythic bow & elemental Astra clash" }
 ];
 
 const GAME_PRESETS: Record<
@@ -439,6 +441,12 @@ const GAME_PRESETS: Record<
     { id: "ice", label: "Ice World", timer: 60, patch: { mode: "classic", terrainPreset: "ice_world", terrainTheme: "ice_world", rounds: 5, draftEnabled: true } },
     { id: "lava", label: "Lava Land", timer: 60, patch: { mode: "heavy_metal", terrainPreset: "lava_land", terrainTheme: "lava_land", rounds: 5, draftEnabled: true } },
     { id: "allin", label: "50 Weapons Ultra", timer: 60, patch: { mode: "classic", rounds: 5, draftEnabled: false, draftMode: "all_weapons" } }
+  ],
+  divyastra: [
+    { id: "devaloka", label: "Devaloka Sky", timer: 60, patch: { realm: "devaloka_sky", rounds: 5, startingTapasya: 30 } },
+    { id: "kurukshetra", label: "Kurukshetra", timer: 60, patch: { realm: "kurukshetra_twilight", rounds: 5, startingTapasya: 30 } },
+    { id: "patala", label: "Patala Magma", timer: 60, patch: { realm: "patala_magma", rounds: 5, startingTapasya: 40 } },
+    { id: "kshira", label: "Kshira Cosmos", timer: 60, patch: { realm: "kshira_cosmos", rounds: 5, startingTapasya: 50 } }
   ]
 };
 
@@ -1572,19 +1580,13 @@ export function Lobby({
                       <p className="font-black uppercase tracking-wider text-[#FFD43B]">
                         Carrom Board Surface Finish
                       </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {[
-                          { id: "royal-neon", label: "Royal Neon", col: "#4C1D95" },
-                          { id: "cyber-slate", label: "Cyber Obsidian", col: "#0F172A" },
-                          { id: "emerald-plasma", label: "Emerald Plasma", col: "#065F46" },
-                          { id: "crimson-ruby", label: "Crimson Ruby", col: "#7F1D1D" },
-                          { id: "imperial-wood", label: "Imperial Maple", col: "#B45309" }
-                        ].map((s) => (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {CARROM_PALETTES.map((s) => (
                           <button
                             key={s.id}
                             type="button"
                             onClick={() => setPrefCarromStyle(s.id as CarromStylePref)}
-                            className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold ${
+                            className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-left text-[10.5px] font-bold ${
                               prefCarromStyle === s.id
                                 ? "border-[#FFD43B] bg-white/15 text-white"
                                 : "border-white/10 bg-[#120624] text-[#D8C9EA]"
@@ -1592,7 +1594,7 @@ export function Lobby({
                           >
                             <span
                               className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-white/40"
-                              style={{ backgroundColor: s.col }}
+                              style={{ background: s.swatch }}
                             />
                             <span className="truncate">{s.label}</span>
                           </button>

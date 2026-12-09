@@ -5,6 +5,7 @@ import type { ClientMessage } from "@shared/protocol";
 import type { CarromCoin, CarromPublicState, CarromShotFrame } from "@shared/games/carrom/types";
 import { useVoiceSpeakingIds, type VoiceChatController } from "../hooks/useVoiceChat";
 import { getBoardTheme, type BoardThemeId } from "../utils/boardThemes";
+import { CARROM_PALETTES, type CarromColorThemeId } from "../utils/carromPalettes";
 import { playSound, triggerHaptic } from "../utils/sound";
 import { ArenaBackground } from "../components/gameplay/shared/ArenaBackground";
 import {
@@ -29,125 +30,6 @@ interface CarromBoardProps {
   sendGameAction: (action: Record<string, unknown>) => void;
   send: (msg: ClientMessage) => void;
 }
-
-type CarromColorThemeId =
-  | "royal-neon"
-  | "cyber-slate"
-  | "emerald-plasma"
-  | "crimson-ruby"
-  | "imperial-wood";
-
-interface CarromBoardPalette {
-  id: CarromColorThemeId;
-  label: string;
-  swatch: string;
-  railTop: string;
-  railMid: string;
-  railBottom: string;
-  railBorder: string;
-  surfaceCenter: string;
-  surfaceMid: string;
-  surfaceEdge: string;
-  lineColor: string;
-  lineAccent: string;
-  pocketNeon: string;
-  aimRay: string;
-  bankRay: string;
-  frameShadow: string;
-}
-
-const CARROM_PALETTES: CarromBoardPalette[] = [
-  {
-    id: "royal-neon",
-    label: "Royal Neon",
-    swatch: "linear-gradient(135deg, #4C1D95, #22D3EE)",
-    railTop: "#311E68",
-    railMid: "#1C1042",
-    railBottom: "#100726",
-    railBorder: "rgba(34, 211, 238, 0.45)",
-    surfaceCenter: "#3B2378",
-    surfaceMid: "#261452",
-    surfaceEdge: "#150A35",
-    lineColor: "#F59E0B",
-    lineAccent: "#FDE68A",
-    pocketNeon: "#22D3EE",
-    aimRay: "#22D3EE",
-    bankRay: "#A855F7",
-    frameShadow: "rgba(34, 211, 238, 0.22)"
-  },
-  {
-    id: "cyber-slate",
-    label: "Cyber Obsidian",
-    swatch: "linear-gradient(135deg, #0F172A, #38BDF8)",
-    railTop: "#1E293B",
-    railMid: "#0F172A",
-    railBottom: "#020617",
-    railBorder: "rgba(56, 189, 248, 0.55)",
-    surfaceCenter: "#1E293B",
-    surfaceMid: "#0F172A",
-    surfaceEdge: "#090E1A",
-    lineColor: "#38BDF8",
-    lineAccent: "#E0F2FE",
-    pocketNeon: "#38BDF8",
-    aimRay: "#7DD3FC",
-    bankRay: "#FACC15",
-    frameShadow: "rgba(56, 189, 248, 0.24)"
-  },
-  {
-    id: "emerald-plasma",
-    label: "Emerald Plasma",
-    swatch: "linear-gradient(135deg, #065F46, #34D399)",
-    railTop: "#065F46",
-    railMid: "#064E3B",
-    railBottom: "#022C22",
-    railBorder: "rgba(52, 211, 153, 0.5)",
-    surfaceCenter: "#0F513D",
-    surfaceMid: "#083A2C",
-    surfaceEdge: "#042219",
-    lineColor: "#FBBF24",
-    lineAccent: "#FEF08A",
-    pocketNeon: "#34D399",
-    aimRay: "#34D399",
-    bankRay: "#FDE047",
-    frameShadow: "rgba(52, 211, 153, 0.24)"
-  },
-  {
-    id: "crimson-ruby",
-    label: "Crimson Ruby",
-    swatch: "linear-gradient(135deg, #7F1D1D, #FB7185)",
-    railTop: "#500724",
-    railMid: "#3B071B",
-    railBottom: "#1C040E",
-    railBorder: "rgba(251, 113, 133, 0.5)",
-    surfaceCenter: "#5B132D",
-    surfaceMid: "#3C0B1D",
-    surfaceEdge: "#210510",
-    lineColor: "#F59E0B",
-    lineAccent: "#FDE68A",
-    pocketNeon: "#FB7185",
-    aimRay: "#FDE047",
-    bankRay: "#38BDF8",
-    frameShadow: "rgba(244, 63, 94, 0.24)"
-  },
-  {
-    id: "imperial-wood",
-    label: "Imperial Maple",
-    swatch: "linear-gradient(135deg, #78350F, #FDE68A)",
-    railTop: "#6D3314",
-    railMid: "#4A200A",
-    railBottom: "#2B1104",
-    railBorder: "rgba(251, 191, 36, 0.48)",
-    surfaceCenter: "#FEF3C7",
-    surfaceMid: "#FDE68A",
-    surfaceEdge: "#F5D08A",
-    lineColor: "#991B1B",
-    lineAccent: "#B45309",
-    pocketNeon: "#F59E0B",
-    aimRay: "#0284C7",
-    bankRay: "#E11D48",
-    frameShadow: "rgba(245, 158, 11, 0.24)"
-  }
-];
 
 const POCKET_COORDS: [number, number][] = [
   [7.5, 7.5],
@@ -527,10 +409,10 @@ export function CarromBoard({
       <ArenaBackground theme={boardTheme} />
 
       {/* Glassy Top Header + Player Cards + Board Color Switcher */}
-      <div className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-1.5 px-2.5 pt-1.5 sm:px-3">
+      <div className="relative z-10 mx-auto flex w-full max-w-md sm:max-w-lg flex-col gap-1.5 px-2.5 pt-1.5 sm:px-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200 shadow-[0_0_16px_rgba(139,92,246,0.28),inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-md">
-            <Crown className="h-3 w-3 fill-amber-400 text-amber-300" />
+          <div className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200 shadow-[0_0_16px_rgba(139,92,246,0.28),inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-md">
+            <Crown className="h-3 w-3 shrink-0 fill-amber-400 text-amber-300" />
             <span>Neon Carrom 3D</span>
             {state.queenState !== "on_board" && (
               <span className="ml-1 rounded-full bg-rose-500/30 px-1.5 text-[8.5px] text-rose-200">
@@ -539,33 +421,54 @@ export function CarromBoard({
             )}
           </div>
 
-          <div className="relative flex items-center gap-1.5">
+          <div className="relative flex shrink-0 items-center gap-1.5">
+            <div className="flex items-center gap-1 rounded-full border border-white/15 bg-white/8 px-1.5 py-0.5 backdrop-blur-md">
+              {CARROM_PALETTES.map((cp) => (
+                <button
+                  key={cp.id}
+                  type="button"
+                  onClick={() => selectBoardColor(cp.id)}
+                  title={cp.label}
+                  style={{ background: cp.swatch }}
+                  className={`h-4 w-4 shrink-0 rounded-full border transition-transform hover:scale-115 active:scale-95 ${
+                    cp.id === boardColorId
+                      ? "scale-115 border-white shadow-[0_0_8px_rgba(255,255,255,0.9)]"
+                      : "border-white/30 opacity-80 hover:opacity-100"
+                  }`}
+                  aria-label={`Board color: ${cp.label}`}
+                />
+              ))}
+            </div>
+
             <button
               type="button"
               onClick={() => setShowColorPicker((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[10px] font-black text-cyan-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md hover:bg-white/15 active:scale-95"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-black text-cyan-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md hover:bg-white/15 active:scale-95"
               title="Change board surface & neon colors"
             >
-              <Palette className="h-3 w-3 text-cyan-300" />
-              <span>{pal.label}</span>
+              <Palette className="h-3 w-3 shrink-0 text-cyan-300" />
+              <span className="hidden sm:inline">{pal.label}</span>
             </button>
 
             {showColorPicker && (
-              <div className="absolute top-full right-0 z-40 mt-1.5 flex items-center gap-1.5 rounded-2xl border border-white/25 bg-[#120A2A]/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl">
+              <div className="absolute top-full right-0 z-40 mt-1.5 grid w-52 grid-cols-1 gap-1 rounded-2xl border border-white/25 bg-[#120A2A]/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl">
                 {CARROM_PALETTES.map((cp) => (
                   <button
                     key={cp.id}
                     type="button"
                     onClick={() => selectBoardColor(cp.id)}
-                    title={cp.label}
-                    style={{ background: cp.swatch }}
-                    className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 active:scale-95 ${
+                    className={`flex items-center gap-2 rounded-xl px-2 py-1 text-left text-[11px] font-bold transition ${
                       cp.id === boardColorId
-                        ? "scale-110 border-white shadow-[0_0_12px_rgba(255,255,255,0.8)]"
-                        : "border-white/30"
+                        ? "bg-white/18 text-white ring-1 ring-white/40"
+                        : "text-violet-100 hover:bg-white/10"
                     }`}
-                    aria-label={cp.label}
-                  />
+                  >
+                    <span
+                      style={{ background: cp.swatch }}
+                      className="h-4 w-4 shrink-0 rounded-full border border-white/40"
+                    />
+                    <span className="truncate">{cp.label}</span>
+                  </button>
                 ))}
               </div>
             )}
@@ -741,7 +644,14 @@ export function CarromBoard({
                 <stop offset="100%" stopColor={pal.railBottom} />
               </linearGradient>
 
-              <linearGradient id="carrom-gold-line" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient
+                id="carrom-gold-line"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1="0"
+                x2="100"
+                y2="100"
+              >
                 <stop offset="0%" stopColor={pal.lineAccent} />
                 <stop offset="50%" stopColor={pal.lineColor} />
                 <stop offset="100%" stopColor={pal.lineAccent} />
@@ -786,7 +696,14 @@ export function CarromBoard({
                 <stop offset="100%" stopColor={pal.pocketNeon} stopOpacity="0" />
               </radialGradient>
 
-              <filter id="cyan-neon-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <filter
+                id="cyan-neon-glow"
+                filterUnits="userSpaceOnUse"
+                x="-15"
+                y="-15"
+                width="130"
+                height="130"
+              >
                 <feGaussianBlur stdDeviation="1.05" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
@@ -794,7 +711,14 @@ export function CarromBoard({
                 </feMerge>
               </filter>
 
-              <filter id="coin-drop-shadow" x="-30%" y="-30%" width="160%" height="160%">
+              <filter
+                id="coin-drop-shadow"
+                filterUnits="userSpaceOnUse"
+                x="-15"
+                y="-15"
+                width="130"
+                height="130"
+              >
                 <feDropShadow dx="0" dy="0.7" stdDeviation="0.65" floodColor="#000000" floodOpacity="0.58" />
               </filter>
 
@@ -865,50 +789,61 @@ export function CarromBoard({
               <circle cx="50" cy="50" r="3.4" fill="#9F1239" fillOpacity="0.72" stroke={pal.lineAccent} strokeWidth="0.42" />
             </g>
 
-            {/* All 4 Complete Carrom Baselines + Double Tracks + End Jewel Circles */}
+            {/* All 4 Complete Carrom Striker Baselines + Double Tracks + End Jewel Circles */}
             {[84, 16].map((by, bi) => (
               <g key={`hb-${bi}`}>
-                <line x1="18" y1={by - 1.75} x2="82" y2={by - 1.75} stroke="url(#carrom-gold-line)" strokeWidth="0.52" opacity="0.88" />
-                <line x1="18" y1={by + 1.75} x2="82" y2={by + 1.75} stroke="url(#carrom-gold-line)" strokeWidth="0.42" opacity="0.82" />
-                <circle cx="18" cy={by} r="2.15" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.52" />
-                <circle cx="18" cy={by} r="1.15" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.25" />
-                <circle cx="82" cy={by} r="2.15" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.52" />
-                <circle cx="82" cy={by} r="1.15" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.25" />
+                {bi === 0 && isMyTurn && (
+                  <rect
+                    x="18"
+                    y={by - 1.75}
+                    width="64"
+                    height="3.5"
+                    rx="1.75"
+                    fill={pal.aimRay}
+                    fillOpacity="0.14"
+                  />
+                )}
+                <line x1="18" y1={by - 1.75} x2="82" y2={by - 1.75} stroke="url(#carrom-gold-line)" strokeWidth="0.68" opacity="0.95" />
+                <line x1="18" y1={by + 1.75} x2="82" y2={by + 1.75} stroke="url(#carrom-gold-line)" strokeWidth="0.52" opacity="0.9" />
+                <circle cx="18" cy={by} r="2.05" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.55" />
+                <circle cx="18" cy={by} r="1.1" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.26" />
+                <circle cx="82" cy={by} r="2.05" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.55" />
+                <circle cx="82" cy={by} r="1.1" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.26" />
               </g>
             ))}
 
             {[16, 84].map((bx, bi) => (
               <g key={`vb-${bi}`}>
-                <line x1={bx - 1.75} y1="18" x2={bx - 1.75} y2="82" stroke="url(#carrom-gold-line)" strokeWidth="0.42" opacity="0.82" />
-                <line x1={bx + 1.75} y1="18" x2={bx + 1.75} y2="82" stroke="url(#carrom-gold-line)" strokeWidth="0.52" opacity="0.88" />
-                <circle cx={bx} cy="18" r="2.15" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.52" />
-                <circle cx={bx} cy="18" r="1.15" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.25" />
-                <circle cx={bx} cy="82" r="2.15" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.52" />
-                <circle cx={bx} cy="82" r="1.15" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.25" />
+                <line x1={bx - 1.75} y1="18" x2={bx - 1.75} y2="82" stroke="url(#carrom-gold-line)" strokeWidth="0.52" opacity="0.88" />
+                <line x1={bx + 1.75} y1="18" x2={bx + 1.75} y2="82" stroke="url(#carrom-gold-line)" strokeWidth="0.68" opacity="0.92" />
+                <circle cx={bx} cy="18" r="2.05" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.55" />
+                <circle cx={bx} cy="18" r="1.1" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.26" />
+                <circle cx={bx} cy="82" r="2.05" fill={pal.surfaceEdge} stroke={pal.lineColor} strokeWidth="0.55" />
+                <circle cx={bx} cy="82" r="1.1" fill="#E11D48" stroke={pal.lineAccent} strokeWidth="0.26" />
               </g>
             ))}
 
-            {/* 4 Authentic Diagonal Carrom Arrows (Pocket spearhead + ~260deg curved tail arc) */}
+            {/* 4 Authentic Diagonal Carrom Arrows (clear of corner baseline circles) */}
             {[
               { cx: 50, cy: 50, rot: 0 },
               { cx: 50, cy: 50, rot: 90 },
               { cx: 50, cy: 50, rot: 180 },
               { cx: 50, cy: 50, rot: 270 }
             ].map((q, idx) => (
-              <g key={idx} transform={`translate(${q.cx}, ${q.cy}) rotate(${q.rot})`} opacity="0.78">
-                {/* Diagonal shaft from inner rack out toward corner pocket (-37,-37) */}
-                <line x1="-18.5" y1="-18.5" x2="-35.8" y2="-35.8" stroke={pal.lineColor} strokeWidth="0.52" />
+              <g key={idx} transform={`translate(${q.cx}, ${q.cy}) rotate(${q.rot})`} opacity="0.86">
+                {/* Diagonal shaft from inner rack out toward corner pocket (-28.5,-28.5) */}
+                <line x1="-17.5" y1="-17.5" x2="-28.0" y2="-28.0" stroke={pal.lineColor} strokeWidth="0.55" />
                 {/* Pocket spear arrowhead */}
-                <polygon points="-36.6,-36.6 -33.8,-35.3 -35.3,-33.8" fill={pal.lineAccent} />
+                <polygon points="-29.0,-29.0 -26.2,-27.7 -27.7,-26.2" fill={pal.lineAccent} />
                 {/* Curved ~260deg Carrom baseline hook arc */}
                 <path
-                  d="M -21.8 -16.8 A 4.4 4.4 0 1 1 -16.8 -21.8"
+                  d="M -21.2 -16.8 A 4.0 4.0 0 1 1 -16.8 -21.2"
                   fill="none"
                   stroke={pal.lineAccent}
-                  strokeWidth="0.45"
+                  strokeWidth="0.48"
                 />
-                <polygon points="-22.4,-16.2 -20.5,-16.4 -21.6,-17.9" fill={pal.lineColor} />
-                <polygon points="-16.2,-22.4 -16.4,-20.5 -17.9,-21.6" fill={pal.lineColor} />
+                <polygon points="-21.8,-16.2 -20.0,-16.4 -21.0,-17.8" fill={pal.lineColor} />
+                <polygon points="-16.2,-21.8 -16.4,-20.0 -17.8,-21.0" fill={pal.lineColor} />
               </g>
             ))}
 

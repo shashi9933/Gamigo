@@ -218,7 +218,8 @@ export function Home({
       game === "rummy" ||
       game === "group4" ||
       game === "pocket-tanks" ||
-      game === "tank-ultra"
+      game === "tank-ultra" ||
+      game === "divyastra"
     ) {
       return 1;
     }

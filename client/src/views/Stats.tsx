@@ -72,7 +72,8 @@ const GAME_META: Record<GameId, { title: string; emoji: string; accent: string }
   categories: { title: "Categories", emoji: "🔤", accent: "#FBBF24" },
   group4: { title: "Group 4", emoji: "🟦", accent: "#A78BFA" },
   "pocket-tanks": { title: "Tank Blitz", emoji: "🚀", accent: "#38BDF8" },
-  "tank-ultra": { title: "Tank Ultra", emoji: "⚡", accent: "#22D3EE" }
+  "tank-ultra": { title: "Tank Ultra", emoji: "⚡", accent: "#22D3EE" },
+  divyastra: { title: "DIVYASTRA", emoji: "🏹", accent: "#FACC15" }
 };
 
 export function Stats({ stats, profile, coins, onBack, onPlayGame }: StatsViewProps) {

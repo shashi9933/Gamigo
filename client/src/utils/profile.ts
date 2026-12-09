@@ -1,6 +1,7 @@
 import type { GameId } from "@shared/engine";
 import { cryptoRandomId } from "@shared/random";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./boardThemes";
+import type { CarromColorThemeId } from "./carromPalettes";
 
 export type ThemeId = "obsidian" | "emerald" | "paper" | "high-contrast";
 export type AvatarFrameId = "default" | "gold" | "neon" | "emerald";
@@ -42,12 +43,7 @@ export const COSMETIC_FRAMES: {
   }
 ];
 
-export type CarromStylePref =
-  | "royal-neon"
-  | "cyber-slate"
-  | "emerald-plasma"
-  | "crimson-ruby"
-  | "imperial-wood";
+export type CarromStylePref = CarromColorThemeId;
 
 export type TankTerrainPref =
   | "classic_hills"

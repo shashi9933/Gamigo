@@ -11,6 +11,7 @@ const ORIENTATION_STORAGE_KEY = "gamito_screen_orientation_v1";
 export const LANDSCAPE_FIRST_GAMES: ReadonlySet<GameId> = new Set<GameId>([
   "pocket-tanks",
   "tank-ultra",
+  "divyastra",
   "poker",
   "uno",
   "callbreak",
