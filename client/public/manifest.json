@@ -10,7 +10,39 @@
   "background_color": "#170B2B",
   "theme_color": "#170B2B",
   "categories": ["games", "entertainment"],
+  "dir": "ltr",
+  "lang": "en",
   "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "/assets/store/home-narrow.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Gamigo Multiplayer Arcade Home Hub"
+    },
+    {
+      "src": "/assets/store/carrom-narrow.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Neon Carrom 3D Multiplayer"
+    },
+    {
+      "src": "/assets/store/divyastra-wide.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "DIVYASTRA: Cosmic Clash 2.5D Arena"
+    },
+    {
+      "src": "/assets/store/carrom-wide.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Neon Carrom 3D Tabletop Mode"
+    }
+  ],
   "shortcuts": [
     {
       "name": "Quick Play Room",

@@ -18,7 +18,13 @@ export default defineConfig({
         clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/parties\//, /^\/assets\//]
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/parties\//,
+          /^\/assets\//,
+          /^\/privacy(\.html)?$/,
+          /^\/\.well-known\//
+        ]
       }
     })
   ],

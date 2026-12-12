@@ -7,6 +7,7 @@ import {
   Bot,
   CheckCheck,
   Clock,
+  Cloud,
   Gamepad2,
   Globe,
   Home as HomeIcon,
@@ -14,6 +15,7 @@ import {
   QrCode,
   Search,
   Settings as SettingsIcon,
+  ShieldCheck,
   Shuffle,
   Sparkles,
   Users,
@@ -73,6 +75,7 @@ interface HomeProps {
   pendingJoinRoomCode?: string | null;
   onMarkPendingJoinRoom?: (roomCode: string | null) => void;
   onUpdateProfile: (next: GuestProfile) => void;
+  onOpenAuth?: () => void;
   onJoinRoom: (
     roomCode: string,
     preferredGame?: GameId,
@@ -86,6 +89,7 @@ export function Home({
   pendingJoinRoomCode = null,
   onMarkPendingJoinRoom,
   onUpdateProfile,
+  onOpenAuth,
   onJoinRoom
 }: HomeProps) {
   const [activeTab, setActiveTab] = useState<NavTab>("home");
@@ -566,6 +570,18 @@ export function Home({
                 activities={activities}
                 onSeeAll={() => setShowAllActivity(true)}
               />
+
+              <footer className="mt-2 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] font-semibold text-[#C9B8E8]/80">
+                <span>Gamigo Arcade Hub</span>
+                <a
+                  href="/privacy.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#BD83FF] underline-offset-2 hover:text-[#FFD43B] hover:underline"
+                >
+                  Privacy Policy &amp; Data
+                </a>
+              </footer>
             </main>
           )}
 
@@ -767,6 +783,35 @@ export function Home({
                 </div>
               </section>
 
+              {/* Phone & Google OAuth Cloud Save */}
+              {onOpenAuth && (
+                <section className="gm-panel flex items-center justify-between gap-3 border border-[#19E58B]/30 bg-gradient-to-r from-[#1A0D36] to-[#0E2B2A] p-4">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-sm font-extrabold text-white">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[#19E58B]" />
+                      <span>
+                        {profile.authSessionToken &&
+                        (profile.linkedProviders?.phone || profile.linkedProviders?.googleEmail)
+                          ? "Cloud Account Linked"
+                          : "Sign In (Phone & Google)"}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-[#D8C9EA]">
+                      {profile.linkedProviders?.googleEmail ||
+                        profile.linkedProviders?.phone ||
+                        "Save stats, coins, cosmetics & friends without losing progress"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="shrink-0 rounded-xl bg-[#19E58B] px-3.5 py-2 text-xs font-black text-[#05291C] shadow active:scale-95"
+                  >
+                    {profile.authSessionToken ? "Manage" : "Connect"}
+                  </button>
+                </section>
+              )}
+
               {/* Profile Section */}
               <section className="gm-panel space-y-3 p-4">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#BD83FF]">
@@ -897,6 +942,24 @@ export function Home({
                     className="h-4 w-4 accent-[#FF9E24]"
                   />
                 </label>
+              </section>
+
+              {/* Privacy & Data Policy */}
+              <section className="gm-panel flex items-center justify-between gap-3 p-4 text-sm">
+                <div>
+                  <p className="font-extrabold text-white">Privacy Policy &amp; Local Data</p>
+                  <p className="text-xs text-[#C9B8E8]">
+                    Review data practices or clear local profile storage
+                  </p>
+                </div>
+                <a
+                  href="/privacy.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-extrabold text-[#FFD43B] hover:bg-white/20"
+                >
+                  Open
+                </a>
               </section>
             </main>
           )}
@@ -1447,6 +1510,25 @@ export function Home({
               Edit Profile
             </button>
           </div>
+
+          {onOpenAuth && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowProfileMenu(false);
+                onOpenAuth();
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#19E58B]/40 bg-[#19E58B]/15 py-2.5 text-sm font-extrabold text-[#19E58B] hover:bg-[#19E58B]/25"
+            >
+              <Cloud className="h-4 w-4" />
+              <span>
+                {profile.authSessionToken &&
+                (profile.linkedProviders?.phone || profile.linkedProviders?.googleEmail)
+                  ? "Cloud Account Linked (Manage)"
+                  : "Sign In with Phone / Google"}
+              </span>
+            </button>
+          )}
         </div>
       </Modal>
 

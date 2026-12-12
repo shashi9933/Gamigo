@@ -1,0 +1,24 @@
+# Optional secret overrides for local `wrangler dev` and Cloudflare Workers (`wrangler secret put ...`)
+
+# 1. Session signing secret (auto-generated in Durable Object storage if omitted)
+AUTH_SECRET=replace-with-random-32-char-secret
+
+# 2. Google OAuth 2.0 Web Client credentials (Google Cloud Console -> APIs & Services -> Credentials)
+# Authorized redirect URI must include:
+#   http://127.0.0.1:8787/api/auth/google/callback
+#   https://<your-deployed-domain>/api/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# 3. Phone OTP SMS Gateway (choose either Twilio OR custom HTTP webhook)
+# Without these in localhost/127.0.0.1, local dev shows a test OTP preview code automatically.
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_NUMBER=
+
+# Alternative custom SMS webhook: POST JSON { phone, code, app: "Gamigo" }
+OTP_WEBHOOK_URL=
+OTP_WEBHOOK_TOKEN=
+
+# Set to "1" only if you intentionally want test OTP preview on a staging domain without SMS configured
+ALLOW_DEV_OTP=0

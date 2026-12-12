@@ -70,6 +70,16 @@ function loadCoins(): number {
   return 1250;
 }
 
+export function applySyncedCoins(coins: number): void {
+  const safe = Math.max(0, Math.floor(coins));
+  try {
+    localStorage.setItem(WALLET_KEY, String(safe));
+    window.dispatchEvent(new CustomEvent(COINS_UPDATED_EVENT));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
 function loadActivities(): FriendActivity[] {
   try {
     const raw = localStorage.getItem(ACTIVITY_KEY);

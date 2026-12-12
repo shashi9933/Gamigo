@@ -1,0 +1,54 @@
+{
+  "packageId": "com.gamigo.arcade",
+  "host": "REPLACE_WITH_YOUR_DEPLOYED_HOST",
+  "name": "Gamigo — Good Vibes, Great Games!",
+  "launcherName": "Gamigo",
+  "display": "standalone",
+  "themeColor": "#170B2B",
+  "themeColorDark": "#170B2B",
+  "navigationColor": "#170B2B",
+  "navigationColorDark": "#170B2B",
+  "navigationDividerColor": "#170B2B",
+  "navigationDividerColorDark": "#170B2B",
+  "backgroundColor": "#170B2B",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://REPLACE_WITH_YOUR_DEPLOYED_HOST/icons/icon-512.png?v=2",
+  "maskableIconUrl": "https://REPLACE_WITH_YOUR_DEPLOYED_HOST/icons/icon-512.png?v=2",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android-keystore.jks",
+    "alias": "gamigo"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Quick Play Room",
+      "shortName": "Play",
+      "url": "/?action=create",
+      "chosenIconUrl": "https://REPLACE_WITH_YOUR_DEPLOYED_HOST/icons/icon-192.png?v=2"
+    },
+    {
+      "name": "Join Room",
+      "shortName": "Join",
+      "url": "/?action=join",
+      "chosenIconUrl": "https://REPLACE_WITH_YOUR_DEPLOYED_HOST/icons/icon-192.png?v=2"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "orientation": "any",
+  "fingerprints": [],
+  "minSdkVersion": 21
+}

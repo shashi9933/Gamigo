@@ -2,6 +2,7 @@ import type { GameId } from "@shared/engine";
 import {
   ACHIEVEMENT_DEFS,
   ALL_GAME_IDS,
+  mergeCareerStats,
   type CareerStatsState,
   type GameCareerStat,
   type MatchHistoryEntry
@@ -349,4 +350,12 @@ export function getTopPlayedGame(stats: CareerStatsState): GameId | undefined {
     }
   }
   return best;
+}
+
+/** Applies a cloud-merged CareerStatsState locally without dropping any un-synced device matches. */
+export function applyMergedCareerStats(cloudMerged: CareerStatsState): CareerStatsState {
+  const localCurrent = loadCareerStats();
+  const safeCombined = mergeCareerStats(cloudMerged, localCurrent);
+  saveCareerStats(safeCombined);
+  return safeCombined;
 }

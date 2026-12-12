@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ACHIEVEMENT_DEFS, ALL_GAME_IDS, getCareerRankTier } from "./stats";
+import {
+  ACHIEVEMENT_DEFS,
+  ALL_GAME_IDS,
+  createBlankCareerStats,
+  getCareerRankTier,
+  mergeCareerStats,
+  mergeCoinBalances
+} from "./stats";
 import { computeDeductionBadges } from "./games/deductionHighlights";
 import type { ImposterPublicState } from "./games/imposter/types";
 import type { WerewolfPublicState } from "./games/werewolf/types";
@@ -166,5 +173,62 @@ describe("Career Stats & Protocol Extensions", () => {
 
     expect(wolfBadges.w1?.title).toBe("Last Wolf Standing");
     expect(wolfBadges.w1?.bonusCoins).toBe(35);
+  });
+
+  it("losslessly merges guest & cloud career stats without double-counting duplicate matches", () => {
+    const cloud = createBlankCareerStats();
+    cloud.totalGames = 5;
+    cloud.totalWins = 3;
+    cloud.totalLosses = 2;
+    cloud.totalPoints = 420;
+    cloud.xp = 220;
+    cloud.bestStreak = 2;
+    cloud.unlockedAchievements = ["first_win"];
+    cloud.recordedMatchKeys = ["R1_chess_1", "R2_carrom_2"];
+    cloud.perGame.chess.gamesPlayed = 3;
+    cloud.perGame.chess.wins = 2;
+    cloud.perGame.carrom.gamesPlayed = 2;
+    cloud.perGame.carrom.wins = 1;
+
+    // Case 1: New device guest played 2 disjoint games before logging in
+    const newGuest = createBlankCareerStats();
+    newGuest.totalGames = 2;
+    newGuest.totalWins = 2;
+    newGuest.totalPoints = 190;
+    newGuest.xp = 120;
+    newGuest.bestStreak = 2;
+    newGuest.unlockedAchievements = ["streak_3"];
+    newGuest.recordedMatchKeys = ["R9_divyastra_9"];
+    newGuest.perGame.divyastra.gamesPlayed = 2;
+    newGuest.perGame.divyastra.wins = 2;
+
+    const mergedDisjoint = mergeCareerStats(cloud, newGuest);
+    expect(mergedDisjoint.totalGames).toBe(7);
+    expect(mergedDisjoint.totalWins).toBe(5);
+    expect(mergedDisjoint.totalPoints).toBe(610);
+    expect(mergedDisjoint.xp).toBe(340);
+    expect(mergedDisjoint.perGame.chess.wins).toBe(2);
+    expect(mergedDisjoint.perGame.divyastra.wins).toBe(2);
+    expect(mergedDisjoint.unlockedAchievements).toEqual(
+      expect.arrayContaining(["first_win", "streak_3"])
+    );
+
+    // Case 2: Re-syncing overlapping device snapshot must NOT double-count matches
+    const sameDevice = createBlankCareerStats();
+    sameDevice.totalGames = 5;
+    sameDevice.totalWins = 3;
+    sameDevice.totalPoints = 420;
+    sameDevice.xp = 220;
+    sameDevice.recordedMatchKeys = ["R1_chess_1", "R2_carrom_2"];
+    sameDevice.perGame.chess.gamesPlayed = 3;
+    sameDevice.perGame.chess.wins = 2;
+
+    const mergedOverlap = mergeCareerStats(cloud, sameDevice);
+    expect(mergedOverlap.totalGames).toBe(5);
+    expect(mergedOverlap.totalWins).toBe(3);
+
+    // Coin balance merge adds surplus over 1250 on cross-device migration only
+    expect(mergeCoinBalances(2400, 1650, true)).toBe(2800);
+    expect(mergeCoinBalances(2400, 1650, false)).toBe(2400);
   });
 });

@@ -311,3 +311,267 @@ export interface GlobalLeaderboardEntry {
   topGame?: GameId;
   updatedAt: number;
 }
+
+export function emptyGameCareerStat(): GameCareerStat {
+  return {
+    gamesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    points: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    bestMatchScore: 0,
+    totalGameScore: 0,
+    lastPlayedAt: null
+  };
+}
+
+export function createBlankCareerStats(): CareerStatsState {
+  const perGame = {} as Record<GameId, GameCareerStat>;
+  for (const id of ALL_GAME_IDS) {
+    perGame[id] = emptyGameCareerStat();
+  }
+  return {
+    totalGames: 0,
+    totalWins: 0,
+    totalLosses: 0,
+    totalPoints: 0,
+    totalCoinsEarned: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    xp: 0,
+    perGame,
+    history: [],
+    unlockedAchievements: [],
+    recordedMatchKeys: []
+  };
+}
+
+export function normalizeCareerStats(
+  input?: Partial<CareerStatsState> | null
+): CareerStatsState {
+  const base = createBlankCareerStats();
+  if (!input) return base;
+  if (input.perGame) {
+    for (const id of ALL_GAME_IDS) {
+      if (input.perGame[id]) {
+        base.perGame[id] = { ...emptyGameCareerStat(), ...input.perGame[id] };
+      }
+    }
+  }
+  base.totalGames = Math.max(0, Math.floor(input.totalGames ?? 0));
+  base.totalWins = Math.max(0, Math.floor(input.totalWins ?? 0));
+  base.totalLosses = Math.max(0, Math.floor(input.totalLosses ?? 0));
+  base.totalPoints = Math.max(0, Math.floor(input.totalPoints ?? 0));
+  base.totalCoinsEarned = Math.max(0, Math.floor(input.totalCoinsEarned ?? 0));
+  base.currentStreak = Math.max(0, Math.floor(input.currentStreak ?? 0));
+  base.bestStreak = Math.max(0, Math.floor(input.bestStreak ?? 0));
+  base.xp = Math.max(0, Math.floor(input.xp ?? 0));
+  base.history = Array.isArray(input.history) ? input.history.slice(0, 60) : [];
+  base.unlockedAchievements = Array.isArray(input.unlockedAchievements)
+    ? Array.from(new Set(input.unlockedAchievements))
+    : [];
+  base.recordedMatchKeys = Array.isArray(input.recordedMatchKeys)
+    ? Array.from(new Set(input.recordedMatchKeys)).slice(-120)
+    : [];
+  return base;
+}
+
+function mergeGameStatMaxOnly(a: GameCareerStat, b: GameCareerStat): GameCareerStat {
+  const guessDist: Record<number, number> = { ...(a.guessDistribution ?? {}) };
+  if (b.guessDistribution) {
+    for (const [k, v] of Object.entries(b.guessDistribution)) {
+      const n = Number(k);
+      guessDist[n] = Math.max(guessDist[n] ?? 0, v ?? 0);
+    }
+  }
+  const bestWordScore = Math.max(a.bestWordScore ?? 0, b.bestWordScore ?? 0);
+  const bestWord =
+    (b.bestWordScore ?? 0) > (a.bestWordScore ?? 0)
+      ? b.bestWord ?? a.bestWord
+      : a.bestWord ?? b.bestWord;
+  const bestSolveGuesses =
+    a.bestSolveGuesses && b.bestSolveGuesses
+      ? Math.min(a.bestSolveGuesses, b.bestSolveGuesses)
+      : a.bestSolveGuesses ?? b.bestSolveGuesses;
+  const biggestPot = Math.max(a.biggestPot ?? 0, b.biggestPot ?? 0);
+  const wordsSolved = Math.max(a.wordsSolved ?? 0, b.wordsSolved ?? 0);
+  const lastPlayedAt =
+    a.lastPlayedAt && b.lastPlayedAt
+      ? Math.max(a.lastPlayedAt, b.lastPlayedAt)
+      : a.lastPlayedAt ?? b.lastPlayedAt;
+
+  return {
+    gamesPlayed: Math.max(a.gamesPlayed, b.gamesPlayed),
+    wins: Math.max(a.wins, b.wins),
+    losses: Math.max(a.losses, b.losses),
+    points: Math.max(a.points, b.points),
+    currentStreak: Math.max(a.currentStreak, b.currentStreak),
+    bestStreak: Math.max(a.bestStreak, b.bestStreak),
+    bestMatchScore: Math.max(a.bestMatchScore, b.bestMatchScore),
+    totalGameScore: Math.max(a.totalGameScore, b.totalGameScore),
+    lastPlayedAt,
+    ...(bestWord ? { bestWord } : {}),
+    ...(bestWordScore > 0 ? { bestWordScore } : {}),
+    ...(bestSolveGuesses ? { bestSolveGuesses } : {}),
+    ...(Object.keys(guessDist).length > 0 ? { guessDistribution: guessDist } : {}),
+    ...(biggestPot > 0 ? { biggestPot } : {}),
+    ...(wordsSolved > 0 ? { wordsSolved } : {})
+  };
+}
+
+function mergeGameStatAdditive(a: GameCareerStat, b: GameCareerStat): GameCareerStat {
+  const maxed = mergeGameStatMaxOnly(a, b);
+  const guessDist: Record<number, number> = {};
+  for (const src of [a.guessDistribution, b.guessDistribution]) {
+    if (!src) continue;
+    for (const [k, v] of Object.entries(src)) {
+      const n = Number(k);
+      guessDist[n] = (guessDist[n] ?? 0) + (v ?? 0);
+    }
+  }
+  const wordsSolved = (a.wordsSolved ?? 0) + (b.wordsSolved ?? 0);
+  return {
+    ...maxed,
+    gamesPlayed: a.gamesPlayed + b.gamesPlayed,
+    wins: a.wins + b.wins,
+    losses: a.losses + b.losses,
+    points: a.points + b.points,
+    totalGameScore: a.totalGameScore + b.totalGameScore,
+    ...(Object.keys(guessDist).length > 0 ? { guessDistribution: guessDist } : {}),
+    ...(wordsSolved > 0 ? { wordsSolved } : {})
+  };
+}
+
+/**
+ * Losslessly merges cloud career stats (`base`) with local/guest stats (`incoming`) so no played
+ * matches, achievements, XP, or high scores are ever lost or double-counted across logins/devices.
+ */
+export function mergeCareerStats(
+  baseInput?: Partial<CareerStatsState> | null,
+  incomingInput?: Partial<CareerStatsState> | null
+): CareerStatsState {
+  const base = normalizeCareerStats(baseInput);
+  const incoming = normalizeCareerStats(incomingInput);
+
+  if (base.totalGames === 0 && base.history.length === 0) return incoming;
+  if (incoming.totalGames === 0 && incoming.history.length === 0) return base;
+
+  const baseKeySet = new Set(base.recordedMatchKeys);
+  const incomingKeySet = new Set(incoming.recordedMatchKeys);
+  const overlapCount = incoming.recordedMatchKeys.filter((k) => baseKeySet.has(k)).length;
+  const disjointHistCount = incoming.history.filter(
+    (h) => !base.history.some((bh) => bh.id === h.id)
+  ).length;
+  const isDistinctUnsyncedSource =
+    overlapCount === 0 &&
+    (incoming.recordedMatchKeys.length > 0 || disjointHistCount > 0 || incoming.totalGames > 0);
+
+  const perGame = {} as Record<GameId, GameCareerStat>;
+  if (isDistinctUnsyncedSource) {
+    for (const id of ALL_GAME_IDS) {
+      perGame[id] = mergeGameStatAdditive(base.perGame[id], incoming.perGame[id]);
+    }
+  } else {
+    // Partially overlapping snapshots: max per-game safely avoids double counting,
+    // plus add any truly new recent history matches not present in base
+    for (const id of ALL_GAME_IDS) {
+      perGame[id] = mergeGameStatMaxOnly(base.perGame[id], incoming.perGame[id]);
+    }
+  }
+
+  const historyMap = new Map<string, MatchHistoryEntry>();
+  for (const h of [...base.history, ...incoming.history]) {
+    if (!historyMap.has(h.id)) historyMap.set(h.id, h);
+  }
+  const mergedHistory = Array.from(historyMap.values())
+    .sort((a, b) => b.endedAt - a.endedAt)
+    .slice(0, 60);
+
+  const mergedKeys = Array.from(
+    new Set([...base.recordedMatchKeys, ...incoming.recordedMatchKeys])
+  ).slice(-120);
+  const mergedAchievements = Array.from(
+    new Set([...base.unlockedAchievements, ...incoming.unlockedAchievements])
+  );
+
+  // If partially overlapping keys exist alongside new matches not in base, capture delta only from disjoint entries
+  const extraMatches = !isDistinctUnsyncedSource
+    ? incoming.history.filter(
+        (h) =>
+          !base.history.some((bh) => bh.id === h.id) &&
+          !baseKeySet.has(`${h.roomCode}_${h.game}_${h.endedAt}`)
+      )
+    : [];
+
+  if (!isDistinctUnsyncedSource && incoming.recordedMatchKeys.some((k) => !baseKeySet.has(k)) && extraMatches.length > 0) {
+    // When some keys are genuinely unseen and present in history, fold unseen match counters in if base has fewer games
+    for (const m of extraMatches) {
+      const g = perGame[m.game];
+      if (g && base.totalGames >= incoming.totalGames) {
+        g.gamesPlayed += 1;
+        g.wins += m.won ? 1 : 0;
+        g.losses += m.won ? 0 : 1;
+        g.points += m.pointsEarned;
+        g.totalGameScore += Math.max(0, m.gameScore);
+        g.bestMatchScore = Math.max(g.bestMatchScore, m.gameScore);
+      }
+    }
+  }
+
+  const extraWins = extraMatches.filter((m) => m.won).length;
+  const extraLosses = extraMatches.length - extraWins;
+  const extraPoints = extraMatches.reduce((s, m) => s + (m.pointsEarned || 0), 0);
+  const extraCoins = extraMatches.reduce((s, m) => s + (m.coinsEarned || 0), 0);
+  const extraXp = extraMatches.reduce((s, m) => s + (m.won ? 60 : 20), 0);
+
+  const totalGames = isDistinctUnsyncedSource
+    ? base.totalGames + incoming.totalGames
+    : Math.max(base.totalGames + (incomingKeySet.size > 0 && base.totalGames >= incoming.totalGames ? extraMatches.length : 0), incoming.totalGames);
+  const totalWins = isDistinctUnsyncedSource
+    ? base.totalWins + incoming.totalWins
+    : Math.max(base.totalWins + (base.totalWins >= incoming.totalWins ? extraWins : 0), incoming.totalWins);
+  const totalLosses = isDistinctUnsyncedSource
+    ? base.totalLosses + incoming.totalLosses
+    : Math.max(base.totalLosses + (base.totalLosses >= incoming.totalLosses ? extraLosses : 0), incoming.totalLosses);
+  const totalPoints = isDistinctUnsyncedSource
+    ? base.totalPoints + incoming.totalPoints
+    : Math.max(base.totalPoints + (base.totalPoints >= incoming.totalPoints ? extraPoints : 0), incoming.totalPoints);
+  const totalCoinsEarned = isDistinctUnsyncedSource
+    ? base.totalCoinsEarned + incoming.totalCoinsEarned
+    : Math.max(base.totalCoinsEarned + (base.totalCoinsEarned >= incoming.totalCoinsEarned ? extraCoins : 0), incoming.totalCoinsEarned);
+  const xp = isDistinctUnsyncedSource
+    ? base.xp + incoming.xp
+    : Math.max(base.xp + (base.xp >= incoming.xp ? extraXp : 0), incoming.xp);
+
+  return {
+    totalGames,
+    totalWins,
+    totalLosses,
+    totalPoints,
+    totalCoinsEarned,
+    currentStreak: Math.max(base.currentStreak, incoming.currentStreak),
+    bestStreak: Math.max(base.bestStreak, incoming.bestStreak),
+    xp,
+    perGame,
+    history: mergedHistory,
+    unlockedAchievements: mergedAchievements,
+    recordedMatchKeys: mergedKeys
+  };
+}
+
+export function mergeCoinBalances(
+  cloudCoins: number,
+  localCoins: number,
+  distinctIdentities: boolean
+): number {
+  const safeCloud = Math.max(0, Math.floor(cloudCoins));
+  const safeLocal = Math.max(0, Math.floor(localCoins));
+  if (!distinctIdentities) {
+    return Math.max(safeCloud, safeLocal);
+  }
+  // When merging a guest session into an already-established cloud account, add earned guest surplus over default 1250
+  const guestSurplus = Math.max(0, safeLocal - 1250);
+  return Math.max(safeCloud + guestSurplus, safeLocal);
+}
+

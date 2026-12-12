@@ -11,7 +11,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "playstore:aab": "node scripts/build-playstore-aab.mjs"
   },
   "dependencies": {
     "@pokertools/evaluator": "^2.1.2",

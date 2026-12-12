@@ -45,6 +45,16 @@ import { useSocialPresence } from "./hooks/useSocialPresence";
 import { useWakeLock } from "./hooks/useWakeLock";
 import { useGlobalTurnTransition } from "./hooks/useGlobalTurnTransition";
 import { syncProfileToCloud } from "./services/cloudSyncService";
+import {
+  applyAuthSessionToClient,
+  completeGoogleLogin,
+  restoreAuthenticatedSession,
+  syncAuthenticatedSnapshot
+} from "./services/authService";
+import { applyMergedCareerStats, loadCareerStats } from "./utils/careerStats";
+import { applySyncedCoins } from "./hooks/useDashboard";
+import { mergeCoinBalances } from "@shared/stats";
+import { AuthAccountModal } from "./components/common/AuthAccountModal";
 import { Home } from "./views/Home";
 import { ChatDrawer, FloatingReactions, TopBar } from "./components/SocialLayer";
 import { GameHeader } from "./components/gameplay/shared/GameHeader";
@@ -207,6 +217,8 @@ export function App() {
   const [showChat, setShowChat] = useState(false);
   const [showGameSettings, setShowGameSettings] = useState(false);
   const [showGameRules, setShowGameRules] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [isFirstTimeRules, setIsFirstTimeRules] = useState(false);
   const tutorialHoldRef = useRef(false);
   const [orientationPref, setOrientationPref] = useState<ScreenOrientationPref>(loadOrientationPref);
@@ -303,6 +315,9 @@ export function App() {
         : `finished ${snapshot.selectedGame.toUpperCase()} (+${reward.pointsEarned} pts)`
     });
     void syncCareerStatsToCloud(profile, stats, coinsRef.current + reward.coinsEarned);
+    if (profile.authSessionToken) {
+      void syncAuthenticatedSnapshot(profile, stats, coinsRef.current + reward.coinsEarned);
+    }
   }, [snapshot, recordFinishedMatch, addCoins, logActivity, profile]);
 
   const settledWagerKeyRef = useRef<string | null>(null);
@@ -329,6 +344,8 @@ export function App() {
 
   const coinsRef = useRef(coins);
   coinsRef.current = coins;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
   const uploadingAvatarRef = useRef<string | null>(null);
 
@@ -338,7 +355,87 @@ export function App() {
     setSoundEnabled(next.soundEnabled);
     setHapticsEnabled(next.hapticsEnabled);
     void syncProfileToCloud(next, coinsRef.current);
+    if (next.authSessionToken) {
+      void syncAuthenticatedSnapshot(next, loadCareerStats(), coinsRef.current);
+    }
   }, []);
+
+  // Complete Google OAuth callback handoff OR hydrate linked cloud save safely on load
+  const authBootHandledRef = useRef(false);
+  useEffect(() => {
+    if (authBootHandledRef.current || typeof window === "undefined") return;
+    authBootHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const googleAuthToken = params.get("googleAuthToken");
+    const authError = params.get("authError");
+    if (googleAuthToken || authError) {
+      params.delete("googleAuthToken");
+      params.delete("authError");
+      const cleanQs = params.toString();
+      const nextUrl = `${window.location.pathname}${cleanQs ? `?${cleanQs}` : ""}${window.location.hash}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    if (authError) {
+      setAuthNotice(authError);
+      setShowAuthModal(true);
+      return;
+    }
+
+    if (googleAuthToken) {
+      void completeGoogleLogin(
+        { googleHandoffToken: googleAuthToken },
+        profileRef.current,
+        coinsRef.current
+      )
+        .then((res) => {
+          if (res.ok) {
+            applyAuthSessionToClient(res, profileRef.current, updateProfile);
+          } else {
+            setAuthNotice(res.error ?? "Google sign-in failed.");
+            setShowAuthModal(true);
+          }
+        })
+        .catch(() => {
+          setAuthNotice("Unable to complete Google sign-in right now.");
+          setShowAuthModal(true);
+        });
+      return;
+    }
+
+    if (profileRef.current.authSessionToken) {
+      void restoreAuthenticatedSession(profileRef.current).then((res) => {
+        if (!res) return;
+        if (!res.ok) {
+          updateProfile({
+            ...profileRef.current,
+            authSessionToken: undefined
+          });
+          return;
+        }
+        if (res.stats) {
+          const merged = applyMergedCareerStats(res.stats);
+          const mergedCoins =
+            typeof res.coins === "number"
+              ? mergeCoinBalances(res.coins, coinsRef.current, false)
+              : coinsRef.current;
+          if (mergedCoins !== coinsRef.current) {
+            applySyncedCoins(mergedCoins);
+          }
+          if (res.linkedProviders) {
+            const nextProf: GuestProfile = {
+              ...profileRef.current,
+              ...(res.playerId ? { playerId: res.playerId } : {}),
+              linkedProviders: res.linkedProviders
+            };
+            setProfile(nextProf);
+            saveProfile(nextProf);
+            void syncAuthenticatedSnapshot(nextProf, merged, mergedCoins);
+          }
+        }
+      });
+    }
+  }, [updateProfile]);
 
   // Automatically migrate inline data:image/ avatars once into immutable /api/avatar/db URLs
   useEffect(() => {
@@ -789,7 +886,24 @@ export function App() {
           pendingJoinRoomCode={pendingJoinRoomCode}
           onMarkPendingJoinRoom={setPendingJoinRoomCode}
           onUpdateProfile={updateProfile}
+          onOpenAuth={() => {
+            setAuthNotice(null);
+            setShowAuthModal(true);
+          }}
           onJoinRoom={joinRoom}
+        />
+
+        <AuthAccountModal
+          open={showAuthModal}
+          onClose={() => {
+            setShowAuthModal(false);
+            setAuthNotice(null);
+          }}
+          profile={profile}
+          stats={careerStats}
+          coins={coins}
+          initialNotice={authNotice}
+          onUpdateProfile={updateProfile}
         />
       </>
     );

@@ -1,4 +1,5 @@
 import type { GameId } from "@shared/engine";
+import type { LinkedAuthInfo, SyncableProfileSnapshot } from "@shared/auth";
 import { cryptoRandomId } from "@shared/random";
 import { DEFAULT_GAME_BOARD_THEMES, type BoardThemeId } from "./boardThemes";
 import type { CarromColorThemeId } from "./carromPalettes";
@@ -77,6 +78,8 @@ export interface GuestProfile {
   unlockedCosmetics?: string[];
   preferredCarromStyle?: CarromStylePref;
   preferredTankTerrain?: TankTerrainPref;
+  authSessionToken?: string;
+  linkedProviders?: LinkedAuthInfo;
 }
 
 export const AVATAR_CHOICES = [
@@ -154,7 +157,9 @@ export function loadProfile(): GuestProfile {
             ((typeof localStorage !== "undefined"
               ? (localStorage.getItem("gamito.carromBoardColor") as CarromStylePref | null)
               : null) ?? "royal-neon"),
-          preferredTankTerrain: parsed.preferredTankTerrain ?? "classic_hills"
+          preferredTankTerrain: parsed.preferredTankTerrain ?? "classic_hills",
+          ...(parsed.authSessionToken ? { authSessionToken: parsed.authSessionToken } : {}),
+          ...(parsed.linkedProviders ? { linkedProviders: parsed.linkedProviders } : {})
         };
         applyTheme(profile.theme);
         return profile;
@@ -200,6 +205,22 @@ export function applyTheme(theme: ThemeId): void {
   if (typeof document !== "undefined") {
     document.documentElement.setAttribute("data-theme", theme);
   }
+}
+
+export function profileToSyncSnapshot(profile: GuestProfile): SyncableProfileSnapshot {
+  return {
+    playerId: profile.playerId,
+    name: profile.name,
+    avatar: profile.avatar,
+    avatarUrl: profile.avatarUrl.slice(0, 35_000),
+    color: profile.color,
+    theme: profile.theme,
+    equippedFrame: profile.equippedFrame ?? "default",
+    unlockedCosmetics: profile.unlockedCosmetics ?? ["frame:default"],
+    preferredCarromStyle: profile.preferredCarromStyle ?? "royal-neon",
+    preferredTankTerrain: profile.preferredTankTerrain ?? "classic_hills",
+    boardThemes: profile.boardThemes
+  };
 }
 
 /**

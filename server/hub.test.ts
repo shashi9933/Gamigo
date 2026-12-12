@@ -2,6 +2,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import {
+  consumeOtpChallenge,
+  getFullAccountSnapshot,
   getHubChannelFeed,
   getHubClubs,
   getHubLfgPlayers,
@@ -9,9 +11,12 @@ import {
   getOpenPublicRooms,
   handleHubClubAction,
   postHubChannelMessage,
+  recordOtpChallenge,
+  resolveOrLinkAuthAccount,
   syncHubPresence,
   upsertHubCareerStats
 } from "./hub";
+import { createBlankCareerStats } from "../shared/stats";
 
 function createTestSqlStorage(): SqlStorage {
   const db = new DatabaseSync(":memory:");
@@ -306,5 +311,119 @@ describe("Hub Presence Avatar Persistence", () => {
     const updatedClubs = getHubClubs(sql, "p_lfg");
     expect(updatedClubs[0]?.isMember).toBe(true);
     expect(updatedClubs[0]?.memberCount).toBe(2);
+  });
+
+  it("links Phone OTP and Google OAuth losslessly across devices without losing stats, coins, friends, or clubs", () => {
+    const sql = createTestSqlStorage();
+
+    // 1. Original guest plays on Device A, unlocks cosmetics, and creates a club
+    const deviceAStats = createBlankCareerStats();
+    deviceAStats.totalGames = 6;
+    deviceAStats.totalWins = 4;
+    deviceAStats.totalPoints = 540;
+    deviceAStats.xp = 310;
+    deviceAStats.recordedMatchKeys = ["M1", "M2"];
+    deviceAStats.perGame.carrom.gamesPlayed = 6;
+    deviceAStats.perGame.carrom.wins = 4;
+
+    handleHubClubAction(sql, {
+      action: "create",
+      playerId: "p_orig",
+      name: "Shashi",
+      avatar: "/assets/avatars/avatar-boy-01.jpg",
+      clubName: "Carrom Kings",
+      emoji: "👑",
+      description: "Nightly matches",
+      category: "duels",
+      joinMode: "open"
+    });
+
+    const firstLink = resolveOrLinkAuthAccount(sql, {
+      provider: "phone",
+      authKey: "phone:+919876543210",
+      phone: "+919876543210",
+      localProfile: {
+        playerId: "p_orig",
+        name: "Shashi",
+        avatar: "😎",
+        avatarUrl: "/assets/avatars/avatar-boy-01.jpg",
+        color: "#6366f1",
+        theme: "obsidian",
+        equippedFrame: "gold",
+        unlockedCosmetics: ["frame:default", "frame:gold"]
+      },
+      localStats: deviceAStats,
+      localCoins: 2400
+    });
+    expect(firstLink.playerId).toBe("p_orig");
+    expect(firstLink.linkedProviders.phone).toBe("+919876543210");
+
+    // 2. Same player installs on Device B as temp guest `p_temp`, plays 2 games & earns +300 coins, then signs in with Phone
+    const deviceBStats = createBlankCareerStats();
+    deviceBStats.totalGames = 2;
+    deviceBStats.totalWins = 2;
+    deviceBStats.totalPoints = 200;
+    deviceBStats.xp = 120;
+    deviceBStats.recordedMatchKeys = ["M9"];
+    deviceBStats.perGame.divyastra.gamesPlayed = 2;
+    deviceBStats.perGame.divyastra.wins = 2;
+
+    const restored = resolveOrLinkAuthAccount(sql, {
+      provider: "phone",
+      authKey: "phone:+919876543210",
+      phone: "+919876543210",
+      localProfile: {
+        playerId: "p_temp",
+        name: "Player_XYZ",
+        avatar: "🦊",
+        avatarUrl: "/assets/avatars/avatar-default.jpg",
+        color: "#ec4899",
+        theme: "obsidian",
+        unlockedCosmetics: ["frame:default", "frame:neon"]
+      },
+      localStats: deviceBStats,
+      localCoins: 1550
+    });
+
+    expect(restored.playerId).toBe("p_orig");
+    expect(restored.migratedFromPlayerId).toBe("p_temp");
+    expect(restored.mergedStats.totalGames).toBe(8);
+    expect(restored.mergedStats.totalWins).toBe(6);
+    expect(restored.mergedStats.perGame.carrom.wins).toBe(4);
+    expect(restored.mergedStats.perGame.divyastra.wins).toBe(2);
+    expect(restored.mergedCoins).toBe(2700); // 2400 + (1550 - 1250)
+    expect(restored.mergedProfile.unlockedCosmetics).toEqual(
+      expect.arrayContaining(["frame:default", "frame:gold", "frame:neon"])
+    );
+    expect(restored.mergedProfile.name).toBe("Shashi");
+
+    // 3. Also link Google OAuth to the same account -> both providers coexist on p_orig
+    const dualLinked = resolveOrLinkAuthAccount(sql, {
+      provider: "google",
+      authKey: "google:sub_12345",
+      email: "shashi@example.com",
+      googleSub: "sub_12345",
+      authenticatedPlayerId: "p_orig",
+      localProfile: restored.mergedProfile,
+      localStats: restored.mergedStats,
+      localCoins: restored.mergedCoins
+    });
+    expect(dualLinked.playerId).toBe("p_orig");
+    expect(dualLinked.linkedProviders.phone).toBe("+919876543210");
+    expect(dualLinked.linkedProviders.googleEmail).toBe("shashi@example.com");
+
+    const snap = getFullAccountSnapshot(sql, "p_orig");
+    expect(snap.stats.totalGames).toBe(8);
+    expect(snap.coins).toBe(2700);
+    expect(getHubPlayerProfile(sql, "p_temp")).toBeNull();
+  });
+
+  it("enforces OTP hash matching and single-use consumption", () => {
+    const sql = createTestSqlStorage();
+    expect(recordOtpChallenge(sql, "+919876543210", "hash_ok").ok).toBe(true);
+    expect(consumeOtpChallenge(sql, "+919876543210", "wrong_hash").ok).toBe(false);
+    expect(consumeOtpChallenge(sql, "+919876543210", "hash_ok").ok).toBe(true);
+    // Second consumption fails cleanly
+    expect(consumeOtpChallenge(sql, "+919876543210", "hash_ok").ok).toBe(false);
   });
 });

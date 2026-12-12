@@ -1,5 +1,14 @@
 import type { GameId } from "../shared/engine";
-import type { GlobalLeaderboardEntry } from "../shared/stats";
+import type { AuthProviderKind, LinkedAuthInfo, SyncableProfileSnapshot } from "../shared/auth";
+import {
+  ALL_GAME_IDS,
+  createBlankCareerStats,
+  mergeCareerStats,
+  mergeCoinBalances,
+  normalizeCareerStats,
+  type CareerStatsState,
+  type GlobalLeaderboardEntry
+} from "../shared/stats";
 import { cryptoRandomId } from "../shared/random";
 
 export type PresenceStatus = "online" | "offline" | "in-room" | "in-game";
@@ -336,6 +345,50 @@ export function ensureHubSchema(sql: SqlStorage): void {
       mime TEXT NOT NULL,
       data TEXT NOT NULL,
       created_at INTEGER NOT NULL
+    )
+  `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_auth_accounts (
+      auth_key TEXT PRIMARY KEY,
+      provider TEXT NOT NULL,
+      player_id TEXT NOT NULL,
+      phone TEXT,
+      email TEXT,
+      google_sub TEXT,
+      display_name TEXT,
+      created_at INTEGER NOT NULL,
+      last_login_at INTEGER NOT NULL
+    )
+  `);
+  try {
+    sql.exec(`CREATE INDEX IF NOT EXISTS idx_hub_auth_player ON hub_auth_accounts(player_id)`);
+  } catch {
+    // Index already exists
+  }
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_otp_challenges (
+      phone TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      sent_count INTEGER NOT NULL DEFAULT 0,
+      window_start INTEGER NOT NULL,
+      last_sent_at INTEGER NOT NULL
+    )
+  `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_account_snapshots (
+      player_id TEXT PRIMARY KEY,
+      profile_json TEXT NOT NULL,
+      stats_json TEXT NOT NULL,
+      coins INTEGER NOT NULL DEFAULT 1250,
+      updated_at INTEGER NOT NULL
+    )
+  `);
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS hub_auth_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
     )
   `);
 }
@@ -1425,4 +1478,599 @@ export function handleHubClubAction(
   }
 
   return { ok: false, error: "Unknown club action." };
+}
+
+export function getOrCreateHubHmacSecret(sql: SqlStorage, envSecret?: string): string {
+  if (envSecret && envSecret.trim().length >= 16) return envSecret.trim();
+  ensureHubSchema(sql);
+  const existing = sql
+    .exec<{ value: string }>(`SELECT value FROM hub_auth_meta WHERE key = 'hmac_secret'`)
+    .toArray()[0];
+  if (existing?.value) return existing.value;
+  const fresh = `${cryptoRandomId(16)}${cryptoRandomId(16)}`;
+  sql.exec(
+    `INSERT OR REPLACE INTO hub_auth_meta (key, value) VALUES ('hmac_secret', ?)`,
+    fresh
+  );
+  return fresh;
+}
+
+export function recordOtpChallenge(
+  sql: SqlStorage,
+  phone: string,
+  codeHash: string
+): { ok: true } | { ok: false; error: string } {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const prev = sql
+    .exec<{
+      sent_count: number;
+      window_start: number;
+      last_sent_at: number;
+    }>(
+      `SELECT sent_count, window_start, last_sent_at FROM hub_otp_challenges WHERE phone = ?`,
+      phone
+    )
+    .toArray()[0];
+
+  if (prev) {
+    if (now - prev.last_sent_at < 25_000) {
+      const waitSec = Math.ceil((25_000 - (now - prev.last_sent_at)) / 1000);
+      return { ok: false, error: `Please wait ${waitSec}s before requesting another code.` };
+    }
+    const withinWindow = now - prev.window_start < 15 * 60_000;
+    const sentCount = withinWindow ? prev.sent_count + 1 : 1;
+    const windowStart = withinWindow ? prev.window_start : now;
+    if (sentCount > 8) {
+      return { ok: false, error: "Too many OTP requests. Please try again in 15 minutes." };
+    }
+    sql.exec(
+      `UPDATE hub_otp_challenges
+       SET code_hash = ?, expires_at = ?, attempts = 0, sent_count = ?, window_start = ?, last_sent_at = ?
+       WHERE phone = ?`,
+      codeHash,
+      now + 5 * 60_000,
+      sentCount,
+      windowStart,
+      now,
+      phone
+    );
+    return { ok: true };
+  }
+
+  sql.exec(
+    `INSERT INTO hub_otp_challenges (phone, code_hash, expires_at, attempts, sent_count, window_start, last_sent_at)
+     VALUES (?, ?, ?, 0, 1, ?, ?)`,
+    phone,
+    codeHash,
+    now + 5 * 60_000,
+    now,
+    now
+  );
+  return { ok: true };
+}
+
+export function consumeOtpChallenge(
+  sql: SqlStorage,
+  phone: string,
+  codeHash: string
+): { ok: true } | { ok: false; error: string } {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const row = sql
+    .exec<{ code_hash: string; expires_at: number; attempts: number }>(
+      `SELECT code_hash, expires_at, attempts FROM hub_otp_challenges WHERE phone = ?`,
+      phone
+    )
+    .toArray()[0];
+
+  if (!row) {
+    return { ok: false, error: "No active OTP for this phone number. Tap Send Code first." };
+  }
+  if (now > row.expires_at) {
+    sql.exec(`DELETE FROM hub_otp_challenges WHERE phone = ?`, phone);
+    return { ok: false, error: "OTP expired. Please request a new code." };
+  }
+  if (row.attempts >= 5) {
+    return { ok: false, error: "Too many incorrect attempts. Please request a new code." };
+  }
+  if (row.code_hash !== codeHash) {
+    sql.exec(
+      `UPDATE hub_otp_challenges SET attempts = attempts + 1 WHERE phone = ?`,
+      phone
+    );
+    return { ok: false, error: "Incorrect OTP code. Please check and try again." };
+  }
+  sql.exec(`DELETE FROM hub_otp_challenges WHERE phone = ?`, phone);
+  return { ok: true };
+}
+
+export function getPlayerLinkedProviders(sql: SqlStorage, playerId: string): LinkedAuthInfo {
+  ensureHubSchema(sql);
+  const rows = sql
+    .exec<{ provider: string; phone: string | null; email: string | null; google_sub: string | null }>(
+      `SELECT provider, phone, email, google_sub FROM hub_auth_accounts WHERE player_id = ?`,
+      playerId
+    )
+    .toArray();
+  const info: LinkedAuthInfo = {};
+  for (const r of rows) {
+    if (r.provider === "phone" && r.phone) info.phone = r.phone;
+    if (r.provider === "google" && r.email) {
+      info.googleEmail = r.email;
+      if (r.google_sub) info.googleSub = r.google_sub;
+    }
+  }
+  return info;
+}
+
+function topGameFromStats(stats: CareerStatsState): GameId | undefined {
+  let topId: GameId | undefined;
+  let maxGames = 0;
+  for (const id of ALL_GAME_IDS) {
+    const gp = stats.perGame[id]?.gamesPlayed ?? 0;
+    if (gp > maxGames) {
+      maxGames = gp;
+      topId = id;
+    }
+  }
+  return topId;
+}
+
+function mergeProfileSnapshots(
+  primary: SyncableProfileSnapshot,
+  secondary?: SyncableProfileSnapshot | null
+): SyncableProfileSnapshot {
+  if (!secondary) return primary;
+  const cosmetics = Array.from(
+    new Set([
+      ...(primary.unlockedCosmetics ?? ["frame:default"]),
+      ...(secondary.unlockedCosmetics ?? ["frame:default"])
+    ])
+  );
+  const defaultAvatar = "/assets/avatars/avatar-default.jpg";
+  const resolvedAvatarUrl =
+    primary.avatarUrl && primary.avatarUrl !== defaultAvatar
+      ? primary.avatarUrl
+      : secondary.avatarUrl || primary.avatarUrl || defaultAvatar;
+  return {
+    ...secondary,
+    ...primary,
+    playerId: primary.playerId,
+    avatarUrl: sanitizeAvatarUrl(resolvedAvatarUrl),
+    unlockedCosmetics: cosmetics,
+    equippedFrame:
+      primary.equippedFrame && primary.equippedFrame !== "default"
+        ? primary.equippedFrame
+        : secondary.equippedFrame ?? primary.equippedFrame ?? "default",
+    boardThemes: {
+      ...(secondary.boardThemes ?? {}),
+      ...(primary.boardThemes ?? {})
+    }
+  };
+}
+
+function loadStoredAccountState(
+  sql: SqlStorage,
+  playerId: string
+): {
+  profile: SyncableProfileSnapshot | null;
+  stats: CareerStatsState;
+  coins: number | null;
+} {
+  ensureHubSchema(sql);
+  const snap = sql
+    .exec<{ profile_json: string; stats_json: string; coins: number }>(
+      `SELECT profile_json, stats_json, coins FROM hub_account_snapshots WHERE player_id = ?`,
+      playerId
+    )
+    .toArray()[0];
+
+  if (snap) {
+    try {
+      const profile = JSON.parse(snap.profile_json) as SyncableProfileSnapshot;
+      const stats = normalizeCareerStats(JSON.parse(snap.stats_json) as Partial<CareerStatsState>);
+      return { profile, stats, coins: snap.coins };
+    } catch {
+      // Fallback to career row below
+    }
+  }
+
+  const statRow = sql
+    .exec<{
+      player_id: string;
+      name: string;
+      avatar: string;
+      avatar_url: string;
+      equipped_frame: string;
+      total_wins: number;
+      total_games: number;
+      total_points: number;
+      best_streak: number;
+      coins: number;
+      per_game_json: string;
+    }>(
+      `SELECT player_id, name, avatar, avatar_url, equipped_frame,
+              total_wins, total_games, total_points, best_streak, coins, per_game_json
+       FROM hub_career_stats WHERE player_id = ?`,
+      playerId
+    )
+    .toArray()[0];
+
+  if (!statRow) {
+    return { profile: null, stats: createBlankCareerStats(), coins: null };
+  }
+
+  let perGame: CareerStatsState["perGame"] | undefined;
+  try {
+    perGame = JSON.parse(statRow.per_game_json) as CareerStatsState["perGame"];
+  } catch {
+    perGame = undefined;
+  }
+  const reconstructedStats = normalizeCareerStats({
+    totalGames: statRow.total_games,
+    totalWins: statRow.total_wins,
+    totalLosses: Math.max(0, statRow.total_games - statRow.total_wins),
+    totalPoints: statRow.total_points,
+    bestStreak: statRow.best_streak,
+    xp: statRow.total_wins * 60 + Math.max(0, statRow.total_games - statRow.total_wins) * 20,
+    ...(perGame ? { perGame } : {})
+  });
+  return {
+    profile: {
+      playerId: statRow.player_id,
+      name: statRow.name,
+      avatar: statRow.avatar,
+      avatarUrl: statRow.avatar_url,
+      color: "#6366f1",
+      theme: "obsidian",
+      equippedFrame: statRow.equipped_frame,
+      unlockedCosmetics: ["frame:default"]
+    },
+    stats: reconstructedStats,
+    coins: statRow.coins
+  };
+}
+
+function persistStoredAccountState(
+  sql: SqlStorage,
+  playerId: string,
+  profile: SyncableProfileSnapshot,
+  stats: CareerStatsState,
+  coins: number
+): void {
+  const safeProfile: SyncableProfileSnapshot = {
+    ...profile,
+    playerId: playerId.slice(0, 64),
+    name: (profile.name || "Player").slice(0, 24),
+    avatar: (profile.avatar || "😎").slice(0, 16),
+    avatarUrl: sanitizeAvatarUrl(profile.avatarUrl)
+  };
+  const safeCoins = Math.max(0, Math.floor(coins));
+  const now = Date.now();
+
+  sql.exec(
+    `INSERT INTO hub_account_snapshots (player_id, profile_json, stats_json, coins, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(player_id) DO UPDATE SET
+       profile_json = excluded.profile_json,
+       stats_json = excluded.stats_json,
+       coins = excluded.coins,
+       updated_at = excluded.updated_at`,
+    safeProfile.playerId,
+    JSON.stringify(safeProfile).slice(0, 24_000),
+    JSON.stringify(stats).slice(0, 64_000),
+    safeCoins,
+    now
+  );
+
+  upsertHubCareerStats(sql, {
+    playerId: safeProfile.playerId,
+    name: safeProfile.name,
+    avatar: safeProfile.avatar,
+    avatarUrl: safeProfile.avatarUrl,
+    equippedFrame: safeProfile.equippedFrame,
+    totalWins: stats.totalWins,
+    totalGames: stats.totalGames,
+    totalPoints: stats.totalPoints,
+    bestStreak: stats.bestStreak,
+    coins: safeCoins,
+    topGame: topGameFromStats(stats),
+    perGame: stats.perGame
+  });
+}
+
+export function migrateHubPlayerIdentity(
+  sql: SqlStorage,
+  oldId: string,
+  canonicalId: string
+): void {
+  if (!oldId || !canonicalId || oldId === canonicalId) return;
+  ensureHubSchema(sql);
+
+  // Move friendships while ignoring duplicates already involving canonicalId
+  const friendRows = sql
+    .exec<{ player_a: string; player_b: string; created_at: number }>(
+      `SELECT player_a, player_b, created_at FROM hub_friendships WHERE player_a = ? OR player_b = ?`,
+      oldId,
+      oldId
+    )
+    .toArray();
+  for (const row of friendRows) {
+    const other = row.player_a === oldId ? row.player_b : row.player_a;
+    if (other !== canonicalId) {
+      const [a, b] = [canonicalId, other].sort();
+      sql.exec(
+        `INSERT OR IGNORE INTO hub_friendships (player_a, player_b, created_at) VALUES (?, ?, ?)`,
+        a,
+        b,
+        row.created_at
+      );
+    }
+    sql.exec(
+      `DELETE FROM hub_friendships WHERE player_a = ? AND player_b = ?`,
+      row.player_a,
+      row.player_b
+    );
+  }
+
+  // Move friend requests
+  sql.exec(
+    `UPDATE hub_friend_requests SET from_id = ? WHERE from_id = ? AND to_id != ?`,
+    canonicalId,
+    oldId,
+    canonicalId
+  );
+  sql.exec(
+    `UPDATE hub_friend_requests SET to_id = ? WHERE to_id = ? AND from_id != ?`,
+    canonicalId,
+    oldId,
+    canonicalId
+  );
+  sql.exec(
+    `DELETE FROM hub_friend_requests WHERE from_id = ? OR to_id = ?`,
+    oldId,
+    oldId
+  );
+
+  // Move club memberships cleanly without primary key collision
+  const clubMemberships = sql
+    .exec<{ club_id: string; name: string; avatar_url: string; role: string; joined_at: number }>(
+      `SELECT club_id, name, avatar_url, role, joined_at FROM hub_club_members WHERE player_id = ?`,
+      oldId
+    )
+    .toArray();
+  for (const cm of clubMemberships) {
+    sql.exec(
+      `INSERT OR IGNORE INTO hub_club_members (club_id, player_id, name, avatar_url, role, joined_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      cm.club_id,
+      canonicalId,
+      cm.name,
+      cm.avatar_url,
+      cm.role,
+      cm.joined_at
+    );
+    sql.exec(
+      `DELETE FROM hub_club_members WHERE club_id = ? AND player_id = ?`,
+      cm.club_id,
+      oldId
+    );
+  }
+
+  sql.exec(`UPDATE hub_clubs SET owner_id = ? WHERE owner_id = ?`, canonicalId, oldId);
+  sql.exec(`UPDATE hub_club_requests SET player_id = ? WHERE player_id = ?`, canonicalId, oldId);
+  sql.exec(`UPDATE hub_channel_messages SET author_id = ? WHERE author_id = ?`, canonicalId, oldId);
+  sql.exec(`UPDATE hub_auth_accounts SET player_id = ? WHERE player_id = ?`, canonicalId, oldId);
+
+  // Remove stale guest leaderboard/presence duplicates now merged into canonicalId
+  sql.exec(`DELETE FROM hub_career_stats WHERE player_id = ?`, oldId);
+  sql.exec(`DELETE FROM hub_account_snapshots WHERE player_id = ?`, oldId);
+  sql.exec(`DELETE FROM hub_presence WHERE player_id = ?`, oldId);
+}
+
+export function resolveOrLinkAuthAccount(
+  sql: SqlStorage,
+  input: {
+    provider: AuthProviderKind;
+    authKey: string;
+    phone?: string;
+    email?: string;
+    googleSub?: string;
+    displayName?: string;
+    avatarFromProvider?: string;
+    authenticatedPlayerId?: string | null;
+    localProfile: SyncableProfileSnapshot;
+    localStats?: Partial<CareerStatsState> | null;
+    localCoins?: number;
+  }
+): {
+  playerId: string;
+  linkedProviders: LinkedAuthInfo;
+  mergedProfile: SyncableProfileSnapshot;
+  mergedStats: CareerStatsState;
+  mergedCoins: number;
+  migratedFromPlayerId: string | null;
+} {
+  ensureHubSchema(sql);
+  const now = Date.now();
+  const normalizedLocalStats = normalizeCareerStats(input.localStats);
+  const safeLocalCoins = Math.max(0, Math.floor(input.localCoins ?? 1250));
+
+  const existingAuth = sql
+    .exec<{ player_id: string }>(
+      `SELECT player_id FROM hub_auth_accounts WHERE auth_key = ?`,
+      input.authKey
+    )
+    .toArray()[0];
+
+  const activeAuthenticatedId = input.authenticatedPlayerId?.trim() || null;
+  const localGuestId = input.localProfile.playerId.trim();
+
+  // Case 1: Already logged into an account (`activeAuthenticatedId`) and linking a second provider (`authKey`)
+  // Case 2: Signing into an existing `existingAuth` from a guest browser (`localGuestId`)
+  // Case 3: Brand new account link from current guest (`localGuestId`)
+  let canonicalId = existingAuth?.player_id ?? activeAuthenticatedId ?? localGuestId;
+  let secondaryIdToMerge: string | null = null;
+
+  if (existingAuth && activeAuthenticatedId && existingAuth.player_id !== activeAuthenticatedId) {
+    // Player already signed in under activeAuthenticatedId and linking another provider that had an account
+    canonicalId = activeAuthenticatedId;
+    secondaryIdToMerge = existingAuth.player_id;
+  } else if (existingAuth && existingAuth.player_id !== localGuestId) {
+    canonicalId = existingAuth.player_id;
+    secondaryIdToMerge = localGuestId;
+  }
+
+  const canonicalStored = loadStoredAccountState(sql, canonicalId);
+  const secondaryStored = secondaryIdToMerge
+    ? loadStoredAccountState(sql, secondaryIdToMerge)
+    : null;
+
+  // Start with cloud stats of canonical account, fold secondary cloud account (if any), then fold local device stats
+  let mergedStats = canonicalStored.stats;
+  let mergedCoins = canonicalStored.coins ?? safeLocalCoins;
+  let mergedProfile: SyncableProfileSnapshot = canonicalStored.profile
+    ? mergeProfileSnapshots(canonicalStored.profile, input.localProfile)
+    : {
+        ...input.localProfile,
+        playerId: canonicalId
+      };
+
+  if (secondaryIdToMerge && secondaryStored) {
+    if (secondaryStored.profile) {
+      mergedProfile = mergeProfileSnapshots(mergedProfile, secondaryStored.profile);
+    }
+    mergedStats = mergeCareerStats(mergedStats, secondaryStored.stats);
+    if (secondaryStored.coins !== null) {
+      mergedCoins = mergeCoinBalances(mergedCoins, secondaryStored.coins, true);
+    }
+  }
+
+  const distinctLocalGuest =
+    existingAuth !== undefined && existingAuth.player_id !== localGuestId;
+  mergedStats = mergeCareerStats(mergedStats, normalizedLocalStats);
+  if (canonicalStored.coins !== null) {
+    mergedCoins = mergeCoinBalances(mergedCoins, safeLocalCoins, distinctLocalGuest);
+  }
+
+  if (input.displayName && (!mergedProfile.name || mergedProfile.name.startsWith("Player_"))) {
+    mergedProfile.name = input.displayName.slice(0, 24);
+  }
+  if (
+    input.avatarFromProvider &&
+    (!mergedProfile.avatarUrl || mergedProfile.avatarUrl === "/assets/avatars/avatar-default.jpg")
+  ) {
+    mergedProfile.avatarUrl = sanitizeAvatarUrl(input.avatarFromProvider);
+  }
+  mergedProfile.playerId = canonicalId;
+
+  // Bind auth_key -> canonicalId
+  sql.exec(
+    `INSERT INTO hub_auth_accounts (auth_key, provider, player_id, phone, email, google_sub, display_name, created_at, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(auth_key) DO UPDATE SET
+       player_id = excluded.player_id,
+       phone = COALESCE(excluded.phone, hub_auth_accounts.phone),
+       email = COALESCE(excluded.email, hub_auth_accounts.email),
+       google_sub = COALESCE(excluded.google_sub, hub_auth_accounts.google_sub),
+       display_name = COALESCE(excluded.display_name, hub_auth_accounts.display_name),
+       last_login_at = excluded.last_login_at`,
+    input.authKey,
+    input.provider,
+    canonicalId,
+    input.phone ?? null,
+    input.email ?? null,
+    input.googleSub ?? null,
+    (input.displayName ?? mergedProfile.name).slice(0, 48),
+    now,
+    now
+  );
+
+  if (secondaryIdToMerge && secondaryIdToMerge !== canonicalId) {
+    migrateHubPlayerIdentity(sql, secondaryIdToMerge, canonicalId);
+  }
+
+  persistStoredAccountState(sql, canonicalId, mergedProfile, mergedStats, mergedCoins);
+
+  return {
+    playerId: canonicalId,
+    linkedProviders: getPlayerLinkedProviders(sql, canonicalId),
+    mergedProfile,
+    mergedStats,
+    mergedCoins,
+    migratedFromPlayerId:
+      secondaryIdToMerge && secondaryIdToMerge !== canonicalId ? secondaryIdToMerge : null
+  };
+}
+
+export function saveFullAccountSnapshot(
+  sql: SqlStorage,
+  input: {
+    playerId: string;
+    profile: SyncableProfileSnapshot;
+    stats?: Partial<CareerStatsState> | null;
+    coins: number;
+  }
+): {
+  mergedProfile: SyncableProfileSnapshot;
+  mergedStats: CareerStatsState;
+  mergedCoins: number;
+} {
+  ensureHubSchema(sql);
+  const existing = loadStoredAccountState(sql, input.playerId);
+  const mergedStats = mergeCareerStats(existing.stats, input.stats);
+  const mergedProfile = mergeProfileSnapshots(
+    { ...input.profile, playerId: input.playerId },
+    existing.profile
+  );
+  // Keep latest client coin spend if existing > 0, never drop on initial upload
+  const mergedCoins = Math.max(0, Math.floor(input.coins));
+  persistStoredAccountState(sql, input.playerId, mergedProfile, mergedStats, mergedCoins);
+  return { mergedProfile, mergedStats, mergedCoins };
+}
+
+export function getFullAccountSnapshot(
+  sql: SqlStorage,
+  playerId: string
+): {
+  linkedProviders: LinkedAuthInfo;
+  profile: SyncableProfileSnapshot | null;
+  stats: CareerStatsState;
+  coins: number | null;
+} {
+  const stored = loadStoredAccountState(sql, playerId);
+  return {
+    linkedProviders: getPlayerLinkedProviders(sql, playerId),
+    profile: stored.profile,
+    stats: stored.stats,
+    coins: stored.coins
+  };
+}
+
+export function unlinkAuthProvider(
+  sql: SqlStorage,
+  playerId: string,
+  provider: AuthProviderKind
+): { ok: boolean; linkedProviders: LinkedAuthInfo; error?: string } {
+  ensureHubSchema(sql);
+  const current = getPlayerLinkedProviders(sql, playerId);
+  const hasPhone = Boolean(current.phone);
+  const hasGoogle = Boolean(current.googleEmail);
+  if ((provider === "phone" && !hasGoogle) || (provider === "google" && !hasPhone)) {
+    return {
+      ok: false,
+      linkedProviders: current,
+      error: "Keep at least one linked login method, or use Sign Out instead."
+    };
+  }
+  sql.exec(
+    `DELETE FROM hub_auth_accounts WHERE player_id = ? AND provider = ?`,
+    playerId,
+    provider
+  );
+  return {
+    ok: true,
+    linkedProviders: getPlayerLinkedProviders(sql, playerId)
+  };
 }

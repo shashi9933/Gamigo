@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#170B2B" />
+    <title>Privacy Policy — Gamigo Arcade Hub</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #120624;
+        --panel: #1f0d3d;
+        --border: rgba(189, 131, 255, 0.28);
+        --text: #f3ecff;
+        --muted: #c9b8e8;
+        --accent: #ffd43b;
+        --mint: #19e58b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: radial-gradient(circle at top center, #2d1057 0%, var(--bg) 55%, #090314 100%);
+        color: var(--text);
+        line-height: 1.6;
+        padding: 24px 16px 48px;
+      }
+      main {
+        max-width: 780px;
+        margin: 0 auto;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 28px 24px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        padding-bottom: 16px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.65rem;
+        color: var(--accent);
+      }
+      h2 {
+        margin: 24px 0 8px;
+        font-size: 1.12rem;
+        color: #ffffff;
+      }
+      p, li {
+        color: var(--muted);
+        font-size: 0.96rem;
+      }
+      ul {
+        padding-left: 20px;
+        margin: 8px 0 12px;
+      }
+      a.back {
+        display: inline-block;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 0.88rem;
+      }
+      button.danger {
+        margin-top: 8px;
+        border: 1px solid rgba(25, 229, 139, 0.4);
+        border-radius: 12px;
+        padding: 10px 16px;
+        background: rgba(25, 229, 139, 0.14);
+        color: var(--mint);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .meta {
+        font-size: 0.85rem;
+        color: #a995cf;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Gamigo Privacy Policy</h1>
+          <div class="meta">Effective Date: December 12, 2026 &middot; Gamigo Arcade Hub</div>
+        </div>
+        <a class="back" href="/">← Back to Gamigo</a>
+      </header>
+
+      <p>
+        <strong>Gamigo</strong> ("we", "our", "the App") is a zero-signup multiplayer board, card,
+        word, and arcade hub built so friends can play together without mandatory email or password
+        registration. This policy explains what limited data the app processes and how you control
+        it.
+      </p>
+
+      <h2>1. Data Stored &amp; Processed</h2>
+      <ul>
+        <li>
+          <strong>Guest Profile &amp; Preferences (On-Device):</strong> Your chosen display name,
+          avatar emoji or selection, color theme, board styles, audio preferences, and local match
+          history are stored locally in browser/app storage (<code>localStorage</code>) on your
+          device.
+        </li>
+        <li>
+          <strong>Optional Phone Number or Google Account Linking:</strong> If you choose to sign
+          in or link a Phone number (OTP verification) or Google OAuth account, Gamigo stores your
+          verified phone number or Google email/subject ID on the server solely to bind your game
+          progress, coins, cosmetics, and friends across devices. Unlinking or deletion removes
+          this association upon request.
+        </li>
+        <li>
+          <strong>Optional Custom Avatars:</strong> If you upload a custom image or drawn avatar, it
+          may be stored on our game server solely to display your avatar to other players inside
+          shared multiplayer rooms.
+        </li>
+        <li>
+          <strong>Real-Time Multiplayer &amp; Community Features:</strong> When you create or join a
+          room, post a LFG/club message, or send a friend invite, your guest player ID, display
+          name, match state, and room chat messages are transmitted over encrypted HTTPS/WSS
+          connections so room participants can play together.
+        </li>
+        <li>
+          <strong>Optional Voice Chat (WebRTC):</strong> Voice chat is disabled unless you tap to
+          join a room's voice channel and grant microphone permission. Audio streams peer-to-peer
+          between active room participants and are never recorded or stored on our servers.
+        </li>
+        <li>
+          <strong>Optional Push Notifications:</strong> If you explicitly enable browser/app turn
+          notifications, a push subscription token is stored solely to deliver turn reminders.
+        </li>
+      </ul>
+
+      <h2>2. Advertising &amp; Third-Party Tracking</h2>
+      <p>
+        Gamigo does <strong>not</strong> sell personal data and does <strong>not</strong> include
+        third-party ad networks or cross-app behavioral tracking SDKs.
+      </p>
+
+      <h2>3. Managing or Deleting Your Data</h2>
+      <p>
+        You can edit your nickname or avatar at any time inside Gamigo Settings, revoke microphone
+        or notification permissions in your Android system settings, or clear all local profile and
+        preference data stored on this device using the button below:
+      </p>
+      <button type="button" class="danger" id="clear-data-btn">
+        Clear Local Gamigo Profile &amp; Preferences
+      </button>
+      <p id="clear-status" class="meta" aria-live="polite"></p>
+
+      <h2>4. Children's Privacy</h2>
+      <p>
+        Because public multiplayer rooms include live user chat and optional peer voice, Gamigo is
+        intended for users aged 13+ (or the applicable digital consent age in your region). Parents
+        or guardians may mute voice/chat or request removal of server-side avatar/club records at
+        any time.
+      </p>
+
+      <h2>5. Contact &amp; Data Deletion Requests</h2>
+      <p>
+        For privacy questions or server-side record removal (including your Gamigo Player ID),
+        contact the developer via the support email listed on the Gamigo Google Play Store listing
+        or open an issue on the project repository.
+      </p>
+    </main>
+
+    <script>
+      document.getElementById("clear-data-btn").addEventListener("click", function () {
+        try {
+          var keysToRemove = [];
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf("gamito") === 0) keysToRemove.push(k);
+          }
+          keysToRemove.forEach(function (k) { localStorage.removeItem(k); });
+          document.getElementById("clear-status").textContent =
+            "Cleared " + keysToRemove.length + " local Gamigo storage item(s) on this device.";
+        } catch (e) {
+          document.getElementById("clear-status").textContent =
+            "Unable to access storage in this browser context.";
+        }
+      });
+    </script>
+  </body>
+</html>

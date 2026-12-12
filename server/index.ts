@@ -51,11 +51,31 @@ import {
   sendHubFriendRequest,
   syncHubPresence,
   upsertHubCareerStats,
+  consumeOtpChallenge,
+  getFullAccountSnapshot,
+  getOrCreateHubHmacSecret,
+  recordOtpChallenge,
+  resolveOrLinkAuthAccount,
+  saveFullAccountSnapshot,
+  unlinkAuthProvider,
   type CommunityChannelDef,
   type HubPresenceInput
 } from "./hub";
+import {
+  dispatchSmsOtp,
+  exchangeGoogleAuthCode,
+  normalizePhoneE164,
+  randomSixDigitOtp,
+  sha256Hex,
+  signAuthSessionToken,
+  verifyAuthSessionToken,
+  verifyGoogleIdToken,
+  type AuthEnv
+} from "./auth";
+import type { SyncableProfileSnapshot, AuthProviderKind } from "../shared/auth";
+import type { CareerStatsState } from "../shared/stats";
 
-interface Env {
+interface Env extends AuthEnv {
   ArcadeRoom: DurableObjectNamespace<ArcadeRoom>;
   ASSETS: Fetcher;
   DB?: D1Database;
@@ -347,6 +367,34 @@ export class ArcadeRoom extends Server<Env> {
 
   async hubClubAction(input: Parameters<typeof handleHubClubAction>[1]) {
     return handleHubClubAction(this.ctx.storage.sql, input);
+  }
+
+  async hubGetHmacSecret(envSecret?: string) {
+    return getOrCreateHubHmacSecret(this.ctx.storage.sql, envSecret);
+  }
+
+  async hubRecordOtpChallenge(phone: string, codeHash: string) {
+    return recordOtpChallenge(this.ctx.storage.sql, phone, codeHash);
+  }
+
+  async hubConsumeOtpChallenge(phone: string, codeHash: string) {
+    return consumeOtpChallenge(this.ctx.storage.sql, phone, codeHash);
+  }
+
+  async hubResolveOrLinkAuthAccount(input: Parameters<typeof resolveOrLinkAuthAccount>[1]) {
+    return resolveOrLinkAuthAccount(this.ctx.storage.sql, input);
+  }
+
+  async hubSaveFullAccountSnapshot(input: Parameters<typeof saveFullAccountSnapshot>[1]) {
+    return saveFullAccountSnapshot(this.ctx.storage.sql, input);
+  }
+
+  async hubGetFullAccountSnapshot(playerId: string) {
+    return getFullAccountSnapshot(this.ctx.storage.sql, playerId);
+  }
+
+  async hubUnlinkAuthProvider(playerId: string, provider: AuthProviderKind) {
+    return unlinkAuthProvider(this.ctx.storage.sql, playerId, provider);
   }
 
   // --- Room-level Join Request RPC ---
@@ -2093,12 +2141,328 @@ export default {
       });
     }
 
+    if (url.pathname === "/api/auth/config" && request.method === "GET") {
+      const isLocalhost = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+      const smsConfigured = Boolean(
+        (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER) ||
+          env.OTP_WEBHOOK_URL
+      );
+      return Response.json({
+        ok: true,
+        googleEnabled: Boolean(env.GOOGLE_CLIENT_ID),
+        googleClientId: env.GOOGLE_CLIENT_ID ?? null,
+        phoneEnabled: true,
+        smsConfigured,
+        devOtpFallback: isLocalhost || env.ALLOW_DEV_OTP === "1"
+      });
+    }
+
+    if (url.pathname === "/api/auth/phone/send" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { phone?: string };
+        const phone = normalizePhoneE164(body?.phone ?? "");
+        if (!phone) {
+          return Response.json(
+            { ok: false, error: "Enter a valid phone number with country code (e.g. +919876543210)." },
+            { status: 400 }
+          );
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+        const code = randomSixDigitOtp();
+        const codeHash = await sha256Hex(`${phone}:${code}:${hmacSecret}`);
+        const rateRes = await hub.hubRecordOtpChallenge(phone, codeHash);
+        if (!rateRes.ok) {
+          return Response.json({ ok: false, error: rateRes.error }, { status: 429 });
+        }
+        const isLocalhost = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+        const smsRes = await dispatchSmsOtp({ phone, code, env, isLocalhost });
+        if (!smsRes.delivered) {
+          return Response.json(
+            { ok: false, error: smsRes.error ?? "Failed to deliver OTP." },
+            { status: smsRes.mode === "unconfigured" ? 503 : 502 }
+          );
+        }
+        return Response.json({
+          ok: true,
+          mode: smsRes.mode,
+          ...(smsRes.devPreviewCode ? { devPreviewCode: smsRes.devPreviewCode } : {})
+        });
+      } catch {
+        return Response.json({ ok: false, error: "Failed to process phone OTP request." }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/auth/phone/verify" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          phone?: string;
+          code?: string;
+          sessionToken?: string;
+          localProfile?: SyncableProfileSnapshot;
+          localStats?: Partial<CareerStatsState>;
+          localCoins?: number;
+        };
+        const phone = normalizePhoneE164(body?.phone ?? "");
+        const code = (body?.code ?? "").trim();
+        if (!phone || !/^\d{6}$/.test(code) || !body.localProfile?.playerId) {
+          return Response.json({ ok: false, error: "Invalid phone number or 6-digit OTP." }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+        const codeHash = await sha256Hex(`${phone}:${code}:${hmacSecret}`);
+        const check = await hub.hubConsumeOtpChallenge(phone, codeHash);
+        if (!check.ok) {
+          return Response.json({ ok: false, error: check.error }, { status: 400 });
+        }
+
+        const existingSession = body.sessionToken
+          ? await verifyAuthSessionToken(body.sessionToken, hmacSecret)
+          : null;
+        const linked = await hub.hubResolveOrLinkAuthAccount({
+          provider: "phone",
+          authKey: `phone:${phone}`,
+          phone,
+          authenticatedPlayerId: existingSession?.playerId ?? null,
+          localProfile: body.localProfile,
+          localStats: body.localStats ?? null,
+          localCoins: body.localCoins
+        });
+        const sessionToken = await signAuthSessionToken(linked.playerId, hmacSecret);
+        return Response.json({ ok: true, sessionToken, ...linked });
+      } catch {
+        return Response.json({ ok: false, error: "Phone verification failed." }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/auth/google/start" && request.method === "GET") {
+      if (!env.GOOGLE_CLIENT_ID) {
+        return Response.redirect(
+          `${url.origin}/?authError=${encodeURIComponent("Google OAuth is not configured on the server yet (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).")}`,
+          302
+        );
+      }
+      const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+      const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+      const stateToken = await signAuthSessionToken(`oauth_state:${cryptoRandomId(10)}`, hmacSecret);
+      const googleUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      googleUrl.searchParams.set("client_id", env.GOOGLE_CLIENT_ID);
+      googleUrl.searchParams.set("redirect_uri", `${url.origin}/api/auth/google/callback`);
+      googleUrl.searchParams.set("response_type", "code");
+      googleUrl.searchParams.set("scope", "openid email profile");
+      googleUrl.searchParams.set("prompt", "select_account");
+      googleUrl.searchParams.set("state", stateToken);
+      return Response.redirect(googleUrl.toString(), 302);
+    }
+
+    if (url.pathname === "/api/auth/google/callback" && request.method === "GET") {
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      const errParam = url.searchParams.get("error");
+      if (errParam) {
+        return Response.redirect(
+          `${url.origin}/?authError=${encodeURIComponent(`Google sign-in cancelled (${errParam})`)}`,
+          302
+        );
+      }
+      if (!code || !state || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+        return Response.redirect(
+          `${url.origin}/?authError=${encodeURIComponent("Google OAuth callback configuration incomplete.")}`,
+          302
+        );
+      }
+      const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+      const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+      const stateOk = await verifyAuthSessionToken(state, hmacSecret);
+      if (!stateOk || !stateOk.playerId.startsWith("oauth_state:")) {
+        return Response.redirect(
+          `${url.origin}/?authError=${encodeURIComponent("Invalid OAuth state. Please try again.")}`,
+          302
+        );
+      }
+      const exchanged = await exchangeGoogleAuthCode({
+        code,
+        redirectUri: `${url.origin}/api/auth/google/callback`,
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET
+      });
+      if (!exchanged.ok) {
+        return Response.redirect(
+          `${url.origin}/?authError=${encodeURIComponent(exchanged.error)}`,
+          302
+        );
+      }
+      // Pack verified identity briefly into signed handoff token so the client can supply its local guest stats for lossless merge
+      const handoff = await signAuthSessionToken(
+        JSON.stringify({
+          kind: "google_handoff",
+          sub: exchanged.user.sub,
+          email: exchanged.user.email,
+          name: exchanged.user.name,
+          picture: exchanged.user.picture
+        }),
+        hmacSecret
+      );
+      return Response.redirect(
+        `${url.origin}/?googleAuthToken=${encodeURIComponent(handoff)}`,
+        302
+      );
+    }
+
+    if (url.pathname === "/api/auth/google" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          idToken?: string;
+          googleHandoffToken?: string;
+          sessionToken?: string;
+          localProfile?: SyncableProfileSnapshot;
+          localStats?: Partial<CareerStatsState>;
+          localCoins?: number;
+        };
+        if (!body.localProfile?.playerId) {
+          return Response.json({ ok: false, error: "Missing local player profile." }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+
+        let googleUser: { sub: string; email: string; name?: string; picture?: string } | null = null;
+        if (body.googleHandoffToken) {
+          const verified = await verifyAuthSessionToken(body.googleHandoffToken, hmacSecret);
+          if (verified) {
+            try {
+              const parsed = JSON.parse(verified.playerId) as {
+                kind?: string;
+                sub?: string;
+                email?: string;
+                name?: string;
+                picture?: string;
+              };
+              if (parsed.kind === "google_handoff" && parsed.sub && parsed.email) {
+                googleUser = {
+                  sub: parsed.sub,
+                  email: parsed.email,
+                  ...(parsed.name ? { name: parsed.name } : {}),
+                  ...(parsed.picture ? { picture: parsed.picture } : {})
+                };
+              }
+            } catch {
+              // Invalid payload
+            }
+          }
+          if (!googleUser) {
+            return Response.json({ ok: false, error: "Expired Google sign-in token. Please try again." }, { status: 401 });
+          }
+        } else if (body.idToken) {
+          const check = await verifyGoogleIdToken(body.idToken, env.GOOGLE_CLIENT_ID);
+          if (!check.ok) {
+            return Response.json({ ok: false, error: check.error }, { status: 401 });
+          }
+          googleUser = check.user;
+        } else {
+          return Response.json({ ok: false, error: "Google token required." }, { status: 400 });
+        }
+
+        const existingSession = body.sessionToken
+          ? await verifyAuthSessionToken(body.sessionToken, hmacSecret)
+          : null;
+        const linked = await hub.hubResolveOrLinkAuthAccount({
+          provider: "google",
+          authKey: `google:${googleUser.sub}`,
+          email: googleUser.email,
+          googleSub: googleUser.sub,
+          displayName: googleUser.name,
+          avatarFromProvider: googleUser.picture,
+          authenticatedPlayerId: existingSession?.playerId ?? null,
+          localProfile: body.localProfile,
+          localStats: body.localStats ?? null,
+          localCoins: body.localCoins
+        });
+        const sessionToken = await signAuthSessionToken(linked.playerId, hmacSecret);
+        return Response.json({ ok: true, sessionToken, ...linked });
+      } catch {
+        return Response.json({ ok: false, error: "Google authentication failed." }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/auth/me" && request.method === "GET") {
+      const authHeader = request.headers.get("authorization") ?? "";
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!token) {
+        return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
+      const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+      const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+      const verified = await verifyAuthSessionToken(token, hmacSecret);
+      if (!verified) {
+        return Response.json({ ok: false, error: "Invalid or expired session" }, { status: 401 });
+      }
+      const snap = await hub.hubGetFullAccountSnapshot(verified.playerId);
+      return Response.json({ ok: true, playerId: verified.playerId, ...snap });
+    }
+
+    if (url.pathname === "/api/auth/sync" && request.method === "POST") {
+      const authHeader = request.headers.get("authorization") ?? "";
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!token) {
+        return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
+      try {
+        const body = (await request.json()) as {
+          profile?: SyncableProfileSnapshot;
+          stats?: Partial<CareerStatsState>;
+          coins?: number;
+        };
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+        const verified = await verifyAuthSessionToken(token, hmacSecret);
+        if (!verified || !body.profile) {
+          return Response.json({ ok: false, error: "Unauthorized or invalid payload" }, { status: 401 });
+        }
+        const saved = await hub.hubSaveFullAccountSnapshot({
+          playerId: verified.playerId,
+          profile: body.profile,
+          stats: body.stats ?? null,
+          coins: body.coins ?? 1250
+        });
+        return Response.json({ ok: true, ...saved });
+      } catch {
+        return Response.json({ ok: false, error: "Cloud sync failed." }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/auth/unlink" && request.method === "POST") {
+      const authHeader = request.headers.get("authorization") ?? "";
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!token) {
+        return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
+      try {
+        const body = (await request.json()) as { provider?: AuthProviderKind };
+        if (body.provider !== "phone" && body.provider !== "google") {
+          return Response.json({ ok: false, error: "Invalid provider" }, { status: 400 });
+        }
+        const hub = await getServerByName(env.ArcadeRoom, "__SOCIAL_HUB__");
+        const hmacSecret = await hub.hubGetHmacSecret(env.AUTH_SECRET);
+        const verified = await verifyAuthSessionToken(token, hmacSecret);
+        if (!verified) {
+          return Response.json({ ok: false, error: "Invalid session" }, { status: 401 });
+        }
+        const res = await hub.hubUnlinkAuthProvider(verified.playerId, body.provider);
+        return Response.json(res, { status: res.ok ? 200 : 400 });
+      } catch {
+        return Response.json({ ok: false, error: "Unlink failed." }, { status: 500 });
+      }
+    }
+
     const partyResponse = await routePartykitRequest(request, env);
     if (partyResponse) {
       return partyResponse;
     }
 
     // Never return index.html (text/html) for missing versioned .js/.css/.png asset requests
+    if (url.pathname === "/privacy") {
+      return env.ASSETS.fetch(new Request(new URL("/privacy.html", url.origin)));
+    }
     if (url.pathname.includes(".")) {
       const assetResponse = await env.ASSETS.fetch(request);
       if (assetResponse.status === 404) {
